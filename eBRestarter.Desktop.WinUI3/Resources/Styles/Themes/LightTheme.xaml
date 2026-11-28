@@ -3,35 +3,11 @@
     <BitmapImage x:Key="UserIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/user_light_theme.png" />
     <BitmapImage x:Key="ClockRotateIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_clock-rotate-left_light_theme.png" />
     <BitmapImage x:Key="GearIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_whmcs_light_theme.png" />
-    <BitmapImage x:Key="GearIcon_2" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_gears_light_theme_2.png" />
     <BitmapImage x:Key="CirclePlusIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_circle-plus_light_theme.png" />
     <BitmapImage x:Key="GlobeIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_globe_light_theme.png" />
-    <BitmapImage x:Key="GlobeIcon2" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/circle_with_globe_light_theme.png" />
     <BitmapImage x:Key="GlobeIcon3" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_globe_light_theme.png" />
-    <BitmapImage x:Key="GlobeIcon4" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/globe_light_theme.png" />
-    <BitmapImage x:Key="DashbordIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_flatscreen_light_theme_2.png" />
-    <BitmapImage x:Key="AppIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_arrows-rotate_light_theme.png" />
-    <BitmapImage x:Key="OptionIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_list-ul_light_theme_2.png" />
-    <BitmapImage x:Key="InfocenterIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_servicestack_light_theme_2.png" />
-    <BitmapImage x:Key="DownloadIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/download_light_theme.png" />
-    <BitmapImage x:Key="NetworkCardIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/network-interface-card_light_theme.png" />
-    <BitmapImage x:Key="AddFileIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/note_light_theme.png" />
-    <BitmapImage x:Key="AddFileIcon_2" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/add_document_light_theme.png" />
-    <BitmapImage x:Key="CleaningBrushIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/data-cleaning_light_theme.png" />
-    <BitmapImage x:Key="SendDataIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/send-data-light_theme.png" />
-    <BitmapImage x:Key="StatusIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/status_light_theme.png" />
-    <BitmapImage x:Key="UserIcon2" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/User_2_light_theme.png" />
-    <BitmapImage x:Key="CalendarIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/calendar_light_theme.png" />
-    <BitmapImage x:Key="ClockIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/clock_light_theme.png" />
-    <BitmapImage x:Key="IPAddressIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/ip-address_light_theme.png" />
     <BitmapImage x:Key="WindowsIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/windows_light_theme.png" />
     <BitmapImage x:Key="WorkstationIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/workstation_light_theme.png" />
-    <BitmapImage x:Key="MaintenanceIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/maintenance_light_theme.png" />
-    <BitmapImage x:Key="AppIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_arrows-rotate_light_theme.png" />
-    <BitmapImage x:Key="DashbordIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_flatscreen_light_theme.png" />
-    <BitmapImage x:Key="GearIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_gears_light_theme.png" />
-    <BitmapImage x:Key="OptionMainIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/fa_list-ul_light_theme.png" />
-    <BitmapImage x:Key="InfocenterMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/LightTheme/servicestack_light_theme.png" />
 
     <ElementTheme x:Key="GeneralRequestedTheme">Light</ElementTheme>
 

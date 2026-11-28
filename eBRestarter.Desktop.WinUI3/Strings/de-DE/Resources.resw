@@ -130,22 +130,19 @@
     <value>Einstellungen</value>
   </data>
   <data name="IPInformation.Text" xml:space="preserve">
-    <value>IP Informationen</value>
+    <value>IP-Informationen</value>
   </data>
   <data name="NetworkTraffic.Text" xml:space="preserve">
-    <value>Netzwerktraffic</value>
+    <value>Netzwerkverkehr</value>
   </data>
   <data name="RestarterAgent.Text" xml:space="preserve">
     <value>Restarter Agent</value>
   </data>
   <data name="Browser.Text" xml:space="preserve">
-    <value>Browser:</value>
+    <value>Browser</value>
   </data>
   <data name="User.Text" xml:space="preserve">
-    <value>Nutzer:</value>
-  </data>
-  <data name="Status.Text" xml:space="preserve">
-    <value>Status:</value>
+    <value>Nutzer</value>
   </data>
   <data name="BrowserCleanup.Text" xml:space="preserve">
     <value>Browserbereinigung</value>
@@ -289,7 +286,7 @@
     <value>Allgemeine Übersicht</value>
   </data>
   <data name="Go_to_API_options.Text" xml:space="preserve">
-    <value>Zu API Optionen</value>
+    <value>Zu den API-Optionen</value>
   </data>
   <data name="Automatic_User_Login.Content" xml:space="preserve">
     <value>Automatische Nutzeranmeldung</value>
@@ -432,17 +429,14 @@
   <data name="General_NextRefresh" xml:space="preserve">
     <value>Nächste Aktualisierung: {0}</value>
   </data>
-  <data name="ShowIPDetails.Text" xml:space="preserve">
-    <value>Zeige IP Details</value>
-  </data>
   <data name="IPAddress.Text" xml:space="preserve">
-    <value>IP Adresse:</value>
+    <value>IP-Adresse</value>
   </data>
   <data name="Host.Text" xml:space="preserve">
-    <value>Host:</value>
+    <value>Host</value>
   </data>
   <data name="Location.Text" xml:space="preserve">
-    <value>Standort:</value>
+    <value>Standort</value>
   </data>
   <data name="Select.Content" xml:space="preserve">
     <value>Auswählen</value>
@@ -1064,5 +1058,32 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
   </data>
   <data name="Options_AutoLogon_ValidationError" xml:space="preserve">
     <value>Die Anmeldedaten sind unvollständig oder ungültig.</value>
+  </data>
+  <data name="Task_StateActive" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="Task_StateStopped" xml:space="preserve">
+    <value>Gestoppt</value>
+  </data>
+  <data name="Task_StateNotice" xml:space="preserve">
+    <value>Hinweis</value>
+  </data>
+  <data name="Task_StateError" xml:space="preserve">
+    <value>Fehler</value>
+  </data>
+  <data name="RestartAgent_Start.Text" xml:space="preserve">
+    <value>Starten</value>
+  </data>
+  <data name="RestartAgent_Stop.Text" xml:space="preserve">
+    <value>Stoppen</value>
+  </data>
+  <data name="BrowserCleanup_NotScheduled.Text" xml:space="preserve">
+    <value>Keine Bereinigung geplant.</value>
+  </data>
+  <data name="IPDetails_Show.Text" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="IPDetails_Hide.Text" xml:space="preserve">
+    <value>Ausblenden</value>
   </data>
 </root>

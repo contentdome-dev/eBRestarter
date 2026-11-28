@@ -5,22 +5,37 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Components"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:usercontrol="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     d:DataContext="{d:DesignInstance Type=VM:ViewModelRestartTask}"
     mc:Ignorable="d">
 
-    <StackPanel
-        HorizontalAlignment="Stretch"
-        Padding="5"
-        Background="Transparent"
-        Orientation="Horizontal"
-        Spacing="10">
+    <Grid
+        Padding="4,0"
+        RowDefinitions="Auto,Auto"
+        RowSpacing="2"
+        ToolTipService.ToolTip="{x:Bind ViewModelRestartTask.StatusInfoText, Mode=OneWay}">
 
-        <usercontrol:UC_RestartTask />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock
+                x:Uid="RestarterAgent"
+                VerticalAlignment="Center"
+                d:Text="Restarter Agent"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                TextWrapping="NoWrap" />
+            <local:UC_StatusPill
+                Grid.Column="1"
+                Severity="{x:Bind ViewModelRestartTask.StatusSeverity, Mode=OneWay}"
+                Text="{x:Bind ViewModelRestartTask.StatusLabel, Mode=OneWay}" />
+        </Grid>
 
-        <usercontrol:UC_DeleteBrowserContentTask />
+        <TextBlock
+            Grid.Row="1"
+            d:Text="Neustart in 754s..."
+            Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+            Text="{x:Bind ViewModelRestartTask.StatusInfoText, Mode=OneWay}"
+            TextWrapping="NoWrap" />
 
-    </StackPanel>
+    </Grid>
 
 </UserControl>

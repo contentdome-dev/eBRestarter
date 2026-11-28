@@ -4,235 +4,161 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
+    xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     d:DataContext="{d:DesignInstance Type=VM:ViewModelGeneralOverview}"
     mc:Ignorable="d">
 
-    <Grid
-        Background="Transparent"
-        CornerRadius="8,0,0,0"
-        RowDefinitions="Auto,*">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
 
-        <!--  HEADER  -->
-        <Grid
-            Grid.Row="0"
-            Height="40"
-            Margin="6,5,6,0"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            CornerRadius="8">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="LayoutStates">
+                <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1100" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <!--  Narrow windows: the side cards move below the cards they stand next to.  -->
+                <VisualState x:Name="NarrowLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="AgentCard.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="CleanupCard.(Grid.Row)" Value="2" />
+                        <Setter Target="CleanupCard.(Grid.Column)" Value="0" />
+                        <Setter Target="CleanupCard.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="ChartCard.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="SidePanel.(Grid.Row)" Value="5" />
+                        <Setter Target="SidePanel.(Grid.Column)" Value="0" />
+                        <Setter Target="SidePanel.(Grid.ColumnSpan)" Value="3" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
-            <StackPanel
-                Height="35"
-                Padding="10,0,0,0"
-                VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="10">
+        <Grid Padding="{StaticResource PagePadding}">
 
-                <!--  Dashboard-Symbol (ViewDashboard)  -->
-                <FontIcon
-                    Margin="0,6,0,3"
-                    VerticalAlignment="Bottom"
-                    FontFamily="Segoe MDL2 Assets"
-                    FontSize="26"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Glyph="&#xE7F4;" />
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PageContentMaxWidth}" />
+            </Grid.ColumnDefinitions>
 
-                <TextBlock
-                    x:Uid="GeneralOverview"
-                    Margin="0,6,0,7"
-                    VerticalAlignment="Center"
-                    FontSize="18"
-                    FontWeight="Bold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-            </StackPanel>
+            <!--  Three equal columns, so the cards of all rows share the same edges.  -->
+            <Grid ColumnSpacing="16">
 
-        </Grid>
-
-        <!--  CONTENT  -->
-        <ScrollViewer
-            Grid.Row="1"
-            Background="Transparent"
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto">
-
-            <!--  Gesamt-Layout: links Inhalt, rechts Sidebar  -->
-            <Grid Margin="5,10,5,5">
                 <Grid.ColumnDefinitions>
-                    <!--  Links flexibel  -->
                     <ColumnDefinition Width="*" />
-                    <!--  Abstand  -->
-                    <ColumnDefinition Width="12" />
-                    <!--  Rechts Sidebar fix  -->
-                    <ColumnDefinition Width="320" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!--  LINKS  -->
-                <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                    <!--  Card: Titel + Timer  -->
-                    <Border
-                        Grid.Row="0"
-                        Margin="0,0,0,12"
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
+                <StackPanel
+                    Grid.ColumnSpan="3"
+                    Margin="0,0,0,8"
+                    Spacing="4">
 
-                        <StackPanel
-                            HorizontalAlignment="Stretch"
-                            Orientation="Vertical"
-                            Spacing="6">
+                    <TextBlock
+                        x:Uid="GeneralOverview"
+                        d:Text="Allgemeine Übersicht"
+                        Style="{StaticResource TitleTextBlockStyle}" />
 
+                    <TextBlock
+                        d:Text="Nächste Aktualisierung: 15:05"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModelGeneralOverView.ClockNextEarningsRefresh, Mode=OneWay}"
+                        Visibility="{x:Bind converters:BindingFunctions.CollapsedWhenEmpty(ViewModelGeneralOverView.ClockNextEarningsRefresh), Mode=OneWay}" />
+
+                </StackPanel>
+
+                <local:UC_RestartTask
+                    x:Name="AgentCard"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="2"
+                    Margin="0,16,0,0" />
+
+                <local:UC_DeleteBrowserContentTask
+                    x:Name="CleanupCard"
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    Margin="0,16,0,0" />
+
+                <local:UC_EarningsAmount
+                    Grid.Row="3"
+                    Grid.Column="0"
+                    Margin="0,16,0,0"
+                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisDaySum, Mode=OneWay}"
+                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentDay, Mode=OneWay}" />
+
+                <local:UC_EarningsAmount
+                    Grid.Row="3"
+                    Grid.Column="1"
+                    Margin="0,16,0,0"
+                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisMonthSum, Mode=OneWay}"
+                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentMonth, Mode=OneWay}" />
+
+                <local:UC_EarningsAmount
+                    Grid.Row="3"
+                    Grid.Column="2"
+                    Margin="0,16,0,0"
+                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisYearSum, Mode=OneWay}"
+                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentYear, Mode=OneWay}" />
+
+                <local:UC_PointsOutput
+                    x:Name="ChartCard"
+                    Grid.Row="4"
+                    Grid.ColumnSpan="2"
+                    Margin="0,16,0,0" />
+
+                <StackPanel
+                    x:Name="SidePanel"
+                    Grid.Row="4"
+                    Grid.Column="2"
+                    Margin="0,16,0,0"
+                    Spacing="16">
+
+                    <local:UC_IPInformation />
+
+                    <local:UC_Networktraffic />
+
+                    <Button
+                        x:Name="BtnGoToeVisitorAPI"
+                        Padding="16,12"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Command="{x:Bind ViewModelGeneralOverView.GoToAPILoginCommand}">
+
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon FontSize="16" Glyph="&#xE713;" />
                             <TextBlock
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                Text="{x:Bind ViewModelGeneralOverView.ChartTitle, Mode=OneWay}"
-                                TextAlignment="Center" />
-
-                            <TextBlock
-                                HorizontalAlignment="Center"
-                                FontSize="16"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                Opacity="0.85"
-                                Text="{x:Bind ViewModelGeneralOverView.ClockNextEarningsRefresh, Mode=OneWay}" />
-
-                        </StackPanel>
-
-                    </Border>
-
-                    <!--  Card: Chart / Output  -->
-                    <Border
-                        Grid.Row="1"
-                        Margin="0,0,0,12"
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-
-                        <!--  Control bleibt unverändert, nur Margin rausgenommen  -->
-                        <local:UC_PointsOutput Margin="0" />
-
-                    </Border>
-
-                    <!--  Card: Earnings  -->
-                    <Border
-                        Grid.Row="2"
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-
-                        <Grid
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Center"
-                            ColumnDefinitions="*,*,*"
-                            ColumnSpacing="12">
-
-                            <local:UC_EarningsAmount
-                                Grid.Column="0"
-                                Height="111"
-                                HorizontalAlignment="Stretch"
-                                EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisDaySum, Mode=OneWay}"
-                                HeaderImageEarnings="{ThemeResource ClockIcon}"
-                                HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentDay, Mode=OneWay}" />
-
-                            <local:UC_EarningsAmount
+                                x:Uid="Go_to_API_options"
                                 Grid.Column="1"
-                                Height="111"
-                                HorizontalAlignment="Stretch"
-                                EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisMonthSum, Mode=OneWay}"
-                                HeaderImageEarnings="{ThemeResource CalendarIcon}"
-                                HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentMonth, Mode=OneWay}" />
-
-                            <local:UC_EarningsAmount
+                                VerticalAlignment="Center"
+                                d:Text="Zu den API-Optionen" />
+                            <FontIcon
                                 Grid.Column="2"
-                                Height="111"
-                                HorizontalAlignment="Stretch"
-                                EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisYearSum, Mode=OneWay}"
-                                HeaderImageEarnings="{ThemeResource GlobeIcon4}"
-                                HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentYear, Mode=OneWay}" />
-
+                                FontSize="12"
+                                Glyph="&#xE76C;" />
                         </Grid>
 
-                    </Border>
-
-                </Grid>
-
-                <!--  RECHTS (Sidebar)  -->
-                <StackPanel
-                    Grid.Column="2"
-                    HorizontalAlignment="Right"
-                    Spacing="12">
-
-                    <!--  Card: IP  -->
-                    <Border
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-
-                        <local:UC_IPInformation Width="280" Height="280" />
-                    </Border>
-
-                    <!--  Card: Network  -->
-                    <Border
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-
-                        <local:UC_Networktraffic Width="280" Height="228" />
-                    </Border>
-
-                    <!--  Card: Action Button  -->
-                    <Border
-                        Padding="12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-
-                        <Button
-                            x:Name="BtnGoToeVisitorAPI"
-                            Width="276"
-                            Height="55"
-                            HorizontalAlignment="Center"
-                            FontSize="16"
-                            Command="{x:Bind ViewModelGeneralOverView.GoToAPILoginCommand}">
-
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-
-                                <!--  Einstellungen-Symbol (Setting)  -->
-                                <FontIcon VerticalAlignment="Center" Glyph="&#xE713;" />
-
-                                <TextBlock
-                                    x:Uid="Go_to_API_options"
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center" />
-
-                                <!--  Weiter-Symbol (ChevronRight)  -->
-                                <FontIcon
-                                    Grid.Column="2"
-                                    VerticalAlignment="Center"
-                                    Opacity="0.8"
-                                    Glyph="&#xE72A;" />
-                            </Grid>
-                        </Button>
-                    </Border>
+                    </Button>
 
                 </StackPanel>
 
             </Grid>
-        </ScrollViewer>
-    </Grid>
+
+        </Grid>
+
+    </ScrollViewer>
 
 </UserControl>

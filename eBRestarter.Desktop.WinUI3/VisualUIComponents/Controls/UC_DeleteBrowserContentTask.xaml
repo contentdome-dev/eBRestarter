@@ -6,92 +6,58 @@
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Components"
     xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     d:DataContext="{d:DesignInstance Type=VM:ViewModelRestartTask}"
     mc:Ignorable="d">
 
-    <UserControl.Resources>
-        <converters:BoolToImageConverter
-            x:Key="BoolToImageConverter"
-            ImagePathWhenFalse="ms-appx:///Resources/Visuals/Icons/Intersection/deactivate.png"
-            ImagePathWhenTrue="ms-appx:///Resources/Visuals/Icons/Intersection/plus.png" />
-    </UserControl.Resources>
+    <Border Style="{StaticResource CardBorderStyle}">
 
-    <Border
-        Canvas.Left="612"
-        Canvas.Top="18"
-        Width="405"
-        Height="130"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="12">
 
-        <Canvas>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
 
-            <Image
-                Canvas.Left="7"
-                Canvas.Top="5"
-                Width="30"
-                Height="30"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Source="{ThemeResource CleaningBrushIcon}" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <FontIcon Glyph="&#xEA99;" Style="{StaticResource CardHeaderIconStyle}" />
+                    <TextBlock
+                        x:Uid="BrowserCleanup"
+                        Grid.Column="1"
+                        d:Text="Browserbereinigung"
+                        Style="{StaticResource CardHeaderTextBlockStyle}" />
+                </Grid>
 
-            <TextBlock
-                x:Uid="BrowserCleanup"
-                Canvas.Left="46"
-                Canvas.Top="10"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                FontSize="16"
-                Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:UC_StatusPill
+                    Grid.Column="1"
+                    Severity="{x:Bind ViewModelRestartTask.CleanupSeverity, Mode=OneWay}"
+                    Text="{x:Bind ViewModelRestartTask.DeleteIsActivatedMessage, Mode=OneWay}" />
 
-            <Image
-                Canvas.Left="370"
-                Canvas.Top="8"
-                Width="25"
-                Height="25"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Source="{x:Bind ViewModelRestartTask.DeleteBrowserContentIsActive, Converter={StaticResource BoolToImageConverter}, Mode=OneWay}" />
-
-            <TextBlock
-                Canvas.Left="10"
-                Canvas.Top="49"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                FontSize="16"
-                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                Text="{x:Bind ViewModelRestartTask.NextDeletionProcessMessage, Mode=OneWay}" />
-
-            <TextBlock
-                Canvas.Left="10"
-                Canvas.Top="87"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                FontSize="16"
-                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                Text="{x:Bind ViewModelRestartTask.NextDeletionProcessDateMessage, Mode=OneWay}" />
+            </Grid>
 
             <StackPanel
-                Canvas.Left="238"
-                Canvas.Top="11"
-                Width="126"
-                Height="22"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top">
+                Grid.Row="1"
+                Spacing="2"
+                Visibility="{x:Bind ViewModelRestartTask.DeleteBrowserContentIsActive, Mode=OneWay}">
 
                 <TextBlock
-                    HorizontalAlignment="Right"
-                    FontSize="16"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Text="{x:Bind ViewModelRestartTask.DeleteIsActivatedMessage, Mode=OneWay}"
-                    TextWrapping="Wrap" />
+                    d:Text="Nächster Löschvorgang:"
+                    Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModelRestartTask.NextDeletionProcessMessage, Mode=OneWay}" />
+
+                <TextBlock
+                    d:Text="am 29.11.2026 um 0 Uhr."
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind ViewModelRestartTask.NextDeletionProcessDateMessage, Mode=OneWay}" />
 
             </StackPanel>
 
-        </Canvas>
+            <TextBlock
+                x:Uid="BrowserCleanup_NotScheduled"
+                Grid.Row="1"
+                d:Text="Keine Bereinigung geplant."
+                Style="{StaticResource SecondaryBodyTextBlockStyle}"
+                Visibility="{x:Bind converters:BindingFunctions.CollapsedWhen(ViewModelRestartTask.DeleteBrowserContentIsActive), Mode=OneWay}" />
+
+        </Grid>
 
     </Border>
 

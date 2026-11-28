@@ -1,17 +1,67 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.UI;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 
+/// <summary>
+/// Earnings chart of the overview with the range selection (today, month, year).
+/// </summary>
 public sealed partial class UC_PointsOutput : UserControl
 {
-    public ViewModelGeneralOverview ViewModelGeneralOverview { get; }
+    private const string AccentColorKey = "SystemAccentColor";
+    private const string ChartLabelColorKey = "ChartLabelColor";
+    private const string ChartSeparatorColorKey = "ChartSeparatorColor";
+    private const string DarkThemeAccentColorKey = "SystemAccentColorLight2";
+    private const string DarkThemeKey = "Dark";
+    private const string LightThemeAccentColorKey = "SystemAccentColorDark1";
+    private const string LightThemeKey = "Light";
 
     public UC_PointsOutput()
     {
         ViewModelGeneralOverview = App.AppHost!.Services.GetRequiredService<ViewModelGeneralOverview>();
 
         InitializeComponent();
+
+        RangeSelector.SelectedItem = RangeSelector.Items[ViewModelGeneralOverview.SelectedPivotIndex];
+
+        Loaded += (_, _) => ApplyChartPalette();
+        ActualThemeChanged += (_, _) => ApplyChartPalette();
     }
+
+    public ViewModelGeneralOverview ViewModelGeneralOverview { get; }
+
+    /// <summary>
+    /// Uses the same accent shade as AccentFillColorDefaultBrush: lighter on dark, darker on light backgrounds.
+    /// </summary>
+    private void ApplyChartPalette()
+    {
+        bool isDark = ActualTheme == ElementTheme.Dark;
+        var themeColors = (ResourceDictionary)Resources.ThemeDictionaries[isDark ? DarkThemeKey : LightThemeKey];
+
+        if (!Application.Current.Resources.TryGetValue(isDark ? DarkThemeAccentColorKey : LightThemeAccentColorKey, out object accent))
+        {
+            accent = Application.Current.Resources[AccentColorKey];
+        }
+
+        ViewModelGeneralOverview.ApplyChartPalette(new ChartPalette(
+            ToArgb((Color)accent),
+            ToArgb((Color)themeColors[ChartLabelColorKey]),
+            ToArgb((Color)themeColors[ChartSeparatorColorKey])));
+    }
+
+    private void RangeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs eventArgs)
+    {
+        int selectedIndex = sender.Items.IndexOf(sender.SelectedItem);
+
+        if (selectedIndex >= 0)
+        {
+            ViewModelGeneralOverview.SelectedPivotIndex = selectedIndex;
+        }
+    }
+
+    private static uint ToArgb(Color color) => (uint)color.A << 24 | (uint)color.R << 16 | (uint)color.G << 8 | color.B;
 }

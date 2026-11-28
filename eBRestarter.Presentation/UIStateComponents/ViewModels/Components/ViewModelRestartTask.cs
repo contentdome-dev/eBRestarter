@@ -18,12 +18,13 @@ using eBRestarter.Presentation.ObjectArchetypes.Enums;
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
 /// <summary>
-/// Start/stop of the restarter cycle and its status line.
+/// Start/stop of the restarter cycle, its status and the progress of the current phase.
 /// </summary>
 public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
 {
     private static readonly TimeSpan BrowserInstallCheckInterval = TimeSpan.FromSeconds(5);
 
+    private const double CompletePhaseProgress = 100;
     private const string FallbackPlaceholder = "-";
     private const string KeyActivated = "Activate";
     private const string KeyDisabled = "Disabled";
@@ -34,6 +35,10 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
     private const string KeyNoticeCleanupFailed = "Task_NoticeCleanupFailed";
     private const string KeyNoticeFaulted = "Task_NoticeFaulted";
     private const string KeyNoticeInvalidSettings = "Task_NoticeInvalidSettings";
+    private const string KeyStateActive = "Task_StateActive";
+    private const string KeyStateError = "Task_StateError";
+    private const string KeyStateNotice = "Task_StateNotice";
+    private const string KeyStateStopped = "Task_StateStopped";
     private const string KeyStatusCleaning = "Task_StatusCleaning";
     private const string KeyStatusReady = "Task_StatusReady";
     private const string KeyStatusRestartIn = "Task_StatusRestartIn";
@@ -56,6 +61,10 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
 
     private volatile bool _disposed;
     private int _browserCheckInFlight;
+    private CycleNotice _notice;
+    private CycleNotice _phaseNotice;
+    private RestartTaskState _phaseState;
+    private int _phaseTotalSeconds;
 
     public ViewModelRestartTask(
         IInboundPortBrowserCatalog browserCatalog,
@@ -80,6 +89,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         StatusInfoText = _localization.RetrieveString(KeyStatusReady);
 
         ApplyDisplayState();
+        UpdateStatus();
 
         _restarterCycleService.ProgressChanged += OnCycleProgressChanged;
         _settingsStore.Changed += OnSettingsChanged;
@@ -98,15 +108,38 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
     }
 
     [ObservableProperty] public partial string ChosenBrowser { get; set; }
-    [ObservableProperty] public partial bool DeleteBrowserContentIsActive { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CleanupSeverity))]
+    public partial bool DeleteBrowserContentIsActive { get; set; }
+
     [ObservableProperty] public partial string DeleteIsActivatedMessage { get; set; } = FallbackPlaceholder;
     [ObservableProperty] public partial bool HasInstalledBrowsers { get; set; } = true;
     [ObservableProperty] public partial bool IsActive { get; set; }
     [ObservableProperty] public partial string? NextDeletionProcessDateMessage { get; set; }
     [ObservableProperty] public partial string? NextDeletionProcessMessage { get; set; }
+
+    /// <summary>
+    /// Elapsed part of the current phase (countdown or cleanup) in percent.
+    /// </summary>
+    [ObservableProperty] public partial double PhaseProgress { get; set; }
+
     [ObservableProperty] public partial int SecondsRemaining { get; set; }
     [ObservableProperty] public partial string StatusInfoText { get; set; }
+
+    /// <summary>
+    /// Short label for <see cref="StatusSeverity"/>, for example "Active".
+    /// </summary>
+    [ObservableProperty] public partial string StatusLabel { get; set; } = FallbackPlaceholder;
+
+    /// <summary>
+    /// Running (success), a notice of the cycle (warning), a fault (error) or stopped (informational).
+    /// </summary>
+    [ObservableProperty] public partial NoticeSeverity StatusSeverity { get; set; }
+
     [ObservableProperty] public partial string Username { get; set; } = FallbackPlaceholder;
+
+    public NoticeSeverity CleanupSeverity => DeleteBrowserContentIsActive ? NoticeSeverity.Success : NoticeSeverity.Informational;
 
     [RelayCommand]
     private async Task ExecuteStartTimerSchedulerAsync(bool? isChecked)
@@ -183,14 +216,62 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
     {
         _uiDispatcher.TryEnqueue(() =>
         {
+            _notice = progress.Notice;
             SecondsRemaining = progress.SecondsRemaining;
             StatusInfoText = FormatStatus(progress);
+            PhaseProgress = CalculatePhaseProgress(progress);
 
             if (progress.State == RestartTaskState.Idle && IsActive)
             {
                 IsActive = false;
             }
+
+            UpdateStatus();
         });
+    }
+
+    partial void OnIsActiveChanged(bool value) => UpdateStatus();
+
+    private void UpdateStatus()
+    {
+        var (severity, labelKey) = (_notice, IsActive) switch
+        {
+            (CycleNotice.Faulted, _) => (NoticeSeverity.Error, KeyStateError),
+            (not CycleNotice.None, _) => (NoticeSeverity.Warning, KeyStateNotice),
+            (_, true) => (NoticeSeverity.Success, KeyStateActive),
+            _ => (NoticeSeverity.Informational, KeyStateStopped),
+        };
+
+        StatusSeverity = severity;
+        StatusLabel = _localization.RetrieveString(labelKey);
+    }
+
+    /// <summary>
+    /// The cycle only reports the remaining seconds, so the length of a phase is the first value it reports for it.
+    /// </summary>
+    private double CalculatePhaseProgress(RestarterCycleProgress progress)
+    {
+        if (progress.State == RestartTaskState.Cleaning)
+        {
+            return progress.CleanupTotalSteps > 0
+                ? CompletePhaseProgress * progress.CleanupCompletedSteps / progress.CleanupTotalSteps
+                : 0;
+        }
+
+        bool startsNewPhase = progress.State != _phaseState
+            || progress.Notice != _phaseNotice
+            || progress.SecondsRemaining > _phaseTotalSeconds;
+
+        if (startsNewPhase)
+        {
+            _phaseState = progress.State;
+            _phaseNotice = progress.Notice;
+            _phaseTotalSeconds = progress.SecondsRemaining;
+        }
+
+        return _phaseTotalSeconds > 0
+            ? CompletePhaseProgress * (_phaseTotalSeconds - progress.SecondsRemaining) / _phaseTotalSeconds
+            : 0;
     }
 
     private string FormatStatus(RestarterCycleProgress progress)

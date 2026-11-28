@@ -8,121 +8,72 @@
     xmlns:models="using:eBRestarter.Presentation.ObjectArchetypes.Models.DisplayModels"
     mc:Ignorable="d">
 
-    <Border
-        Padding="0"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+    <Border Style="{StaticResource CardBorderStyle}">
 
-        <StackPanel>
+        <StackPanel Spacing="12">
 
-            <StackPanel
-                Height="46"
-                Orientation="Horizontal"
-                Spacing="8">
-
-                <Image
-                    Width="32"
-                    Height="32"
-                    Margin="8,0,0,0"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Source="ms-appx:///Resources/Visuals/Icons/Intersection/globe-grid.png" />
-
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <FontIcon Glyph="&#xE968;" Style="{StaticResource CardHeaderIconStyle}" />
                 <TextBlock
                     x:Uid="NetworkTraffic"
-                    VerticalAlignment="Center"
-                    d:Text="Netzwerktraffic"
-                    FontSize="20"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    Grid.Column="1"
+                    d:Text="Netzwerkverkehr"
+                    Style="{StaticResource CardHeaderTextBlockStyle}" />
+            </Grid>
 
-            </StackPanel>
+            <ScrollViewer
+                MaxHeight="220"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
 
-            <Grid
-                Width="280"
-                Height="180"
-                HorizontalAlignment="Center">
+                <ItemsControl ItemsSource="{x:Bind ViewModelNetworkTraffic.NetworkCards, Mode=OneWay}">
 
-                <ScrollViewer
-                    HorizontalScrollBarVisibility="Auto"
-                    VerticalScrollBarVisibility="Auto">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
 
-                    <ItemsControl ItemsSource="{x:Bind ViewModelNetworkTraffic.NetworkCards, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:NetworkCardDisplayModel">
 
-                        <ItemsControl.ItemTemplate>
+                            <StackPanel Spacing="4">
 
-                            <DataTemplate x:DataType="models:NetworkCardDisplayModel">
+                                <TextBlock
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{x:Bind AdapterName, Mode=OneWay}"
+                                    TextWrapping="NoWrap" />
 
-                                <Grid
-                                    Margin="0,0,0,12"
-                                    ColumnDefinitions="Auto,*"
-                                    ColumnSpacing="8"
-                                    RowDefinitions="Auto,Auto,Auto"
-                                    RowSpacing="4">
-
-                                    <Image
-                                        Grid.Row="0"
-                                        Grid.Column="0"
-                                        Width="23"
-                                        Height="23"
-                                        Margin="5,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Source="{ThemeResource NetworkCardIcon}" />
-
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <FontIcon
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Glyph="&#xE896;" />
                                     <TextBlock
-                                        Grid.Row="0"
                                         Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        FontSize="15"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="{x:Bind AdapterName, Mode=OneWay}" />
-
-                                    <Image
-                                        Grid.Row="1"
-                                        Grid.Column="0"
-                                        Width="23"
-                                        Height="23"
-                                        Margin="5,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Source="{ThemeResource DownloadIcon}" />
-
-                                    <TextBlock
-                                        Grid.Row="1"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        FontSize="15"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Style="{StaticResource SecondaryCaptionTextBlockStyle}"
                                         Text="{x:Bind ReceivedData, Mode=OneWay}" />
-
-                                    <Image
-                                        Grid.Row="2"
-                                        Grid.Column="0"
-                                        Width="23"
-                                        Height="23"
-                                        Margin="5,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Source="{ThemeResource SendDataIcon}" />
-
-                                    <TextBlock
-                                        Grid.Row="2"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        FontSize="15"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="{x:Bind SentData, Mode=OneWay}" />
-
                                 </Grid>
 
-                            </DataTemplate>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <FontIcon
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Glyph="&#xE898;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                                        Text="{x:Bind SentData, Mode=OneWay}" />
+                                </Grid>
 
-                        </ItemsControl.ItemTemplate>
+                            </StackPanel>
 
-                    </ItemsControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
 
-                </ScrollViewer>
+                </ItemsControl>
 
-            </Grid>
+            </ScrollViewer>
 
         </StackPanel>
 

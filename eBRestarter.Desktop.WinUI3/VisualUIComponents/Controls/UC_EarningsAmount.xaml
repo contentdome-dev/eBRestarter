@@ -7,40 +7,27 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Border
-        HorizontalAlignment="Stretch"
-        VerticalAlignment="Top"
-        Padding="10"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+    <Border Style="{StaticResource CardBorderStyle}">
 
-        <StackPanel Spacing="10">
-
-            <StackPanel Orientation="Horizontal" Spacing="10">
-
-                <Image
-                    Width="32"
-                    Height="32"
-                    VerticalAlignment="Center"
-                    Source="{x:Bind HeaderImageEarnings, Mode=OneWay}" />
-
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="20"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Text="{x:Bind HeaderTitleEarnings, Mode=OneWay}"
-                    TextWrapping="Wrap" />
-
-            </StackPanel>
+        <StackPanel Spacing="4">
 
             <TextBlock
-                FontSize="24"
-                FontWeight="Normal"
-                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                Text="{x:Bind EarningsAmount, Mode=OneWay}" />
+                d:Text="Heute"
+                Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                Text="{x:Bind HeaderTitleEarnings, Mode=OneWay}" />
+
+            <!--  One TextBlock with two runs keeps the value and its unit on the same baseline.  -->
+            <TextBlock
+                Style="{StaticResource TitleTextBlockStyle}"
+                TextWrapping="NoWrap"
+                Typography.NumeralAlignment="Tabular">
+                <Run d:Text="16.450" Text="{x:Bind EarningsAmount, Mode=OneWay}" />
+                <Run
+                    FontSize="{StaticResource BodyTextBlockFontSize}"
+                    FontWeight="Normal"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text=" BTP" />
+            </TextBlock>
 
         </StackPanel>
 

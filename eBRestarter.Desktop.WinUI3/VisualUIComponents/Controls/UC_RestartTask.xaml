@@ -10,229 +10,135 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-
-        <converters:BoolToImageConverter
-            x:Key="BoolToImageConverter"
-            ImagePathWhenFalse="ms-appx:///Resources/Visuals/Icons/Intersection/play.png"
-            ImagePathWhenTrue="ms-appx:///Resources/Visuals/Icons/Intersection/tasks.png" />
-
-        <converters:TimerStateToTextConverter x:Key="TimerStateToTextConverter" />
-
         <converters:SecondsToTimeFormatConverter x:Key="SecondsToTimeFormatConverter" />
-
     </UserControl.Resources>
 
-    <Border
-        Width="585"
-        Height="130"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+    <Border Style="{StaticResource CardBorderStyle}">
 
-        <Grid ColumnDefinitions="78,*">
+        <Grid RowSpacing="12">
 
-            <!--  LINKE SEITE: ToggleButton  -->
-            <ToggleButton
-                x:Name="tbtn_StartTimerSchudeler"
-                Grid.Column="0"
-                Width="78"
-                Height="128"
-                VerticalAlignment="Center"
-                Background="#FF0DB290"
-                Foreground="White"
-                d:Content="Start"
-                IsChecked="{x:Bind ViewModelRestartTask.IsActive, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModelRestartTask.HasInstalledBrowsers, Mode=OneWay}"
-                Command="{x:Bind ViewModelRestartTask.ExecuteStartTimerSchedulerCommand}"
-                CommandParameter="{x:Bind tbtn_StartTimerSchudeler.IsChecked, Mode=OneWay}"
-                Content="{x:Bind ViewModelRestartTask.IsActive, Converter={StaticResource TimerStateToTextConverter}, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-                <ToggleButton.Resources>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
 
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#b30c2e" />
-
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#CCBA224D" />
-
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#FF0DB290" />
-
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#990000" />
-
-                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#6ff292" />
-                    <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White" />
-                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White" />
-                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White" />
-                    <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="White" />
-
-                </ToggleButton.Resources>
-
-            </ToggleButton>
-
-            <!--  RECHTE SEITE: Inhalt  -->
-            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto">
-
-                <!--  Row 0: Icon + Restarter Agent + Timer  -->
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-
-                    <!--  links: Icon + "Restarter Agent"  -->
-                    <StackPanel
-                        Grid.Column="0"
-                        Width="301"
-                        Margin="0,5,0,0"
-                        Orientation="Horizontal">
-
-                        <Image
-                            Width="30"
-                            Height="30"
-                            Margin="10,0,0,0"
-                            VerticalAlignment="Center"
-                            Source="ms-appx:///Resources/Visuals/Icons/Intersection/timer.png" />
-
-                        <TextBlock
-                            x:Uid="RestarterAgent"
-                            Width="110"
-                            Height="23"
-                            Margin="10,0,0,0"
-                            VerticalAlignment="Center"
-                            d:Text="Restarter Agent"
-                            FontSize="16"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                    </StackPanel>
-
-                    <!--  rechts: Timer + Status-Icon  -->
-                    <StackPanel
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <FontIcon Glyph="&#xE72C;" Style="{StaticResource CardHeaderIconStyle}" />
+                    <TextBlock
+                        x:Uid="RestarterAgent"
                         Grid.Column="1"
-                        Width="203"
-                        Margin="0,5,0,0"
-                        Orientation="Horizontal">
-
-                        <TextBlock
-                            Width="166"
-                            Height="26"
-                            Margin="0,0,10,0"
-                            VerticalAlignment="Center"
-                            d:Text="00:00:00"
-                            FontSize="20"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Text="{x:Bind ViewModelRestartTask.SecondsRemaining, Converter={StaticResource SecondsToTimeFormatConverter}, Mode=OneWay}"
-                            TextAlignment="Right" />
-
-                        <Image
-                            Width="32"
-                            Height="32"
-                            VerticalAlignment="Center"
-                            Source="{x:Bind ViewModelRestartTask.IsActive, Converter={StaticResource BoolToImageConverter}, Mode=OneWay}" />
-
-                    </StackPanel>
-
+                        d:Text="Restarter Agent"
+                        Style="{StaticResource CardHeaderTextBlockStyle}" />
                 </Grid>
 
-                <!--  Row 1: Browser  -->
-                <StackPanel
-                    Grid.Row="1"
-                    Margin="0,5,0,0"
-                    Orientation="Horizontal">
+                <local:UC_StatusPill
+                    Grid.Column="1"
+                    Severity="{x:Bind ViewModelRestartTask.StatusSeverity, Mode=OneWay}"
+                    Text="{x:Bind ViewModelRestartTask.StatusLabel, Mode=OneWay}" />
 
-                    <Image
-                        Width="30"
-                        Height="25"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        Source="{ThemeResource GlobeIcon2}" />
+            </Grid>
 
-                    <TextBlock
-                        x:Uid="Browser"
-                        Width="62"
-                        Height="22"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="Browser:"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Grid
+                Grid.Row="1"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="16">
+
+                <StackPanel VerticalAlignment="Center" Spacing="2">
 
                     <TextBlock
-                        Width="Auto"
-                        Height="21"
-                        Margin="16,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="Brave"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                        Text="{x:Bind ViewModelRestartTask.ChosenBrowser, Mode=OneWay}" />
-
-                </StackPanel>
-
-                <!--  Row 2: Nutzer  -->
-                <StackPanel
-                    Grid.Row="2"
-                    Margin="0,5,0,0"
-                    Orientation="Horizontal">
-
-                    <Image
-                        Width="25"
-                        Height="22"
-                        Margin="12,0,2,0"
-                        VerticalAlignment="Center"
-                        Source="{ThemeResource UserIcon2}" />
+                        d:Text="00:12:34"
+                        Opacity="{x:Bind local:UC_RestartTask.CountdownOpacity(ViewModelRestartTask.IsActive), Mode=OneWay}"
+                        Style="{StaticResource TitleLargeTextBlockStyle}"
+                        Text="{x:Bind ViewModelRestartTask.SecondsRemaining, Converter={StaticResource SecondsToTimeFormatConverter}, Mode=OneWay}"
+                        Typography.NumeralAlignment="Tabular" />
 
                     <TextBlock
-                        x:Uid="User"
-                        Width="69"
-                        Height="Auto"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="Nutzer:"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-                    <TextBlock
-                        Width="387"
-                        Height="22"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="MaxMustermann"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                        Text="{x:Bind ViewModelRestartTask.Username, Mode=OneWay}"
-                        TextAlignment="Center"
-                        TextWrapping="WrapWholeWords" />
-
-                </StackPanel>
-
-                <!--  Row 3: Status  -->
-                <StackPanel
-                    Grid.Row="3"
-                    Margin="0,5,0,0"
-                    Orientation="Horizontal">
-
-                    <Image
-                        Width="22"
-                        Height="22"
-                        Margin="13,0,5,0"
-                        VerticalAlignment="Center"
-                        Source="{ThemeResource StatusIcon}" />
-
-                    <TextBlock
-                        x:Uid="Status"
-                        Width="65"
-                        Height="22"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="Status:"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-                    <TextBlock
-                        Width="Auto"
-                        Height="22"
-                        Margin="13,0,0,0"
-                        VerticalAlignment="Center"
-                        d:Text="Aktiv"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                        d:Text="Neustart in 754s..."
+                        Style="{StaticResource SecondaryBodyTextBlockStyle}"
                         Text="{x:Bind ViewModelRestartTask.StatusInfoText, Mode=OneWay}" />
 
                 </StackPanel>
+
+                <Button
+                    x:Name="StartStopButton"
+                    Grid.Column="1"
+                    MinWidth="132"
+                    Padding="16,8"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind local:UC_RestartTask.StartStopLabel(ViewModelRestartTask.IsActive, StartText.Text, StopText.Text), Mode=OneWay}"
+                    Command="{x:Bind ViewModelRestartTask.ExecuteStartTimerSchedulerCommand}"
+                    CommandParameter="{x:Bind converters:BindingFunctions.Not(ViewModelRestartTask.IsActive), Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModelRestartTask.HasInstalledBrowsers, Mode=OneWay}"
+                    Style="{x:Bind local:UC_RestartTask.StartStopStyle(ViewModelRestartTask.IsActive), Mode=OneWay}">
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+
+                        <FontIcon FontSize="14" Glyph="{x:Bind local:UC_RestartTask.StartStopGlyph(ViewModelRestartTask.IsActive), Mode=OneWay}" />
+
+                        <Grid>
+                            <TextBlock
+                                x:Name="StartText"
+                                x:Uid="RestartAgent_Start"
+                                d:Text="Starten"
+                                Visibility="{x:Bind converters:BindingFunctions.CollapsedWhen(ViewModelRestartTask.IsActive), Mode=OneWay}" />
+                            <TextBlock
+                                x:Name="StopText"
+                                x:Uid="RestartAgent_Stop"
+                                d:Text="Stoppen"
+                                Visibility="{x:Bind ViewModelRestartTask.IsActive, Mode=OneWay}" />
+                        </Grid>
+
+                    </StackPanel>
+
+                </Button>
+
+            </Grid>
+
+            <ProgressBar
+                Grid.Row="2"
+                Maximum="100"
+                Value="{x:Bind ViewModelRestartTask.PhaseProgress, Mode=OneWay}" />
+
+            <Grid
+                Grid.Row="3"
+                Margin="0,4,0,0"
+                ColumnDefinitions="*,*"
+                ColumnSpacing="16">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <FontIcon Glyph="&#xE774;" Style="{StaticResource CardHeaderIconStyle}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock
+                            x:Uid="Browser"
+                            d:Text="Browser"
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                        <TextBlock
+                            d:Text="Brave"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Text="{x:Bind ViewModelRestartTask.ChosenBrowser, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid
+                    Grid.Column="1"
+                    ColumnDefinitions="Auto,*"
+                    ColumnSpacing="12">
+                    <FontIcon Glyph="&#xE77B;" Style="{StaticResource CardHeaderIconStyle}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock
+                            x:Uid="User"
+                            d:Text="Nutzer"
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                        <TextBlock
+                            d:Text="MaxMustermann"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Text="{x:Bind ViewModelRestartTask.Username, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
 
             </Grid>
 

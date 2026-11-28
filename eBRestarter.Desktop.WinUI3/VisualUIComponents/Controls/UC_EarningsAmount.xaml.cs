@@ -1,9 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 
+/// <summary>
+/// Earnings of one period (today, month or year) in eBesucher points (BTP).
+/// </summary>
 public sealed partial class UC_EarningsAmount : UserControl
 {
     public static readonly DependencyProperty EarningsAmountProperty =
@@ -13,13 +15,6 @@ public sealed partial class UC_EarningsAmount : UserControl
             typeof(UC_EarningsAmount),
             new PropertyMetadata(string.Empty));
 
-    public static readonly DependencyProperty HeaderImageEarningsProperty =
-        DependencyProperty.Register(
-            nameof(HeaderImageEarnings),
-            typeof(ImageSource),
-            typeof(UC_EarningsAmount),
-            new PropertyMetadata(null));
-
     public static readonly DependencyProperty HeaderTitleEarningsProperty =
         DependencyProperty.Register(
             nameof(HeaderTitleEarnings),
@@ -27,6 +22,10 @@ public sealed partial class UC_EarningsAmount : UserControl
             typeof(UC_EarningsAmount),
             new PropertyMetadata(string.Empty));
 
+    public UC_EarningsAmount()
+    {
+        InitializeComponent();
+    }
 
     public string EarningsAmount
     {
@@ -38,17 +37,5 @@ public sealed partial class UC_EarningsAmount : UserControl
     {
         get => (string)GetValue(HeaderTitleEarningsProperty);
         set => SetValue(HeaderTitleEarningsProperty, value);
-    }
-
-    public ImageSource HeaderImageEarnings
-    {
-        get => (ImageSource)GetValue(HeaderImageEarningsProperty);
-        set => SetValue(HeaderImageEarningsProperty, value);
-    }
-
-
-    public UC_EarningsAmount()
-    {
-        InitializeComponent();
     }
 }

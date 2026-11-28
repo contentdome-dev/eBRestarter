@@ -3,35 +3,11 @@
     <BitmapImage x:Key="UserIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/user_dark_theme.png" />
     <BitmapImage x:Key="ClockRotateIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_clock-rotate-left_dark_theme.png" />
     <BitmapImage x:Key="GearIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_whmcs_dark_theme.png" />
-    <BitmapImage x:Key="GearIcon_2" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_gears_dark_theme.png" />
     <BitmapImage x:Key="CirclePlusIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_circle-plus_dark_theme.png" />
     <BitmapImage x:Key="GlobeIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_globe_dark_theme.png" />
-    <BitmapImage x:Key="GlobeIcon2" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/circle_with_globe_dark_theme.png" />
-    <BitmapImage x:Key="GlobeIcon3" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_globe_2_dark_theme.png" />
-    <BitmapImage x:Key="GlobeIcon4" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/globe_dark_theme.png" />
-    <BitmapImage x:Key="DashbordIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_flatscreen_dark_theme.png" />
-    <BitmapImage x:Key="AppIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_arrows-rotate_dark_theme.png" />
-    <BitmapImage x:Key="OptionIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_list-ul_dark_theme.png" />
-    <BitmapImage x:Key="InfocenterIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_servicestack_dark_theme.png" />
-    <BitmapImage x:Key="DownloadIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/download_dark_theme.png" />
-    <BitmapImage x:Key="NetworkCardIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/network-interface-card_dark_theme.png" />
-    <BitmapImage x:Key="AddFileIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/note_dark_theme.png" />
-    <BitmapImage x:Key="AddFileIcon_2" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/add_document_dark_theme.png" />
-    <BitmapImage x:Key="CleaningBrushIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/data-cleaning_dark_theme.png" />
-    <BitmapImage x:Key="SendDataIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/send-data-dark_theme.png" />
-    <BitmapImage x:Key="StatusIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/status_dark_theme.png" />
-    <BitmapImage x:Key="UserIcon2" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/User_2_dark_theme.png" />
-    <BitmapImage x:Key="CalendarIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/calendar_dark_theme.png" />
-    <BitmapImage x:Key="ClockIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/clock_dark_theme.png" />
-    <BitmapImage x:Key="IPAddressIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/ip-address_dark_theme.png" />
+    <BitmapImage x:Key="GlobeIcon3" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_globe_dark_theme.png" />
     <BitmapImage x:Key="WindowsIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/windows_dark_theme.png" />
     <BitmapImage x:Key="WorkstationIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/workstation_dark_theme.png" />
-    <BitmapImage x:Key="MaintenanceIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/maintenance_dark_theme.png" />
-    <BitmapImage x:Key="AppIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_arrows-rotate_dark_theme.png" />
-    <BitmapImage x:Key="DashbordIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_flatscreen_dark_theme.png" />
-    <BitmapImage x:Key="GearIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_gears_dark_theme.png" />
-    <BitmapImage x:Key="OptionMainIconMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_list-ul_dark_theme.png" />
-    <BitmapImage x:Key="InfocenterMainMenuIcon" UriSource="ms-appx:///Resources/Visuals/Icons/DarkTheme/fa_servicestack_dark_theme.png" />
 
     <ElementTheme x:Key="GeneralRequestedTheme">Dark</ElementTheme>
 

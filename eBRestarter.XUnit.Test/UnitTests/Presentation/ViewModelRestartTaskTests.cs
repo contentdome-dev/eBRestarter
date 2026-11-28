@@ -10,6 +10,7 @@ using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -95,7 +96,77 @@ public sealed class ViewModelRestartTaskTests
         await sut.ExecuteStartTimerSchedulerCommand.ExecuteAsync(true);
 
         sut.IsActive.ShouldBeFalse();
-        await _dialogService.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<eBRestarter.Presentation.ObjectArchetypes.Enums.DialogIcon>());
+        await _dialogService.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DialogIcon>());
         await _cycle.DidNotReceive().StartAsync();
     }
+
+    [Fact]
+    public void Status_ShouldBeStopped_UntilTheCycleStarts()
+    {
+        var sut = Create();
+
+        sut.StatusSeverity.ShouldBe(NoticeSeverity.Informational);
+        sut.StatusLabel.ShouldBe("Task_StateStopped {0}");
+    }
+
+    [Theory]
+    [InlineData(RestartTaskState.Cooldown, CycleNotice.None, NoticeSeverity.Success)]
+    [InlineData(RestartTaskState.Cooldown, CycleNotice.BrowserStartFailed, NoticeSeverity.Warning)]
+    [InlineData(RestartTaskState.Idle, CycleNotice.Faulted, NoticeSeverity.Error)]
+    [InlineData(RestartTaskState.Idle, CycleNotice.None, NoticeSeverity.Informational)]
+    public void Progress_ShouldDeriveTheStatusFromStateAndNotice(RestartTaskState state, CycleNotice notice, NoticeSeverity expectedSeverity)
+    {
+        var sut = Create();
+        sut.IsActive = true;
+
+        RaiseProgress(new RestarterCycleProgress(state, 30, notice));
+
+        sut.StatusSeverity.ShouldBe(expectedSeverity);
+    }
+
+    [Fact]
+    public void Progress_ShouldMeasureTheElapsedPartOfThePhase()
+    {
+        var sut = Create();
+
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 100));
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 25));
+
+        sut.PhaseProgress.ShouldBe(75);
+    }
+
+    [Fact]
+    public void Progress_ShouldStartAtZero_WhenTheNextPhaseBegins()
+    {
+        var sut = Create();
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 100));
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 10));
+
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Running, 40));
+
+        sut.PhaseProgress.ShouldBe(0);
+    }
+
+    [Fact]
+    public void CleaningProgress_ShouldFollowTheCompletedSteps()
+    {
+        var sut = Create();
+
+        RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cleaning, 0, CycleNotice.None, CleanupCompletedSteps: 1, CleanupTotalSteps: 4));
+
+        sut.PhaseProgress.ShouldBe(25);
+    }
+
+    [Fact]
+    public void CleanupSeverity_ShouldShowAScheduledCleanupAsSuccess()
+    {
+        _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState { Username = "SurfUser", IsCleanupActive = true, NextCleanupDate = new DateTime(2026, 12, 1) });
+
+        var sut = Create();
+
+        sut.CleanupSeverity.ShouldBe(NoticeSeverity.Success);
+    }
+
+    private void RaiseProgress(RestarterCycleProgress progress) =>
+        _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(_cycle, progress);
 }

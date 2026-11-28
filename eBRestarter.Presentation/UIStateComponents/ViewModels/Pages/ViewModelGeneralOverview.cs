@@ -17,6 +17,7 @@ using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -25,6 +26,7 @@ namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 /// </summary>
 public sealed partial class ViewModelGeneralOverview : ObservableObject, IDisposable
 {
+    private const double AxisTextSize = 12;
     private const double ChartValueChangeEpsilon = 0.0001;
     private const int ColumnSeriesCornerRadius = 5;
     private const int DaysPerMonthLabelCount = 31;
@@ -33,12 +35,12 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private const int InitialHourlyChartSlotCount = 24;
     private const int MidnightHour = 0;
     private const int YAxisMinStep = 100;
-    private const string BtpDisplayFormat = "BTP: {0:N0}";
     private const string DateFormatDayMonthYear = "dd.MM.yyyy";
     private const string DateFormatMonthFull = "MMMM";
     private const string DateFormatTimeHourMinute = "HH:mm";
     private const string DateFormatYearFull = "yyyy";
     private const string DefaultPlaceholderDash = "-";
+    private const string EarningsNumberFormat = "{0:N0}";
     private const string RouteNameOptions = "Options";
     private const string KeyApiIsNotEnabled = "API_isNotEnabled";
     private const string KeyChartFakeDataMode = "Chart_FakeDataMode";
@@ -102,11 +104,11 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             new Axis
             {
                 Name = _localization.RetrieveString(KeyChartYAxisPoints),
+                NameTextSize = AxisTextSize,
                 LabelsDensity = 1,
-                SeparatorsPaint = new SolidColorPaint(new SKColor(40, 40, 40)) { StrokeThickness = 1 },
                 MinStep = YAxisMinStep,
                 MinLimit = 0,
-                TextSize = 12
+                TextSize = AxisTextSize
             }
         ];
 
@@ -123,10 +125,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
                 Values = _chartValues,
                 Name = _localization.RetrieveString(KeyChartSeriesEarnings),
                 Rx = ColumnSeriesCornerRadius,
-                Ry = ColumnSeriesCornerRadius,
-                Fill = new SolidColorPaint(new SKColor(0, 120, 215)),
-                DataLabelsPaint = new SolidColorPaint(new SKColor(12, 142, 168)),
-                DataLabelsPosition = LiveChartsCore.Measure.DataLabelsPosition.Top
+                Ry = ColumnSeriesCornerRadius
             }
         ];
 
@@ -168,7 +167,10 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         }
     }
 
-    [ObservableProperty] public partial string ClockNextEarningsRefresh { get; set; } = DefaultPlaceholderDash;
+    /// <summary>
+    /// Time of the next earnings refresh; empty while the API is not configured.
+    /// </summary>
+    [ObservableProperty] public partial string ClockNextEarningsRefresh { get; set; } = string.Empty;
     [ObservableProperty] public partial string CountryCode { get; set; } = DefaultPlaceholderDash;
     [ObservableProperty] public partial string CountryName { get; set; } = DefaultPlaceholderDash;
     [ObservableProperty] public partial string CurrentDay { get; set; } = DefaultPlaceholderDash;
@@ -208,6 +210,28 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         _settingsStore.Changed -= OnSettingsChanged;
     }
 
+    /// <summary>
+    /// Colors the chart for the current theme; the view calls it when it loads and after every theme change.
+    /// </summary>
+    public void ApplyChartPalette(ChartPalette palette)
+    {
+        foreach (var series in Series.OfType<ColumnSeries<ObservableValue>>())
+        {
+            series.Fill = new SolidColorPaint(new SKColor(palette.SeriesColor));
+        }
+
+        foreach (var axis in YAxes.OfType<Axis>())
+        {
+            axis.SeparatorsPaint = new SolidColorPaint(new SKColor(palette.SeparatorColor)) { StrokeThickness = 1 };
+        }
+
+        foreach (var axis in YAxes.Concat(_xAxesByPivotIndex.SelectMany(axes => axes)).OfType<Axis>())
+        {
+            axis.LabelsPaint = new SolidColorPaint(new SKColor(palette.LabelColor));
+            axis.NamePaint = new SolidColorPaint(new SKColor(palette.LabelColor));
+        }
+    }
+
     [RelayCommand]
     private void GoToAPILogin() => _navigationService.NavigateTo(RouteNameOptions, parameter: 1);
 
@@ -237,7 +261,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             EarningsThisDaySum = DefaultPlaceholderDash;
             EarningsThisMonthSum = DefaultPlaceholderDash;
             EarningsThisYearSum = DefaultPlaceholderDash;
-            ClockNextEarningsRefresh = DefaultPlaceholderDash;
+            ClockNextEarningsRefresh = string.Empty;
             OnPropertyChanged(nameof(ChartTitle));
         });
     }
@@ -295,9 +319,9 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
         return
         [
-            [new Axis { TextSize = 12, LabelsRotation = 0, Name = _localization.RetrieveString(KeyChartXAxisTime) }],
-            [new Axis { TextSize = 12, LabelsRotation = 0, Name = _localization.RetrieveString(KeyChartXAxisDay), Labels = dayOfMonthLabels }],
-            [new Axis { TextSize = 12, LabelsRotation = 0, Name = _localization.RetrieveString(KeyChartXAxisMonth), Labels = monthLabels }]
+            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisTime) }],
+            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisDay), Labels = dayOfMonthLabels }],
+            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisMonth), Labels = monthLabels }]
         ];
     }
 
@@ -337,16 +361,16 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
         if (UseScreenshotFakeData)
         {
-            EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, 16450);
-            EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, 425800);
-            EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, 5120000);
+            EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 16450);
+            EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 425800);
+            EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 5120000);
             UpdateChartData();
         }
         else if (_cachedEarnings != null)
         {
-            EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, _cachedEarnings.TodaySum);
-            EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, _cachedEarnings.MonthlySum);
-            EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, BtpDisplayFormat, _cachedEarnings.YearlySum);
+            EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.TodaySum);
+            EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.MonthlySum);
+            EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.YearlySum);
             UpdateChartData();
         }
 
@@ -358,7 +382,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         var nextRefreshTimeFormat = _localization.RetrieveString(KeyGeneralNextRefresh);
         ClockNextEarningsRefresh = _isApiConfigured
             ? string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, nextRefresh.ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture))
-            : DefaultPlaceholderDash;
+            : string.Empty;
     }
 
     partial void OnSelectedPivotIndexChanged(int value)

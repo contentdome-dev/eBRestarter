@@ -6,97 +6,70 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:vm="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
     mc:Ignorable="d">
 
-    <Grid
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8"
-        RowDefinitions="Auto,*">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!--
+                Chart colors per theme. They mirror the Fluent tokens TextFillColorSecondary and
+                DividerStrokeColorDefault, because the chart draws with SkiaSharp and cannot use brushes.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <Color x:Key="ChartLabelColor">#9E000000</Color>
+                    <Color x:Key="ChartSeparatorColor">#14000000</Color>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <Color x:Key="ChartLabelColor">#C5FFFFFF</Color>
+                    <Color x:Key="ChartSeparatorColor">#1AFFFFFF</Color>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
 
-        <Pivot
-            Grid.Row="0"
-            Margin="12,12,12,4"
-            SelectedIndex="{x:Bind ViewModelGeneralOverview.SelectedPivotIndex, Mode=TwoWay}">
+    <Border Style="{StaticResource CardBorderStyle}">
 
-            <PivotItem>
-                <PivotItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <!--  Kalender-Tag-Symbol (CalendarDay)  -->
-                        <FontIcon
-                            FontSize="16"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Glyph="&#xE916;" />
-                        <TextBlock
-                            x:Uid="Today"
-                            VerticalAlignment="Center"
-                            d:Text="Heute"
-                            FontSize="14"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                    </StackPanel>
-                </PivotItem.Header>
-            </PivotItem>
+        <Grid RowDefinitions="Auto,*" RowSpacing="12">
 
-            <PivotItem>
-                <PivotItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <!--  Kalender-Monat-Symbol (CalendarWeek)  -->
-                        <FontIcon
-                            FontSize="16"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Glyph="&#xE787;" />
-                        <TextBlock
-                            x:Uid="Month"
-                            VerticalAlignment="Center"
-                            d:Text="Monat"
-                            FontSize="14"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                    </StackPanel>
-                </PivotItem.Header>
-            </PivotItem>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
 
-            <PivotItem>
-                <PivotItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <!--  Kalender-Jahr-Symbol (Calendar)  -->
-                        <FontIcon
-                            FontSize="16"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Glyph="&#xE909;" />
-                        <TextBlock
-                            x:Uid="Year"
-                            VerticalAlignment="Center"
-                            d:Text="Jahr"
-                            FontSize="14"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                    </StackPanel>
-                </PivotItem.Header>
-            </PivotItem>
+                <Grid
+                    VerticalAlignment="Center"
+                    ColumnDefinitions="Auto,*"
+                    ColumnSpacing="8">
+                    <FontIcon Glyph="&#xE9D2;" Style="{StaticResource CardHeaderIconStyle}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        d:Text="Stundenübersicht (28.11.2026)"
+                        Style="{StaticResource CardHeaderTextBlockStyle}"
+                        Text="{x:Bind ViewModelGeneralOverview.ChartTitle, Mode=OneWay}" />
+                </Grid>
 
-        </Pivot>
+                <SelectorBar
+                    x:Name="RangeSelector"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    SelectionChanged="RangeSelector_SelectionChanged">
+                    <SelectorBarItem x:Uid="Today" d:Text="Heute" />
+                    <SelectorBarItem x:Uid="Month" d:Text="Monat" />
+                    <SelectorBarItem x:Uid="Year" d:Text="Jahr" />
+                </SelectorBar>
 
-        <Border
-            Grid.Row="1"
-            Margin="12"
-            Background="{ThemeResource ChartBorderBackground}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="8">
+            </Grid>
 
+            <!--  Without a background of its own, LiveCharts fills the chart with the color of its theme.  -->
             <lvc:CartesianChart
-                MinHeight="250"
-                Margin="12"
-                CornerRadius="5"
+                Grid.Row="1"
+                MinHeight="280"
+                Background="Transparent"
                 RequestedTheme="{ThemeResource GeneralRequestedTheme}"
                 Series="{x:Bind ViewModelGeneralOverview.Series, Mode=OneWay}"
                 TooltipPosition="Top"
                 XAxes="{x:Bind ViewModelGeneralOverview.XAxes, Mode=OneWay}"
                 YAxes="{x:Bind ViewModelGeneralOverview.YAxes, Mode=OneWay}" />
 
-        </Border>
+        </Grid>
 
-    </Grid>
+    </Border>
 
 </UserControl>

@@ -7,7 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:usercontrol="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
-    Title="eBRestarter.Desktop.WinUI3"
+    Title="eBRestarter"
     mc:Ignorable="d">
 
     <Window.SystemBackdrop>
@@ -37,8 +37,7 @@
             PaneToggleRequested="AppTitleBar_PaneToggleRequested">
 
             <controls:TitleBar.IconSource>
-                <!--  Fenster-Icon (App-Icon)  -->
-                <FontIconSource Glyph="&#xE895;" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/eBRestarterLogo.png" />
             </controls:TitleBar.IconSource>
 
         </controls:TitleBar>
@@ -59,21 +58,19 @@
             PaneDisplayMode="Left"
             ItemInvoked="NavView_ItemInvoked">
 
-            <!--  Footer unten im Pane  -->
+            <!--  The agent status stays visible on every page; the compact pane has no room for it.  -->
             <NavigationView.PaneFooter>
 
-                <StackPanel Margin="12,0,12,12">
+                <StackPanel Margin="12,0,12,12" Spacing="8">
 
-                    <Border
-                        Height="1"
-                        Margin="0,0,0,8"
-                        Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                    <usercontrol:UC_RestartAgent Visibility="{x:Bind NavView.IsPaneOpen, Mode=OneWay}" />
 
                     <TextBlock
                         x:Name="TxbVersion"
-                        FontSize="12"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        d:Text="v1.0.0" />
+                        d:Text="v1.0.0"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
 
                 </StackPanel>
 
@@ -112,19 +109,7 @@
 
             </NavigationView.MenuItems>
 
-            <!--  Inhalt rechts neben dem Navigations-Pane  -->
-            <Grid>
-
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <Frame x:Name="NavigationFrame" Grid.Row="0" />
-
-                <usercontrol:UC_RestartAgent Grid.Row="1" />
-
-            </Grid>
+            <Frame x:Name="NavigationFrame" />
 
         </NavigationView>
 

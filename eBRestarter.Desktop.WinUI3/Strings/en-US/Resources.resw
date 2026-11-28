@@ -130,7 +130,7 @@
     <value>Properties</value>
   </data>
   <data name="IPInformation.Text" xml:space="preserve">
-    <value>IP Information</value>
+    <value>IP information</value>
   </data>
   <data name="NetworkTraffic.Text" xml:space="preserve">
     <value>Network traffic</value>
@@ -139,13 +139,10 @@
     <value>Restarter Agent</value>
   </data>
   <data name="Browser.Text" xml:space="preserve">
-    <value>Browser:</value>
+    <value>Browser</value>
   </data>
   <data name="User.Text" xml:space="preserve">
-    <value>User:</value>
-  </data>
-  <data name="Status.Text" xml:space="preserve">
-    <value>Status:</value>
+    <value>User</value>
   </data>
   <data name="BrowserCleanup.Text" xml:space="preserve">
     <value>Browser cleanup</value>
@@ -334,7 +331,7 @@
     <value>About eVRestarter</value>
   </data>
   <data name="AppTitleBar.Title" xml:space="preserve">
-    <value>eVRestarter</value>
+    <value>eBRestarter</value>
   </data>
   <data name="Set_the_time.Text" xml:space="preserve">
     <value>Set the time:</value>
@@ -432,17 +429,14 @@
   <data name="General_NextRefresh" xml:space="preserve">
     <value>Next refresh: {0}</value>
   </data>
-  <data name="ShowIPDetails.Text" xml:space="preserve">
-    <value>Show IP details</value>
-  </data>
   <data name="IPAddress.Text" xml:space="preserve">
-    <value>IP Address:</value>
+    <value>IP address</value>
   </data>
   <data name="Host.Text" xml:space="preserve">
-    <value>Host:</value>
+    <value>Host</value>
   </data>
   <data name="Location.Text" xml:space="preserve">
-    <value>Location:</value>
+    <value>Location</value>
   </data>
   <data name="Select.Content" xml:space="preserve">
     <value>Select</value>
@@ -790,7 +784,7 @@
     <value>Restarting in {0}s...</value>
   </data>
   <data name="Activate" xml:space="preserve">
-    <value>Activate</value>
+    <value>Enabled</value>
   </data>
   <data name="Disabled" xml:space="preserve">
     <value>Disabled</value>
@@ -1064,5 +1058,32 @@ Do you want to restart now?</value>
   </data>
   <data name="Options_AutoLogon_ValidationError" xml:space="preserve">
     <value>The credentials are incomplete or invalid.</value>
+  </data>
+  <data name="Task_StateActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Task_StateStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="Task_StateNotice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="Task_StateError" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="RestartAgent_Start.Text" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="RestartAgent_Stop.Text" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="BrowserCleanup_NotScheduled.Text" xml:space="preserve">
+    <value>No cleanup scheduled.</value>
+  </data>
+  <data name="IPDetails_Show.Text" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="IPDetails_Hide.Text" xml:space="preserve">
+    <value>Hide</value>
   </data>
 </root>
