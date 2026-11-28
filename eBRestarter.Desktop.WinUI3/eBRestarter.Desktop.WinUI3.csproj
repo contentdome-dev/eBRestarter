@@ -3,281 +3,98 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
     <RootNamespace>eBRestarter.Desktop.WinUI3</RootNamespace>
     <AssemblyName>eBRestarter</AssemblyName>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\eB Restarter.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <Nullable>enable</Nullable>
-	<ApplicationIcon>Assets\eB Restarter.ico</ApplicationIcon>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SupportedUICultures>de-DE;en-US</SupportedUICultures>
     <DefaultLanguage>en-US</DefaultLanguage>
-	<WindowsPackageType>None</WindowsPackageType>
-	<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-	<RuntimeIdentifier>win-x64</RuntimeIdentifier>
-	<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-	<!--
-	  Guide Kap. 25.2 (ReadyToRun): Kompiliert Startup-Pfade zur Build-Zeit vor, damit der JIT
-	  sie beim Start nicht mehr übersetzen muss. Der RID ist oben bereits fixiert (win-x64),
-	  die R2R-Voraussetzung ist also erfüllt. Die App startet mit dem System (Autostart),
-	  Kaltstart ist damit nutzerwahrnehmbar.
-	  ⚠️ Trade-off laut Guide: größere Deployment-Artefakte. Wirkt nur bei `dotnet publish`,
-	  nicht bei `dotnet build`. Vor der endgültigen Übernahme gemäß Kap. 20 messen — bei einer
-	  selfcontained WinUI-3-App ist der Netto-Effekt nicht vorhersagbar.
-	  Native AOT (Kap. 25.3) ist ausgeschlossen: COM-Interop, WMI und Assembly-Scanning
-	  (AddValidatorsFromAssemblyContaining) sind laut Kap.-25.3-Tabelle AOT-Blocker.
-	-->
-	<PublishReadyToRun>true</PublishReadyToRun>
-	<!--
-	  🔒 Security-Guideline Kap. 7.3 (Reproduzierbarkeit): packages.lock.json fixiert die exakten
-	  transitiven Versionen, damit derselbe Commit nicht zu unterschiedlichen Zeitpunkten
-	  unterschiedliche (und potenziell kompromittierte) Paketversionen zieht.
-	-->
-	<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableSonarAnalyzer>false</EnableSonarAnalyzer>
   </PropertyGroup>
-  <ItemGroup>
-    <None Remove="appsettings.json" />
-    <None Remove="Resources\Visuals\Icons\DarkTheme\globe_dark_theme.png" />
-    <None Remove="Resources\Visuals\Icons\Intersection\globe.png" />
-    <None Remove="Resources\Visuals\Icons\Intersection\icons8_vivaldi.png" />
-    <None Remove="Resources\Visuals\Icons\LightTheme\globe.png" />
-    <None Remove="Resources\Visuals\Icons\LightTheme\globe_light_theme.png" />
-    <None Remove="Resources\Visuals\Images\EVisitorAddOnInfo.png" />
-    <None Remove="VisualUIComponents\Dialogs\AboutDialog.xaml" />
-    <None Remove="VisualUIComponents\Dialogs\ActivateApiDialog.xaml" />
-    <None Remove="VisualUIComponents\Dialogs\AutoLogonDialog.xaml" />
-    <None Remove="VisualUIComponents\Dialogs\DeleteBrowserContentDialog.xaml" />
-    <None Remove="VisualUIComponents\Dialogs\InstallAddOnInfoDialog.xaml" />
-    <None Remove="VisualUIComponents\Dialogs\TurnOffEdgeStartupBoostDialog.xaml" />
-    <None Remove="VisualUIComponents\Pages\P_CommonOverview.xaml" />
-    <None Remove="VisualUIComponents\Pages\P_Infocenter.xaml" />
-    <None Remove="VisualUIComponents\Pages\P_Options.xaml" />
-    <None Remove="VisualUIComponents\Pages\P_RestarterProperties.xaml" />
-    <None Remove="VisualUIComponents\Pages\P_Settings.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_AdditionalOptions.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_AutomatedTasks.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_Browser.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_CommonOverview.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_DeleteBrowserContentTask.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_EarningsAmount.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_eVisitorUsername.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_Infocenter.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_InformationCardUrls.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_InformationsCard.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_InstalledBrowsers.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_IPInformation.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_Networktraffic.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_Options.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_PointsOutput.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_RestartAgent.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_RestartAndRuntimeOptions.xaml" />
-    <None Remove="VisualUIComponents\Controls\UC_RestartTask.xaml" />
-  </ItemGroup>
-  <ItemGroup>
-    <Page Remove="Resources\Styles\Themes\DarkTheme.xaml" />
-    <Page Remove="Resources\Styles\Themes\LightTheme.xaml" />
-  </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="appsettings.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\SplashScreen.scale-200.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\LockScreenLogo.scale-200.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\Square150x150Logo.scale-200.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\Square44x44Logo.scale-200.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\eBRestarterLogo.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Assets\Wide310x150Logo.scale-200.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Styles\Themes\DarkTheme.xaml">
-      <SubType>Designer</SubType>
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Styles\Themes\LightTheme.xaml">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\calendar_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\circle_with_globe_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\clock_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\data-cleaning_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\download_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\fa_circle-plus_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\fa_clock-rotate-left_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\fa_globe_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\fa_whmcs_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\globe_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\ip-address_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\network-interface-card_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\send-data-dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\status_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\User_2_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\user_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\windows_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\DarkTheme\workstation_dark_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\api.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\deactivate.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\fa_brave.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\fa_chrome.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\fa_edge.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\fa_firefox.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\fa_keyaccess.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\globe-grid.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\globe.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\icons8_vivaldi.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\play.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\plus.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\stop.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\tasks.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\timer.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\Intersection\user.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\calendar_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\circle_with_globe_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\clock_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\data-cleaning_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\download_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\fa_circle-plus_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\fa_clock-rotate-left_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\fa_globe_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\fa_whmcs_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\globe_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\ip-address_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\network-interface-card_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\send-data-light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\status_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\user_2_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\user_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\windows_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Icons\LightTheme\workstation_light_theme.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Resources\Visuals\Images\EVisitorAddOnInfo.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
+  <!--
+    Publish: ReadyToRun precompiles startup paths (the app starts with Windows, so cold start matters).
+    Trimming is off on purpose: System.Management (WMI), the built-in COM interop, RestSharp, Serilog and
+    the SkiaSharp WinUI projection are not trim-compatible (ILLink reports IL2026/IL2104), so a trimmed
+    app could lose code that is only reached through reflection.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="appsettings.json" />
+    <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\SplashScreen.scale-200.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\LockScreenLogo.scale-200.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\Square150x150Logo.scale-200.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\Square44x44Logo.scale-200.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\eBRestarterLogo.png" CopyToOutputDirectory="Always" />
+    <Content Include="Assets\Wide310x150Logo.scale-200.png" CopyToOutputDirectory="Always" />
+    <Content Update="Assets\eB Restarter.ico" CopyToOutputDirectory="Always" />
+    <Content Update="Assets\eB Restarter.png" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+  <!-- Images and the two theme dictionaries are loaded at runtime from the output folder. -->
+  <ItemGroup>
+    <None Remove="Resources\Visuals\**" />
+    <Content Include="Resources\Visuals\**" CopyToOutputDirectory="Always" />
+    <Page Remove="Resources\Styles\Themes\DarkTheme.xaml;Resources\Styles\Themes\LightTheme.xaml" />
+    <Content Include="Resources\Styles\Themes\DarkTheme.xaml;Resources\Styles\Themes\LightTheme.xaml" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PRIResource Update="Strings\en-US\Resources.resw" CopyToOutputDirectory="PreserveNewest" />
+    <PRIResource Update="Strings\de-DE\Resources.resw" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Behaviors" />
+    <PackageReference Include="CommunityToolkit.WinUI.Converters" />
+    <PackageReference Include="CommunityToolkit.WinUI.Helpers" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WinUI" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" />
+    <!--
+      Serilog: a desktop app without a console needs a file sink. Configured in code without
+      Serilog.Settings.Configuration, because its reflection-based setup is not trim-safe.
+    -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\eBRestarter.Infrastructure\eBRestarter.Infrastructure.csproj" />
+    <ProjectReference Include="..\eBRestarter.Presentation\eBRestarter.Presentation.csproj" />
   </ItemGroup>
 
   <!--
@@ -288,193 +105,6 @@
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <ProjectCapability Include="Msix" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.WinUI.Converters" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.9" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.9" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2270" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.2.0" />
-    <!--
-      Logging-Guideline Kap. 8: Provider-Wahl gehört in den Composition Root der Anwendung.
-      Serilog wurde gewählt, weil eine Desktop-App ohne Konsole und ohne Log-Backend einen
-      Datei-Sink braucht, damit Log-Einträge überhaupt irgendwo ankommen.
-      Bewusst OHNE Serilog.Settings.Configuration: dessen reflection-basierte Konfiguration ist
-      nicht trim-sicher, dieses Projekt publiziert aber mit PublishTrimmed=true. Die Konfiguration
-      erfolgt deshalb in Code, der Mindest-Log-Level wird als einfacher Wert aus appsettings.json
-      gelesen (siehe LoggingServiceExtensions).
-    -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.9" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-	<PackageReference Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.0.5" />
-	<PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="3.0.1" />
-	<PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.9" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\eBRestarter.Infrastructure\eBRestarter.Infrastructure.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Update="Assets\eB Restarter.ico">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Update="Assets\eB Restarter.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\TurnOffEdgeStartupBoostDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\InstallAddOnInfoDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_RestartAgent.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\ActivateApiDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\InstallAddOnDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\DeleteBrowserContentDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\AboutDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Dialogs\AutoLogonDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_CommonOverview.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_PointsOutput.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_EarningsAmount.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_Networktraffic.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_IPInformation.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_Infocenter.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_InformationCardUrls.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_InformationsCard.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_Options.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_RestartAndRuntimeOptions.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_InstalledBrowsers.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_Browser.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_AutomatedTasks.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_AdditionalOptions.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_eVisitorUsername.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_DeleteBrowserContentTask.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Controls\UC_RestartTask.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Pages\P_Settings.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Pages\P_Infocenter.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Pages\P_Options.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Pages\P_RestarterProperties.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Page Update="VisualUIComponents\Pages\P_CommonOverview.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
 
   <!--
     Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
@@ -484,24 +114,4 @@
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
-
-  <!-- Publish Properties -->
-  <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
-    <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
-  </PropertyGroup>
-  <ItemGroup>
-    <PRIResource Update="Strings\en-US\Resources.resw">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </PRIResource>
-    <PRIResource Update="Strings\de-DE\Resources.resw">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </PRIResource>
-  </ItemGroup>
 </Project>

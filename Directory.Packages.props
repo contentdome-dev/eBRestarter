@@ -1,0 +1,89 @@
+<Project>
+
+  <!--
+    Central Package Management: every package version is defined exactly once here.
+    Project files only contain <PackageReference Include="..." /> without a version.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!--
+      Transitive pinning: a PackageVersion entry also applies when the package only arrives
+      transitively. Used below to lift vulnerable transitive packages to patched versions.
+    -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Analyzers -->
+  <ItemGroup>
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.28.0.143324" />
+  </ItemGroup>
+
+  <!-- Microsoft.Extensions (dotnet/runtime) -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+    <PackageVersion Include="System.DirectoryServices.AccountManagement" Version="10.0.10" />
+    <PackageVersion Include="System.Management" Version="10.0.10" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.10" />
+  </ItemGroup>
+
+  <!-- Microsoft.Extensions (dotnet/extensions) - released together, keep on one version -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.8.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="10.8.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.8.0" />
+  </ItemGroup>
+
+  <!-- Application libraries -->
+  <ItemGroup>
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="FluentValidation" Version="12.1.1" />
+    <PackageVersion Include="LiveChartsCore.SkiaSharpView" Version="2.0.5" />
+    <PackageVersion Include="RestSharp" Version="114.0.0" />
+    <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <!-- Windows / WinUI -->
+  <ItemGroup>
+    <PackageVersion Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
+    <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.2.251219" />
+    <PackageVersion Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
+    <PackageVersion Include="LiveChartsCore.SkiaSharpView.WinUI" Version="2.0.5" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2270" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.2.0" />
+    <PackageVersion Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="3.0.1" />
+  </ItemGroup>
+
+  <!-- Tests and benchmarks -->
+  <ItemGroup>
+    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageVersion Include="Bogus" Version="35.6.5" />
+    <PackageVersion Include="coverlet.collector" Version="10.0.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.7.0" />
+    <PackageVersion Include="NSubstitute" Version="6.2.0" />
+    <PackageVersion Include="ReportGenerator" Version="5.5.11" />
+    <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.3" />
+    <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.3" />
+    <PackageVersion Include="WireMock.Net" Version="2.11.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+  </ItemGroup>
+
+  <!--
+    Transitive pins (no project references these directly). Remove an entry once the
+    package that pulls it in ships a patched dependency itself; NU1902 in the build
+    catches a regression.
+  -->
+  <ItemGroup>
+    <!-- WireMock.Net -> WireMock.Net.OpenApiParser -> Scriban.Signed 7.2.0 (GHSA-6q7j-xr26-3h2c, GHSA-q6rr-fm2g-g5x8) -->
+    <PackageVersion Include="Scriban.Signed" Version="7.2.5" />
+    <!-- WireMock.Net -> Microsoft.AspNetCore.Http -> Microsoft.AspNetCore.WebUtilities 2.3.0 (GHSA-6527-9fp8-r4x6) -->
+    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,26 @@
+<Project>
+
+  <!--
+    Shared build settings for every project in the repository.
+    Project-specific settings (TargetFramework, RuntimeIdentifier, OutputType, ImplicitUsings ...)
+    stay in the individual project files.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- Lock files pin the exact transitive versions so the same commit always restores the same packages. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <!-- Projects opt out with <EnableSonarAnalyzer>false</EnableSonarAnalyzer> (UI, tests, benchmarks). -->
+    <EnableSonarAnalyzer Condition="'$(EnableSonarAnalyzer)' == ''">true</EnableSonarAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(EnableSonarAnalyzer)' == 'true'">
+    <PackageReference Include="SonarAnalyzer.CSharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

@@ -1,54 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WindowsPackageType>None</WindowsPackageType>
+    <Platforms>AnyCPU;x64</Platforms>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
 
-		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<WindowsPackageType>None</WindowsPackageType>
-		<Platforms>AnyCPU;x64</Platforms>
-		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-		<!--
-		  🔒 Security-Guideline Kap. 7.3 (Reproduzierbarkeit): packages.lock.json fixiert die
-		  exakten transitiven Versionen, damit derselbe Commit nicht zu unterschiedlichen
-		  Zeitpunkten unterschiedliche Pakete zieht.
-		-->
-		<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-	</PropertyGroup>
-
-	<ItemGroup>
-	  <Compile Remove="DTOs\**" />
-	  <Content Remove="DTOs\**" />
-	  <EmbeddedResource Remove="DTOs\**" />
-	  <None Remove="DTOs\**" />
-	  <Page Remove="DTOs\**" />
-	  <PRIResource Remove="DTOs\**" />
-	</ItemGroup>
   <ItemGroup>
-    <PackageReference Include="FluentValidation" Version="12.1.1" />
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
-    <!-- Guide Kap. 16.1: IHttpClientFactory statt HttpClient/RestClient pro Request. -->
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.9" />
-    <!-- ⚡ Guide Kap. 16.3 (PERF-HTTP-003): Standard Resilience Pipeline mit Timeout, Retry & Circuit Breaker -->
-    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.2.0" />
-    <PackageReference Include="RestSharp" Version="114.0.0" />
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.28.0.143324">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.9" />
-    <PackageReference Include="System.Management" Version="10.0.9" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" />
+    <PackageReference Include="FluentValidation" />
+    <!-- IHttpClientFactory instead of one HttpClient/RestClient per request. -->
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <!-- Standard resilience pipeline: timeout, retry and circuit breaker. -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="RestSharp" />
+    <PackageReference Include="System.DirectoryServices.AccountManagement" />
+    <PackageReference Include="System.Management" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\eBRestarter.Core\Application\eBRestarter.Application.csproj" />
-    <ProjectReference Include="..\eBRestarter.Core\Domain\eBRestarter.Domain.csproj" />
   </ItemGroup>
 
 </Project>

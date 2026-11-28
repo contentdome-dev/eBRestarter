@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Restore with the lock files; a lock file that no longer matches the project fails the build.
+      - name: Restore
+        run: |
+          dotnet restore eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj --locked-mode
+          dotnet restore eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -p:Platform=x64 --locked-mode
+          dotnet restore eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj --locked-mode
+
+      - name: Build desktop app
+        run: dotnet build eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -c Release -p:Platform=x64 --no-restore
+
+      - name: Build benchmarks
+        run: dotnet build eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj -c Release --no-restore
+
+      - name: Test
+        run: dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj -c Release --no-restore
