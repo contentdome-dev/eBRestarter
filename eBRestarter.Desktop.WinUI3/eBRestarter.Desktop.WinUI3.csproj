@@ -3,7 +3,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-    <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
+    <!-- Same minimum as TargetPlatformMinVersion and README_Technical, so the platform analyzer (CA1416) guards it. -->
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <RootNamespace>eBRestarter.Desktop.WinUI3</RootNamespace>
     <AssemblyName>eBRestarter</AssemblyName>
     <AssemblyVersion>2.0.0.0</AssemblyVersion>
