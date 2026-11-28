@@ -1,0 +1,29 @@
+{
+  "solution": "eBRestarter.sln",
+  "title": "eBRestarter",
+  "language": "en",
+  "readme": "README_Technical.md",
+  "outputDirectory": "docs/architecture",
+  "repositoryUrl": "https://github.com/contentdome-dev/eBRestarter",
+  "style": "hexagonal",
+
+  // Desktop app without web endpoints: an overview of [Authorize] attributes says nothing here.
+  "readmePermissions": "none",
+  // ArchitectureAtlas does not see the Main method that WinUI generates from App.xaml and would show "no containers".
+  "readmeContainers": "none",
+
+  // Types that hold credentials but are skipped as settings classes (suffix Config/Settings).
+  "personalData": {
+    "types": {
+      "AppConfig": "eBesucher user name of the surf account, stored in the settings file",
+      "GeneralSettings": "eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI)"
+    }
+  },
+
+  "systems": [
+    { "name": "eBesucher", "description": "Account, earnings and Surfbar API", "technology": "HTTPS, REST", "hosts": ["ebesucher.de"] },
+    { "name": "GitHub Releases", "description": "Check for new eBRestarter versions", "technology": "HTTPS, REST", "hosts": ["github.com"] },
+    { "name": "Browser vendors", "description": "Installers of Chrome, Edge, Firefox, Brave and Vivaldi", "technology": "HTTPS", "adapters": ["**/AdapterHttpClientDownloadHandler.cs"] },
+    { "name": "Windows DPAPI", "description": "Local encryption of the API key, no network connection", "technology": "Data Protection API", "adapters": ["**/AdapterWindowsEncryptionUtility.cs"] }
+  ]
+}

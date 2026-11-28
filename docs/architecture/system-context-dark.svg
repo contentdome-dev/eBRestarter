@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="1100" height="442" viewBox="0 0 1100 442" role="img" aria-label="System context of eBRestarter: who uses eBRestarter and which external systems it talks to" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+<title>System context of eBRestarter: who uses eBRestarter and which external systems it talks to</title>
+<rect x="0.5" y="0.5" width="1099" height="441" rx="12" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
+<text x="24" y="42" font-size="18" fill="#f0efec" font-weight="650">eBRestarter · System context</text>
+<defs><marker id="sc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9b998f"/></marker></defs>
+<path d="M224,241 C310,241 329,241 413,241" fill="none" stroke="#9b998f" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<rect x="228" y="224" width="32.2" height="15" rx="3" fill="#171716" fill-opacity="0.9"/>
+<text x="232" y="235" font-size="11" fill="#9b998f">uses</text>
+<path d="M655,193 C741,193 760,127 844,127" fill="none" stroke="#9b998f" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,225 C741,225 760,203 844,203" fill="none" stroke="#9b998f" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,257 C741,257 760,279 844,279" fill="none" stroke="#9b998f" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,289 C741,289 760,355 844,355" fill="none" stroke="#9b998f" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<rect x="761.7" y="110" width="80.3" height="15" rx="3" fill="#171716" fill-opacity="0.9"/>
+<text x="838" y="121" font-size="11" fill="#9b998f" text-anchor="end">HTTPS, REST</text>
+<rect x="761.7" y="186" width="80.3" height="15" rx="3" fill="#171716" fill-opacity="0.9"/>
+<text x="838" y="197" font-size="11" fill="#9b998f" text-anchor="end">HTTPS, REST</text>
+<rect x="797.7" y="262" width="44.3" height="15" rx="3" fill="#171716" fill-opacity="0.9"/>
+<text x="838" y="273" font-size="11" fill="#9b998f" text-anchor="end">HTTPS</text>
+<rect x="731.9" y="338" width="110.1" height="15" rx="3" fill="#171716" fill-opacity="0.9"/>
+<text x="838" y="349" font-size="11" fill="#9b998f" text-anchor="end">Data Protection API</text>
+<g data-node="sc-user:0" aria-label="Desktop users">
+<rect x="24" y="212" width="200" height="58" rx="10" fill="#1e1e1c" stroke="#3b3b37" stroke-width="1"/>
+<circle cx="46" cy="232" r="6.5" fill="#3987e5"/>
+<path d="M36,254 C36,242 56,242 56,254 Z" fill="#3987e5"/>
+<text x="66" y="237" font-size="13" fill="#f0efec" font-weight="650">Desktop users</text>
+<text x="66" y="255" font-size="11" fill="#9b998f">[Person]</text>
+</g>
+<g data-node="sc-self" aria-label="eBRestarter">
+<rect x="415" y="161" width="240" height="160" rx="14" fill="#3987e5"/>
+<text x="535" y="219" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">eBRestarter</text>
+<text x="535" y="241" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">[Software system]</text>
+<text x="535" y="267" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">20 use cases</text>
+</g>
+<g data-node="sc-system:config:e-besucher" aria-label="eBesucher">
+<rect x="846" y="96" width="230" height="62" rx="10" fill="#1e1e1c" stroke="#77756e" stroke-width="1.5"/>
+<rect x="846" y="106" width="4" height="42" rx="2" fill="#77756e"/>
+<text x="862" y="118" font-size="13" fill="#f0efec" font-weight="650">eBesucher</text>
+<text x="862" y="134" font-size="11" fill="#9b998f">[External system]</text>
+<text x="862" y="149" font-size="11" fill="#c3c2b7">Account, earnings and Surfbar API</text>
+</g>
+<g data-node="sc-system:config:git-hub-releases" aria-label="GitHub Releases">
+<rect x="846" y="172" width="230" height="62" rx="10" fill="#1e1e1c" stroke="#77756e" stroke-width="1.5"/>
+<rect x="846" y="182" width="4" height="42" rx="2" fill="#77756e"/>
+<text x="862" y="194" font-size="13" fill="#f0efec" font-weight="650">GitHub Releases</text>
+<text x="862" y="210" font-size="11" fill="#9b998f">[External system]</text>
+<text x="862" y="225" font-size="11" fill="#c3c2b7">Check for new eBRestarter versions</text>
+</g>
+<g data-node="sc-system:config:browser-vendors" aria-label="Browser vendors">
+<rect x="846" y="248" width="230" height="62" rx="10" fill="#1e1e1c" stroke="#77756e" stroke-width="1.5"/>
+<rect x="846" y="258" width="4" height="42" rx="2" fill="#77756e"/>
+<text x="862" y="270" font-size="13" fill="#f0efec" font-weight="650">Browser vendors</text>
+<text x="862" y="286" font-size="11" fill="#9b998f">[External system]</text>
+<text x="862" y="301" font-size="11" fill="#c3c2b7">Installers of Chrome, Edge, Firefox, B…</text>
+</g>
+<g data-node="sc-system:config:windows-dpapi" aria-label="Windows DPAPI">
+<rect x="846" y="324" width="230" height="62" rx="10" fill="#1e1e1c" stroke="#77756e" stroke-width="1.5"/>
+<rect x="846" y="334" width="4" height="42" rx="2" fill="#77756e"/>
+<text x="862" y="346" font-size="13" fill="#f0efec" font-weight="650">Windows DPAPI</text>
+<text x="862" y="362" font-size="11" fill="#9b998f">[External system]</text>
+<text x="862" y="377" font-size="11" fill="#c3c2b7">Local encryption of the API key, no n…</text>
+</g>
+<text x="24" y="424" font-size="11" fill="#9b998f">External systems from the outbound adapters and from systems in the configuration.</text>
+<text x="1076" y="424" font-size="11" fill="#9b998f" text-anchor="end">ArchitectureAtlas</text>
+</svg>
