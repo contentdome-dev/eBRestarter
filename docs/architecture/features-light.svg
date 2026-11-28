@@ -95,7 +95,8 @@
 <text x="24" y="584" font-size="12" fill="#6a6963">4 use cases</text>
 <text x="24" y="601" font-size="12" fill="#6a6963">2 ports</text>
 <text x="146.9" y="567" font-size="11.5" fill="#4b4a46">GeneralOverview</text>
-<text x="146.9" y="584" font-size="11.5" fill="#4b4a46">OptionsGeneral</text>
+<text x="146.9" y="584" font-size="11.5" fill="#4b4a46">OptionsApi</text>
+<text x="146.9" y="601" font-size="11.5" fill="#4b4a46">OptionsGeneral</text>
 <text x="284.1" y="567" font-size="11.5" fill="#4b4a46">OpenSettingsFolder</text>
 <text x="284.1" y="584" font-size="11.5" fill="#4b4a46">SettingsStoreService</text>
 <text x="284.1" y="601" font-size="11.5" fill="#4b4a46">StartupConfigProvider</text>
@@ -136,7 +137,6 @@
 <text x="24" y="831" font-size="12" fill="#6a6963">1 use case</text>
 <text x="24" y="848" font-size="12" fill="#6a6963">10 ports</text>
 <text x="146.9" y="814" font-size="11.5" fill="#4b4a46">ActivateApi</text>
-<text x="146.9" y="831" font-size="11.5" fill="#4b4a46">OptionsApi</text>
 <text x="284.1" y="814" font-size="11.5" fill="#4b4a46">EVisitorAccountService</text>
 <text x="471.5" y="814" font-size="11.5" fill="#4b4a46">ApiAuthenticationProvider</text>
 <text x="471.5" y="831" font-size="11.5" fill="#4b4a46">AppPathProvider</text>

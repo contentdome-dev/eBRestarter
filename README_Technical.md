@@ -150,7 +150,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | RestartCycle | [`RestartTaskDisplayStateHandler`](eBRestarter.Core/Application/RestartCycle/BehavioralComponents/Handlers/RestartTaskDisplayStateHandler.cs#L8) | – | `ViewModelRestartTask` |
 | RestartCycle | [`RestarterCycleService`](eBRestarter.Core/Application/RestartCycle/BehavioralComponents/Services/RestarterCycleService.cs#L18) | `IOutboundPortApplicationLogger`, `IOutboundPortApplicationValidator`, `IOutboundPortBrowser`, `IOutboundPortBrowserFactory` | `ViewModelRestartTask` |
 | Settings | [`OpenSettingsFolderUseCase`](eBRestarter.Core/Application/Settings/UseCases/OpenSettingsFolderUseCase.cs#L5) | `IOutboundPortOsAppPathProvider`, `IOutboundPortOsProcessControl` | `ViewModelOptionsGeneral` |
-| Settings | [`SettingsStoreService`](eBRestarter.Core/Application/Settings/BehavioralComponents/Services/SettingsStoreService.cs#L7) | `IOutboundPortEVisitorConfigRepository` | `ViewModelDeleteBrowserContent`, `ViewModelGeneralOverview`, `ViewModelOptionsGeneral`, `ViewModelRestartTask` +1 more |
+| Settings | [`SettingsStoreService`](eBRestarter.Core/Application/Settings/BehavioralComponents/Services/SettingsStoreService.cs#L7) | `IOutboundPortEVisitorConfigRepository` | `ViewModelDeleteBrowserContent`, `ViewModelGeneralOverview`, `ViewModelOptionsApi`, `ViewModelOptionsGeneral` +2 more |
 | Settings | [`StartupConfigProvider`](eBRestarter.Core/Application/Settings/BehavioralComponents/Providers/StartupConfigProvider.cs#L6) | – | `App` |
 | Settings | [`ToggleAppAutoStartUseCase`](eBRestarter.Core/Application/Settings/UseCases/ToggleAppAutoStartUseCase.cs#L6) | `IOutboundPortAutoStartRepository` | `ViewModelOptionsGeneral` |
 | Shared | [`EVisitorAccountService`](eBRestarter.Core/Application/Api/BehavioralComponents/Services/EVisitorAccountService.cs#L11) | `IOutboundPortApiAuthenticationProvider`, `IOutboundPortEVisitorApiProvider`, `IOutboundPortFileSystem` | `ViewModelActivateApi`, `ViewModelGeneralOverview`, `ViewModelOptionsApi` |
@@ -267,8 +267,8 @@ flowchart LR
 |---|---|---|---|
 | [eBRestarter.Domain](eBRestarter.Core/Domain/eBRestarter.Domain.csproj) | Domain | net11.0 | 9 |
 | [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 132 |
-| [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 65 |
-| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 43 |
+| [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 64 |
+| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 45 |
 | [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 66 |
 | [eBRestarter.XUnit.Test](eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj) | Tests | net11.0-windows10.0.26100.0 | 0 |
 | [eBRestarter.Benchmarks](eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj) | Tooling | net11.0-windows10.0.26100.0 | 0 |
@@ -277,14 +277,14 @@ flowchart LR
 
 ### Dependency rules
 
-All 384 checked dependencies between layers point inwards.
+All 386 checked dependencies between layers point inwards.
 
 <details>
 <summary>Type references between layers (row uses column). Bold: violations. Asterisk: forbidden direction used only in the composition root or as an accepted dependency.</summary>
 
 | | Inbound adapters | Application | Domain | Outbound adapters |
 |---|---:|---:|---:|---:|
-| **Inbound adapters** | 216 | 132 | 6 | · |
+| **Inbound adapters** | 227 | 133 | 7 | · |
 | **Application** | · | 200 | 7 | · |
 | **Domain** | · | · | 5 | · |
 | **Outbound adapters** | · | 228 | 11 | 105 |
@@ -294,16 +294,16 @@ All 384 checked dependencies between layers point inwards.
 <details>
 <summary><b>Metrics</b></summary>
 
-Instability by layer: Inbound adapters 0.61 · Outbound adapters 1.00 · Application 0.08 · Domain 0.00 – it decreases from the outside in, as the dependency rule expects.
+Instability by layer: Inbound adapters 0.60 · Outbound adapters 1.00 · Application 0.08 · Domain 0.00 – it decreases from the outside in, as the dependency rule expects.
 
 Use cases with a test file: 12 of 20.
 
 | Project | Layer | Types | Ca | Ce | Instability | Abstractness |
 |---|---|---:|---:|---:|---:|---:|
-| eBRestarter.Domain | Domain | 9 | 14 | 0 | 0.00 | 0.22 |
+| eBRestarter.Domain | Domain | 9 | 15 | 0 | 0.00 | 0.22 |
 | eBRestarter.Application | Application | 121 | 69 | 6 | 0.08 | 0.37 |
-| eBRestarter.Desktop.WinUI3 | Inbound adapters | 65 | 0 | 39 | 1.00 | 0.06 |
-| eBRestarter.Presentation | Inbound adapters | 40 | 37 | 18 | 0.33 | 0.30 |
+| eBRestarter.Desktop.WinUI3 | Inbound adapters | 64 | 0 | 40 | 1.00 | 0.06 |
+| eBRestarter.Presentation | Inbound adapters | 42 | 38 | 18 | 0.32 | 0.29 |
 | eBRestarter.Infrastructure | Outbound adapters | 64 | 0 | 47 | 1.00 | 0.09 |
 
 After Robert C. Martin, counted by types: Ca are the types of other projects using a type of the project, Ce the types of the project using a type of another project. Instability is Ce / (Ca + Ce), from 0 (only used) to 1 (only uses); abstractness the share of interfaces and abstract classes. A domain of entities is stable and concrete – intended in a hexagonal architecture.
