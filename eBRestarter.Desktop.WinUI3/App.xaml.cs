@@ -8,26 +8,25 @@ using System;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-
+using eBRestarter.Core.Application.Cleanup.UseCases;
 using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.System;
-using eBRestarter.Core.Application.Ports.Inbound.Providers;
-using eBRestarter.Core.Application.Ports.Inbound.Services;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.Browser;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Utilities;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Utilities.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
-using eBRestarter.Desktop.WinUI3.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.BehavioralComponents.Extensions.DependencyInjection;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
+using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Providers;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3;
 
@@ -66,9 +65,7 @@ public sealed partial class App : Application
         try
         {
             launchConfig = AppHost!.Services.GetRequiredService<IInboundPortStartupConfigProvider>().RetrieveStartupPreferences();
-            AppHost!.Services.GetRequiredService<InitializeBrowserCleanupUseCase>()
-                .ExecuteAsync()
-                .Forget(logger, nameof(InitializeBrowserCleanupUseCase));
+            AppHost!.Services.GetRequiredService<InitializeBrowserCleanupUseCase>().Execute();
             string languageCode = launchConfig.LanguageCode;
 
             ApplicationLanguages.PrimaryLanguageOverride = languageCode;
@@ -129,7 +126,7 @@ public sealed partial class App : Application
                 try
                 {
                     var dialogService = AppHost!.Services.GetRequiredService<IDialogService>();
-                    var localizationService = AppHost!.Services.GetRequiredService<IInboundPortLocalizationProvider>();
+                    var localizationService = AppHost!.Services.GetRequiredService<ILocalizationProvider>();
                     string title = localizationService.RetrieveString("Startup_SchedulerError_Title") ?? "Initialisierungsfehler";
                     string message = localizationService.RetrieveString("Startup_SchedulerError_Message") ?? "Der automatische Neustart-Planer konnte nicht gestartet werden. Geplante Neustarts werden nicht ausgeführt.";
                     await dialogService.ShowMessageAsync(title, message, DialogIcon.Error);
@@ -297,10 +294,13 @@ public sealed partial class App : Application
                 services.AddViewModels();
 
                 services.AddSingleton<ILanguageHandler, LanguageHandler>();
-                services.AddSingleton<IInboundPortLocalizationProvider, LocalizationProvider>();
-                services.AddSingleton<IUIOptionsProvider>(sp => (LocalizationProvider)sp.GetRequiredService<IInboundPortLocalizationProvider>());
+                services.AddSingleton<ILocalizationProvider, LocalizationProvider>();
+                services.AddSingleton<IUIOptionsProvider>(sp => (LocalizationProvider)sp.GetRequiredService<ILocalizationProvider>());
                 services.AddSingleton<IIconCreditProvider, IconCreditProvider>();
-                services.AddSingleton<IBrowserDisplayNameResolverUtility, BrowserDisplayNameResolverUtility>();
+                services.AddSingleton<IUiDispatcher, UiDispatcher>();
+                services.AddSingleton<IClipboardService, ClipboardService>();
+                services.AddSingleton<IAppRestarter, AppRestarter>();
+                services.AddSingleton<IUrlLauncher, UrlLauncher>();
 
                 services.AddSingleton<IMainWindowProvider, MainWindowProvider>();
                 services.AddSingleton<IAppWindowHelper, AppWindowHelper>();

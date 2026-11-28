@@ -1,7 +1,7 @@
 using System;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers;
 

@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.AutoLogon;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 

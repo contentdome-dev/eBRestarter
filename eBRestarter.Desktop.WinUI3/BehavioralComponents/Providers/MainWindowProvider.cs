@@ -1,6 +1,6 @@
 using System;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using Microsoft.UI.Xaml;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
 

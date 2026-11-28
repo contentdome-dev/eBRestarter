@@ -1026,4 +1026,43 @@ Do you want to restart now?</value>
   <data name="SettingsPage_Title.Text" xml:space="preserve">
     <value>Settings Page</value>
   </data>
+  <data name="Task_StatusCleaning" xml:space="preserve">
+    <value>Cleaning browser data ({0}/{1})...</value>
+  </data>
+  <data name="Task_NoticeInvalidSettings" xml:space="preserve">
+    <value>No eBesucher username configured. Please enter it in the restarter settings.</value>
+  </data>
+  <data name="Task_NoticeBrowserStartFailed" xml:space="preserve">
+    <value>The browser could not be started. Retrying in {0}s...</value>
+  </data>
+  <data name="Task_NoticeBrowserClosed" xml:space="preserve">
+    <value>The browser was closed. Restarting in {0}s...</value>
+  </data>
+  <data name="Task_NoticeCleanupFailed" xml:space="preserve">
+    <value>The cleanup failed. Restarting in {0}s...</value>
+  </data>
+  <data name="Task_NoticeFaulted" xml:space="preserve">
+    <value>The restarter stopped because of an error. See the log for details.</value>
+  </data>
+  <data name="ActivateApi_InvalidCredentials" xml:space="preserve">
+    <value>Invalid username or API key.</value>
+  </data>
+  <data name="ActivateApi_ConnectionFailed" xml:space="preserve">
+    <value>The eBesucher API could not be reached. Please try again later.</value>
+  </data>
+  <data name="StartupBoostDialog_ErrorMessage" xml:space="preserve">
+    <value>The setting could not be changed. See the log for details.</value>
+  </data>
+  <data name="Options_AdminRequired" xml:space="preserve">
+    <value>This action requires administrator rights. Please start the application as administrator.</value>
+  </data>
+  <data name="General_UnexpectedErrorSeeLog" xml:space="preserve">
+    <value>An unexpected error occurred. See the log for details.</value>
+  </data>
+  <data name="General_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Options_AutoLogon_ValidationError" xml:space="preserve">
+    <value>The credentials are incomplete or invalid.</value>
+  </data>
 </root>

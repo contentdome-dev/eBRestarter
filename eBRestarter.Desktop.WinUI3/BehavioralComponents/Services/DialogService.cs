@@ -5,21 +5,24 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Desktop.WinUI3.ObjectArchetypes.Enums;
-using eBRestarter.Desktop.WinUI3.ObjectArchetypes.Models.DialogResults;
 using eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
 public sealed class DialogService(
-    IMainWindowProvider mainWindowProvider) : IDialogService
+    IMainWindowProvider mainWindowProvider,
+    ILocalizationProvider localization) : IDialogService
 {
-    private const string ButtonCloseText = "Schließen";
-    private const string ButtonNoText = "Nein";
-    private const string ButtonYesText = "Ja";
+    private const string CloseKey = "General_Close";
+    private const string NoKey = "General_No";
+    private const string YesKey = "General_Yes";
+
+    private readonly ILocalizationProvider _localization = localization;
 
     private const string FontFamilySegoeFluent = "Segoe Fluent Icons";
 
@@ -29,7 +32,7 @@ public sealed class DialogService(
     private const string GlyphSuccess = "\uE73E";
     private const string GlyphWarning = "\uE9CE";
 
-    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider ?? throw new ArgumentNullException(nameof(mainWindowProvider));
+    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
 
     private XamlRoot XamlRoot => _mainWindowProvider.MainWindow.Content.XamlRoot;
     private ElementTheme CurrentTheme => (_mainWindowProvider.MainWindow.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
@@ -37,8 +40,8 @@ public sealed class DialogService(
     public async Task<bool> ShowConfirmationAsync(
         string title,
         string message,
-        string yesButtonText = ButtonYesText,
-        string noButtonText = ButtonNoText)
+        string? yesButtonText = null,
+        string? noButtonText = null)
     {
         if (_mainWindowProvider.MainWindow.Content is FrameworkElement element)
         {
@@ -46,8 +49,8 @@ public sealed class DialogService(
             {
                 Title = title,
                 Content = message,
-                PrimaryButtonText = yesButtonText,
-                CloseButtonText = noButtonText,
+                PrimaryButtonText = yesButtonText ?? _localization.RetrieveString(YesKey),
+                CloseButtonText = noButtonText ?? _localization.RetrieveString(NoKey),
                 XamlRoot = element.XamlRoot,
                 RequestedTheme = element.RequestedTheme,
                 DefaultButton = ContentDialogButton.Primary
@@ -71,7 +74,7 @@ public sealed class DialogService(
             RequestedTheme = CurrentTheme,
             Title = CreateTitleContent(title, icon),
             Content = message,
-            CloseButtonText = ButtonCloseText,
+            CloseButtonText = _localization.RetrieveString(CloseKey),
             DefaultButton = ContentDialogButton.Close
         };
 
@@ -89,8 +92,8 @@ public sealed class DialogService(
             RequestedTheme = CurrentTheme,
             Title = CreateTitleContent(title, icon),
             Content = message,
-            PrimaryButtonText = ButtonYesText,
-            CloseButtonText = ButtonNoText,
+            PrimaryButtonText = _localization.RetrieveString(YesKey),
+            CloseButtonText = _localization.RetrieveString(NoKey),
             DefaultButton = ContentDialogButton.Primary
         };
 
@@ -108,28 +111,13 @@ public sealed class DialogService(
 
     public Task ShowTurnOffEdgeStartupBoostDialogAsync() => ShowDialogInternalAsync<TurnOffEdgeStartupBoostDialog>();
 
-    public Task ShowDeleteBrowserContentDialogAsync(bool shouldAutoStart = false)
-    {
-        return ShowDialogInternalAsync<DeleteBrowserContentDialog>(dialog =>
-        {
-            if (shouldAutoStart)
-            {
-                dialog.Opened += async (_, __) =>
-                {
-                    if (dialog.ViewModelDeleteBrowserContent != null)
-                    {
-                        await dialog.ViewModelDeleteBrowserContent.RunAutoSequenceAsync();
-                    }
-                };
-            }
-        });
-    }
+    public Task ShowDeleteBrowserContentDialogAsync() => ShowDialogInternalAsync<DeleteBrowserContentDialog>();
 
     public async Task<AutoLogonDialogResult?> ShowAutoLogonDialogAsync(
-        string defaultUser = null!,
-        string defaultDomain = null!,
-        bool isPasswordlessEnabled = false,
-        bool isAdmin = false)
+        string defaultUser,
+        string defaultDomain,
+        bool isPasswordlessEnabled,
+        bool isAdmin)
     {
         AutoLogonDialog dialogInstance = null!;
 

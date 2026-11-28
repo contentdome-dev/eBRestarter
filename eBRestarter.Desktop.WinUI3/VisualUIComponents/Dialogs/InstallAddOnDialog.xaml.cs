@@ -1,8 +1,8 @@
 using System;
 
-using eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 

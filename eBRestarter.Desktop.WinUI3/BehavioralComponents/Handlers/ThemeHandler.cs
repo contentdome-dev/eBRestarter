@@ -4,11 +4,10 @@ using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 
 using Microsoft.UI.Xaml;
-
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
-using eBRestarter.Desktop.WinUI3.ObjectArchetypes.Enums;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 
@@ -16,8 +15,8 @@ public sealed class ThemeHandler(
     IAppWindowHelper appWindowHelper,
     IMainWindowProvider mainWindowProvider) : IThemeHandler
 {
-    private readonly IAppWindowHelper _appWindowHelper = appWindowHelper ?? throw new ArgumentNullException(nameof(appWindowHelper));
-    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider ?? throw new ArgumentNullException(nameof(mainWindowProvider));
+    private readonly IAppWindowHelper _appWindowHelper = appWindowHelper;
+    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
 
     public AppTheme CurrentTheme { get; private set; } = AppTheme.Light;
 

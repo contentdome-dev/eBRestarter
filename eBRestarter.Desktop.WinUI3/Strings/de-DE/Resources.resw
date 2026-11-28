@@ -1026,4 +1026,43 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
   <data name="SettingsPage_Title.Text" xml:space="preserve">
     <value>Einstellungen</value>
   </data>
+  <data name="Task_StatusCleaning" xml:space="preserve">
+    <value>Browserdaten werden bereinigt ({0}/{1})...</value>
+  </data>
+  <data name="Task_NoticeInvalidSettings" xml:space="preserve">
+    <value>Kein eBesucher-Benutzername hinterlegt. Bitte in den Restarter-Einstellungen eintragen.</value>
+  </data>
+  <data name="Task_NoticeBrowserStartFailed" xml:space="preserve">
+    <value>Der Browser konnte nicht gestartet werden. Neuer Versuch in {0}s...</value>
+  </data>
+  <data name="Task_NoticeBrowserClosed" xml:space="preserve">
+    <value>Der Browser wurde geschlossen. Neustart in {0}s...</value>
+  </data>
+  <data name="Task_NoticeCleanupFailed" xml:space="preserve">
+    <value>Die Bereinigung ist fehlgeschlagen. Neustart in {0}s...</value>
+  </data>
+  <data name="Task_NoticeFaulted" xml:space="preserve">
+    <value>Der Restarter wurde wegen eines Fehlers beendet. Details stehen im Protokoll.</value>
+  </data>
+  <data name="ActivateApi_InvalidCredentials" xml:space="preserve">
+    <value>Ungültiger Benutzername oder API-Schlüssel.</value>
+  </data>
+  <data name="ActivateApi_ConnectionFailed" xml:space="preserve">
+    <value>Die eBesucher-API ist nicht erreichbar. Bitte später erneut versuchen.</value>
+  </data>
+  <data name="StartupBoostDialog_ErrorMessage" xml:space="preserve">
+    <value>Die Einstellung konnte nicht geändert werden. Details stehen im Protokoll.</value>
+  </data>
+  <data name="Options_AdminRequired" xml:space="preserve">
+    <value>Für diese Aktion sind Administratorrechte erforderlich. Bitte starten Sie die Anwendung als Administrator.</value>
+  </data>
+  <data name="General_UnexpectedErrorSeeLog" xml:space="preserve">
+    <value>Ein unerwarteter Fehler ist aufgetreten. Details stehen im Protokoll.</value>
+  </data>
+  <data name="General_Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="Options_AutoLogon_ValidationError" xml:space="preserve">
+    <value>Die Anmeldedaten sind unvollständig oder ungültig.</value>
+  </data>
 </root>

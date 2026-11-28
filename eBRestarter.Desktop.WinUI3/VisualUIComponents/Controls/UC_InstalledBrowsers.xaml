@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:userControls="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
-    xmlns:VM="using:eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Components"
+    xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Components"
     mc:Ignorable="d">
 
     <Grid

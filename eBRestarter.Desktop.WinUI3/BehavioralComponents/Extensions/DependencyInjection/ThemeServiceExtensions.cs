@@ -1,6 +1,6 @@
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
+using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 

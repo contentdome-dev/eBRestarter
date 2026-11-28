@@ -5,11 +5,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using System;
 using System.IO;
-
-using eBRestarter.Core.Application.Ports.Outbound.Application;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3;
 
@@ -23,7 +22,7 @@ public sealed partial class EBRestarter : Window
     private readonly IAppWindowHelper _appWindowHelper;
     private readonly IOutboundPortAppVersionInfoProvider? _appVersionInfoService;
     private readonly IMainWindowProvider _mainWindowProvider;
-    private readonly INavigationService _navigationService;
+    private readonly INavigationHost _navigationService;
 
     private readonly NavigationTransitionInfo _defaultTransition = new DrillInNavigationTransitionInfo();
 
@@ -31,13 +30,8 @@ public sealed partial class EBRestarter : Window
         IAppWindowHelper appWindowHelper,
         IOutboundPortAppVersionInfoProvider appVersionInfoService,
         IMainWindowProvider mainWindowProvider,
-        INavigationService navigationService)
+        INavigationHost navigationService)
     {
-        ArgumentNullException.ThrowIfNull(appWindowHelper);
-        ArgumentNullException.ThrowIfNull(appVersionInfoService);
-        ArgumentNullException.ThrowIfNull(mainWindowProvider);
-        ArgumentNullException.ThrowIfNull(navigationService);
-
         InitializeComponent();
 
         _appWindowHelper = appWindowHelper;
@@ -53,7 +47,7 @@ public sealed partial class EBRestarter : Window
 
         _navigationService.AttachFrame(NavigationFrame);
 
-        _navigationService.NavigateTo(CommonOverviewPageTag, transitionInfo: new DrillInNavigationTransitionInfo());
+        _navigationService.NavigateTo(CommonOverviewPageTag, null, new DrillInNavigationTransitionInfo());
 
         IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         WindowId windowId = Win32Interop.GetWindowIdFromWindow(hWnd);

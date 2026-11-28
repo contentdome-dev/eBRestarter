@@ -3,13 +3,12 @@ using System.Collections.Generic;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
-
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Navigation;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
-public sealed class NavigationService : INavigationService
+public sealed class NavigationService : INavigationHost
 {
     private INavigationFrame? _frameAdapter;
 
@@ -21,10 +20,9 @@ public sealed class NavigationService : INavigationService
         _frameAdapter = new WinUIFrameNavigator(frame);
     }
 
-    public bool NavigateTo(
-        string key,
-        object parameter = null!,
-        NavigationTransitionInfo transitionInfo = null!)
+    public bool NavigateTo(string key, object? parameter = null) => NavigateTo(key, parameter, null);
+
+    public bool NavigateTo(string key, object? parameter, NavigationTransitionInfo? transitionInfo)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 

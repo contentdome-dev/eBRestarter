@@ -1,6 +1,6 @@
-using eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Components;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 

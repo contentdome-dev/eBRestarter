@@ -5,10 +5,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     x:Uid="StartupBoostDialog"
     Style="{StaticResource DefaultContentDialogStyle}"
     DefaultButton="Close"
     mc:Ignorable="d">
+
+    <ContentDialog.Resources>
+        <converters:NoticeSeverityToInfoBarSeverityConverter x:Key="NoticeSeverityConverter" />
+    </ContentDialog.Resources>
 
     <Grid MaxWidth="500">
         <StackPanel Spacing="20">
@@ -71,7 +76,7 @@
                     IsClosable="True"
                     IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
-                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
+                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay, Converter={StaticResource NoticeSeverityConverter}}"
                     Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}" />
 
             </StackPanel>

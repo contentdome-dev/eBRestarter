@@ -6,16 +6,14 @@ using System.Threading;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.ApplicationModel.Resources;
-
 using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Inbound.Providers;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
-using eBRestarter.Desktop.WinUI3.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
 
-public sealed class LocalizationProvider : IInboundPortLocalizationProvider, IUIOptionsProvider
+public sealed class LocalizationProvider : ILocalizationProvider, IUIOptionsProvider
 {
     private const int CacheEvictionBatchSize = 250;
     private const int MaxCacheEntries = 500;
@@ -63,8 +61,6 @@ public sealed class LocalizationProvider : IInboundPortLocalizationProvider, IUI
 
     public LocalizationProvider(ILogger<LocalizationProvider> logger)
     {
-        ArgumentNullException.ThrowIfNull(logger);
-
         _logger = logger;
 
         var resourceManager = new ResourceManager();

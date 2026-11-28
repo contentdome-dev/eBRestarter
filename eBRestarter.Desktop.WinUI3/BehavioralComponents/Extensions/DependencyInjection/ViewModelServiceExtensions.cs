@@ -1,9 +1,9 @@
 using System;
 
-using eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Components;
-using eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Dialogs;
-using eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 

@@ -3,7 +3,7 @@
     x:Class="eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs.DeleteBrowserContentDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:VM="using:eBRestarter.Desktop.WinUI3.UIStateComponents.ViewModels.Dialogs"
+    xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs"
     xmlns:convertersNuget="using:CommunityToolkit.WinUI.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"

@@ -1,6 +1,6 @@
 using System;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers.Interfaces;
 using Microsoft.Windows.Globalization;
+using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 
