@@ -1,0 +1,218 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+
+namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+
+/// <summary>
+/// Base class for the supported browsers. eBRestarter runs every browser in a dedicated profile below
+/// <see cref="IOutboundPortOsAppPathProvider.RetrieveBrowserProfilesPath"/>; closing, the running check and the cache
+/// cleanup only ever affect that profile.
+/// </summary>
+public abstract partial class AdapterBrowserBaseWrapper(
+    IOutboundPortOsProcessControl processControlPort,
+    IOutboundPortSystemConfigurationRepository settingsPort,
+    IOutboundPortFileSystem fileSystemPort,
+    IBrowserProcessManager processManager,
+    IOutboundPortOsAppPathProvider storagePaths,
+    ILogger logger)
+    : IOutboundPortBrowser
+{
+    private const string CurrentVersionValueName = "CurrentVersion";
+    private const string DefaultVersion = "Unknown";
+    private const string ExecutableExtension = ".exe";
+    private const string InstallLocationValueName = "InstallLocation";
+    private const string VersionValueName = "version";
+
+    private static readonly TimeSpan CloseGracePeriod = TimeSpan.FromSeconds(5);
+
+    protected readonly IOutboundPortFileSystem _fileSystemPort = fileSystemPort;
+    protected readonly ILogger _logger = logger;
+    protected readonly IOutboundPortOsProcessControl _processControlPort = processControlPort;
+    protected readonly IOutboundPortSystemConfigurationRepository _settingsPort = settingsPort;
+
+    private readonly IBrowserProcessManager _processManager = processManager;
+    private readonly IOutboundPortOsAppPathProvider _storagePaths = storagePaths;
+
+    public bool IsInstalled => ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
+
+    public bool IsRunning => _processManager.FindProfileProcesses(ProcessExecutableName, ProfileDirectory).Count > 0;
+
+    public virtual string BrowserVersion
+    {
+        get
+        {
+            var rawVersionValue = _settingsPort.GetUserValue(RegistryKeyVersion, VersionValueName)
+                                  ?? _settingsPort.GetUserValue(RegistryKeyVersion, CurrentVersionValueName);
+
+            return CleanVersionString(rawVersionValue?.ToString());
+        }
+    }
+
+    public abstract string DisplayName { get; }
+    public abstract string DownloadUrl { get; }
+    public abstract string ExtensionInstallUrl { get; }
+    public abstract string IconPath { get; }
+    protected abstract string ProcessName { get; }
+    protected abstract string RegistryKeyVersion { get; }
+
+    public abstract BrowserType Type { get; }
+
+    protected abstract List<string> ExecutablePaths { get; }
+
+    /// <summary>
+    /// Directory of the dedicated eBRestarter profile of this browser.
+    /// </summary>
+    protected string ProfileDirectory => _fileSystemPort.CombinePaths(_storagePaths.RetrieveBrowserProfilesPath(), Type.ToString());
+
+    private string ProcessExecutableName => ProcessName + ExecutableExtension;
+
+    public async Task CloseAsync(CancellationToken cancellationToken = default)
+    {
+        var processIds = _processManager.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
+
+        if (processIds.Count == 0)
+        {
+            return;
+        }
+
+        await _processManager.CloseAsync(processIds, CloseGracePeriod, cancellationToken).ConfigureAwait(false);
+    }
+
+    public abstract bool IsExtensionInstalled(string? extensionId = null);
+
+    public abstract BrowserPaths ResolvePaths();
+
+    public bool Start(string url)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+
+        if (!TryRetrieveExecutablePath(out string? exePath))
+        {
+            LogBrowserExecutableMissing(_logger, Type);
+
+            return false;
+        }
+
+        try
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                LogStartingBrowser(_logger, Type, LogRedaction.MaskUrlUserSegment(url));
+            }
+
+            string profileDirectory = ProfileDirectory;
+
+            if (!_fileSystemPort.DirectoryExists(profileDirectory))
+            {
+                _fileSystemPort.CreateDirectory(profileDirectory);
+            }
+
+            _processControlPort.OpenUrlInBrowser(exePath, BuildStartArguments(profileDirectory, $"\"{url.Trim()}\""));
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            LogBrowserStartFailed(_logger, exception, Type);
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Command line that opens <paramref name="quotedUrl"/> in the profile <paramref name="profileDirectory"/>.
+    /// </summary>
+    protected abstract string BuildStartArguments(string profileDirectory, string quotedUrl);
+
+    protected void AddPathFromUninstallKey(
+        List<string> paths,
+        string subKey,
+        string exeName,
+        bool isHklm)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+
+        var installLocationValue = isHklm
+            ? _settingsPort.GetSystemValue(subKey, InstallLocationValueName)
+            : _settingsPort.GetUserValue(subKey, InstallLocationValueName);
+
+        if (installLocationValue?.ToString() is not { Length: > 0 } installLocation)
+        {
+            return;
+        }
+
+        var fullPath = _fileSystemPort.CombinePaths(installLocation, exeName);
+        paths.Add(fullPath);
+    }
+
+    protected virtual string CleanVersionString(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return DefaultVersion;
+        }
+
+        var cleanRaw = raw.Trim();
+
+        try
+        {
+            var match = VersionRegex().Match(cleanRaw);
+
+            if (match.Success)
+            {
+                return match.Value;
+            }
+        }
+        catch (RegexMatchTimeoutException exception)
+        {
+            LogBrowserVersionParsingTimedOut(_logger, exception, Type);
+
+            return DefaultVersion;
+        }
+
+        return raw;
+    }
+
+    protected bool TryRetrieveExecutablePath([NotNullWhen(true)] out string? executablePath)
+    {
+        executablePath = ExecutablePaths.FirstOrDefault(path => _fileSystemPort.FileExists(path));
+
+        return executablePath is not null;
+    }
+
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserExecutableNotFound,
+        Level = LogLevel.Warning,
+        Message = "{BrowserType} was not started because no installed executable could be located.")]
+    private static partial void LogBrowserExecutableMissing(ILogger logger, BrowserType browserType);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserStarting,
+        Level = LogLevel.Debug,
+        Message = "Starting {BrowserType} with URL {Url}...")]
+    private static partial void LogStartingBrowser(ILogger logger, BrowserType browserType, string url);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserStartFailed,
+        Level = LogLevel.Error,
+        Message = "Error while starting {BrowserType}")]
+    private static partial void LogBrowserStartFailed(ILogger logger, Exception exception, BrowserType browserType);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserVersionParsingTimedOut,
+        Level = LogLevel.Warning,
+        Message = "Regex matching timed out while evaluating browser version for {BrowserType}. Falling back to default version.")]
+    private static partial void LogBrowserVersionParsingTimedOut(ILogger logger, Exception exception, BrowserType browserType);
+
+    [GeneratedRegex(@"^[\d\.]+", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 100)]
+    private static partial Regex VersionRegex();
+}
