@@ -1,14 +1,19 @@
-using eBRestarter.Core.Domain.Entities;
-
 namespace eBRestarter.Core.Domain.ValueObjects;
 
+/// <summary>
+/// Immutable snapshot of all persisted application settings.
+/// </summary>
+/// <remarks>
+/// Changes create a new snapshot (<c>with</c> expressions or the <c>With…</c> methods of the parts).
+/// The property names are the JSON names of the configuration file and must not be renamed.
+/// </remarks>
 public sealed record AppConfig
 {
-    public string Username { get; set; } = string.Empty;
+    public string Username { get; init; } = string.Empty;
 
-    public BrowserConfig Browser { get; set; } = new();
+    public BrowserSettings Browser { get; init; } = new();
 
-    public SettingsConfig Settings { get; set; } = new();
+    public GeneralSettings Settings { get; init; } = new();
 
-    public Computer Computer { get; set; } = new();
+    public ComputerRestartSettings Computer { get; init; } = new();
 }
