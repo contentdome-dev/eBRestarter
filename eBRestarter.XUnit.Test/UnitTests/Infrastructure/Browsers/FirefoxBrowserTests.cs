@@ -16,7 +16,7 @@ public class FirefoxBrowserTests
     private static string Profile => BrowserTestDoubles.ProfileOf(BrowserType.Firefox);
 
     private AdapterFirefoxBrowserWrapper CreateFirefox() => new(
-        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths,
+        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessService, _doubles.StoragePaths,
         new FakeLogger<AdapterFirefoxBrowserWrapper>());
 
     [Fact]

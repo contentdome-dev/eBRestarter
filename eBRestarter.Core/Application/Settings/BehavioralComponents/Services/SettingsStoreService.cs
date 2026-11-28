@@ -4,7 +4,7 @@ using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
 
-public sealed class SettingsStore(IOutboundPortEVisitorConfigRepository repository) : IInboundPortSettingsStore
+public sealed class SettingsStoreService(IOutboundPortEVisitorConfigRepository repository) : IInboundPortSettingsStore
 {
     private readonly IOutboundPortEVisitorConfigRepository _repository = repository;
     private readonly Lock _gate = new();

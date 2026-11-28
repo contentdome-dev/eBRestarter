@@ -50,7 +50,7 @@ public static class InfrastructureServiceRegistration
 
         services.AddSingleton<IOutboundPortExecutableSignatureVerifier, AdapterWindowsAuthenticodeVerifier>();
         services.AddSingleton<IOutboundPortBrowserFactory, AdapterBrowserFactory>();
-        services.AddSingleton<IBrowserProcessManager, WindowsBrowserProcessManager>();
+        services.AddSingleton<IBrowserProcessService, WindowsBrowserProcessService>();
         services.AddSingleton<IOutboundPortTabRestarterConfigRepository, AdapterTabRestarterConfigRepository>();
         services.AddSingleton<IOutboundPortBrowserDiscoveryProvider, AdapterWindowsBrowserDiscoveryProvider>();
         services.AddSingleton<IOutboundPortSystemInfoProvider, AdapterWindowsSystemInfoProvider>();

@@ -11,14 +11,14 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger logger)
     : AdapterBrowserBaseWrapper(
         processControlPort,
         settingsPort,
         fileSystemPort,
-        processManager,
+        processService,
         storagePaths,
         logger)
 {

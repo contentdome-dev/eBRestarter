@@ -21,10 +21,10 @@ internal sealed class InMemoryAppConfigRepository(AppConfig? initial = null) : I
         SaveCount++;
     }
 
-    /// <summary>A real <see cref="SettingsStore"/> on top of a new in-memory repository.</summary>
-    public static (SettingsStore Store, InMemoryAppConfigRepository Repository) CreateStore(AppConfig? initial = null)
+    /// <summary>A real <see cref="SettingsStoreService"/> on top of a new in-memory repository.</summary>
+    public static (SettingsStoreService Store, InMemoryAppConfigRepository Repository) CreateStore(AppConfig? initial = null)
     {
         var repository = new InMemoryAppConfigRepository(initial);
-        return (new SettingsStore(repository), repository);
+        return (new SettingsStoreService(repository), repository);
     }
 }

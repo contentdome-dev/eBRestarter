@@ -28,7 +28,7 @@ public static class ApplicationServiceRegistration
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        services.AddSingleton<IInboundPortSettingsStore, SettingsStore>();
+        services.AddSingleton<IInboundPortSettingsStore, SettingsStoreService>();
 
         services.AddSingleton<IDelayPhaseHandler, DelayPhaseHandler>();
         services.AddSingleton<IRunBrowserPhaseHandler, RunBrowserPhaseHandler>();
@@ -39,7 +39,7 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<IInboundPortRestartTaskDisplayStateHandler, RestartTaskDisplayStateHandler>();
         services.AddSingleton<IInboundPortSystemInformationProvider, SystemInformationProvider>();
         services.AddSingleton<IInboundPortNetworkInfoProvider, NetworkInfoProvider>();
-        services.AddSingleton<IInboundPortBrowserCatalog, BrowserCatalog>();
+        services.AddSingleton<IInboundPortBrowserCatalog, BrowserCatalogService>();
         services.AddSingleton<IInboundPortTabRestarterExtensionService, TabRestarterExtensionService>();
         services.AddSingleton<OpenSettingsFolderUseCase>();
         services.AddSingleton<ScheduleComputerRestartUseCase>();

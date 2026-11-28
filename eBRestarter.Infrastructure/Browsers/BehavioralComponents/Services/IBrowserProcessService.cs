@@ -3,7 +3,7 @@ namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 /// <summary>
 /// Finds and closes the browser processes that run with a specific profile directory.
 /// </summary>
-public interface IBrowserProcessManager
+public interface IBrowserProcessService
 {
     /// <summary>
     /// Ids of the running <paramref name="executableName"/> processes whose command line contains

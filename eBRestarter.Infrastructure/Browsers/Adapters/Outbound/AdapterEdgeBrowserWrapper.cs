@@ -10,14 +10,14 @@ public sealed class AdapterEdgeBrowserWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger<AdapterEdgeBrowserWrapper> logger)
     : AdapterChromiumBrowserBaseWrapper(
         processControlPort,
         settingsPort,
         fileSystemPort,
-        processManager,
+        processService,
         storagePaths,
         logger)
 {

@@ -7,7 +7,7 @@ using eBRestarter.Core.Application.Settings.Ports.Inbound;
 
 namespace eBRestarter.Core.Application.Browsers.BehavioralComponents.Services;
 
-public sealed class BrowserCatalog(
+public sealed class BrowserCatalogService(
     IOutboundPortBrowserDiscoveryProvider browserDiscovery,
     IOutboundPortBrowserFactory browserFactory,
     IInboundPortSettingsStore settingsStore) : IInboundPortBrowserCatalog

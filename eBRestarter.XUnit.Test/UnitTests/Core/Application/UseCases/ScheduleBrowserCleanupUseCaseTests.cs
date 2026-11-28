@@ -25,7 +25,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _fakeTimeProvider = new FakeTimeProvider();
 
             _sut = new ScheduleBrowserCleanupUseCase(
-                new SettingsStore(_mockConfigService),
+                new SettingsStoreService(_mockConfigService),
                 _fakeTimeProvider);
         }
 

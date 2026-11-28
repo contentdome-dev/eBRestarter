@@ -10,14 +10,14 @@ public sealed class AdapterChromeBrowserWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger<AdapterChromeBrowserWrapper> logger)
     : AdapterChromiumBrowserBaseWrapper(
         processControlPort,
         settingsPort,
         fileSystemPort,
-        processManager,
+        processService,
         storagePaths,
         logger)
 {

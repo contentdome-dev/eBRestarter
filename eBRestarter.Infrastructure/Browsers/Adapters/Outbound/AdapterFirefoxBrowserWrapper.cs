@@ -12,14 +12,14 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger<AdapterFirefoxBrowserWrapper> logger)
     : AdapterBrowserBaseWrapper(
         processControlPort,
         settingsPort,
         fileSystemPort,
-        processManager,
+        processService,
         storagePaths,
         logger)
 {

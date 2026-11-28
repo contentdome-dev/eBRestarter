@@ -14,13 +14,13 @@ namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 /// so that only the eBRestarter browser instance is closed and the user's own browser windows stay open.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed partial class WindowsBrowserProcessManager(ILogger<WindowsBrowserProcessManager> logger) : IBrowserProcessManager
+public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserProcessService> logger) : IBrowserProcessService
 {
     private const string CommandLineProperty = "CommandLine";
     private const string ProcessIdProperty = "ProcessId";
     private const string QueryPattern = "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = '{0}'";
 
-    private readonly ILogger<WindowsBrowserProcessManager> _logger = logger;
+    private readonly ILogger<WindowsBrowserProcessService> _logger = logger;
 
     public IReadOnlyList<int> FindProfileProcesses(string executableName, string profileDirectory)
     {

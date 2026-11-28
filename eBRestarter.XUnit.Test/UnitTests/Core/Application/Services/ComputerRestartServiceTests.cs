@@ -41,7 +41,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
 
             _sut = new ComputerRestartService(
                 _applicationLifetimeMock,
-                new SettingsStore(_configServiceMock),
+                new SettingsStoreService(_configServiceMock),
                 _loggerMock,
                 _processServiceMock,
                 _fakeTimeProvider);

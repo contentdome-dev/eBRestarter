@@ -4,20 +4,21 @@ using System.Collections.Generic;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Navigation;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
 public sealed class NavigationService : INavigationHost
 {
-    private INavigationFrame? _frameAdapter;
+    private INavigationFrame? _frame;
 
     private readonly Dictionary<string, Type> _pages = new(StringComparer.Ordinal);
 
     public void AttachFrame(Frame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        _frameAdapter = new WinUIFrameNavigator(frame);
+        _frame = new WinUIFrameWrapper(frame);
     }
 
     public bool NavigateTo(string key, object? parameter = null) => NavigateTo(key, parameter, null);
@@ -26,7 +27,7 @@ public sealed class NavigationService : INavigationHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (_frameAdapter is null)
+        if (_frame is null)
         {
             return false;
         }
@@ -36,12 +37,12 @@ public sealed class NavigationService : INavigationHost
             return false;
         }
 
-        if (_frameAdapter.Content?.GetType() == pageType)
+        if (_frame.Content?.GetType() == pageType)
         {
             return false;
         }
 
-        return _frameAdapter.Navigate(pageType, parameter!, transitionInfo!);
+        return _frame.Navigate(pageType, parameter!, transitionInfo!);
     }
 
     public void RegisterRoute(string key, Type pageType)
@@ -50,11 +51,5 @@ public sealed class NavigationService : INavigationHost
         ArgumentNullException.ThrowIfNull(pageType);
 
         _pages.TryAdd(key, pageType);
-    }
-
-    internal void SetFrameAdapter(INavigationFrame frameAdapter)
-    {
-        ArgumentNullException.ThrowIfNull(frameAdapter);
-        _frameAdapter = frameAdapter;
     }
 }

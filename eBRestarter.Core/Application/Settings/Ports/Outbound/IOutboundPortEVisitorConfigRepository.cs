@@ -5,7 +5,7 @@ using eBRestarter.Core.Domain.ValueObjects;
 namespace eBRestarter.Core.Application.Settings.Ports.Outbound;
 
 /// <summary>
-/// Persistence of the settings file. Only <see cref="SettingsStore"/> uses this port; everything else
+/// Persistence of the settings file. Only <see cref="SettingsStoreService"/> uses this port; everything else
 /// reads and changes settings through <see cref="IInboundPortSettingsStore"/>.
 /// </summary>
 public interface IOutboundPortEVisitorConfigRepository

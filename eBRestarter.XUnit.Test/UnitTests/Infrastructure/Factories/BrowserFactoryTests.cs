@@ -28,11 +28,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Factories
             var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
             var mockFs = Substitute.For<IOutboundPortFileSystem>();
 
-            var fakeChrome = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterChromeBrowserWrapper>());
-            var fakeFirefox = new AdapterFirefoxBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterFirefoxBrowserWrapper>());
-            var fakeEdge = new AdapterEdgeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterEdgeBrowserWrapper>());
-            var fakeBrave = new AdapterBraveBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterBraveBrowserWrapper>());
-            var fakeVivaldi = new AdapterVivaldiBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterVivaldiBrowserWrapper>());
+            var fakeChrome = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterChromeBrowserWrapper>());
+            var fakeFirefox = new AdapterFirefoxBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterFirefoxBrowserWrapper>());
+            var fakeEdge = new AdapterEdgeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterEdgeBrowserWrapper>());
+            var fakeBrave = new AdapterBraveBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterBraveBrowserWrapper>());
+            var fakeVivaldi = new AdapterVivaldiBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterVivaldiBrowserWrapper>());
 
             var services = new ServiceCollection();
             services.AddKeyedSingleton<IOutboundPortBrowser>(BrowserType.Chrome, fakeChrome);
@@ -70,7 +70,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Factories
             var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
             var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
             var mockFs = Substitute.For<IOutboundPortFileSystem>();
-            var fakeChrome = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessManager>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterChromeBrowserWrapper>());
+            var fakeChrome = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFs, Substitute.For<IBrowserProcessService>(), Substitute.For<IOutboundPortOsAppPathProvider>(), new FakeLogger<AdapterChromeBrowserWrapper>());
 
             services.AddKeyedSingleton<IOutboundPortBrowser>(BrowserType.Chrome, fakeChrome);
             var sp = services.BuildServiceProvider();

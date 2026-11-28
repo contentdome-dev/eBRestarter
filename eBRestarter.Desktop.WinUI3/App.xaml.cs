@@ -297,10 +297,10 @@ public sealed partial class App : Application
                 services.AddSingleton<ILocalizationProvider, LocalizationProvider>();
                 services.AddSingleton<IUIOptionsProvider>(sp => (LocalizationProvider)sp.GetRequiredService<ILocalizationProvider>());
                 services.AddSingleton<IIconCreditProvider, IconCreditProvider>();
-                services.AddSingleton<IUiDispatcher, UiDispatcher>();
+                services.AddSingleton<IUiDispatcher, UiDispatcherService>();
                 services.AddSingleton<IClipboardService, ClipboardService>();
-                services.AddSingleton<IAppRestarter, AppRestarter>();
-                services.AddSingleton<IUrlLauncher, UrlLauncher>();
+                services.AddSingleton<IAppRestarter, AppRestartService>();
+                services.AddSingleton<IUrlLauncher, UrlLauncherService>();
 
                 services.AddSingleton<IMainWindowProvider, MainWindowProvider>();
                 services.AddSingleton<IAppWindowHelper, AppWindowHelper>();

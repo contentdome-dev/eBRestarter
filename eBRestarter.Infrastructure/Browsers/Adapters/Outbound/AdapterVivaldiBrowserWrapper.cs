@@ -11,14 +11,14 @@ public sealed class AdapterVivaldiBrowserWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger<AdapterVivaldiBrowserWrapper> logger)
     : AdapterChromiumBrowserBaseWrapper(
         processControlPort,
         settingsPort,
         fileSystemPort,
-        processManager,
+        processService,
         storagePaths,
         logger)
 {

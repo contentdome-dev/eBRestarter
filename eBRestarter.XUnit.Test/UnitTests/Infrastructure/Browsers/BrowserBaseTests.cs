@@ -20,9 +20,9 @@ public class BrowserBaseTests
         IOutboundPortOsProcessControl processControl,
         IOutboundPortSystemConfigurationRepository registry,
         IOutboundPortFileSystem fileSystem,
-        IBrowserProcessManager processManager,
+        IBrowserProcessService processService,
         IOutboundPortOsAppPathProvider storagePaths)
-        : AdapterBrowserBaseWrapper(processControl, registry, fileSystem, processManager, storagePaths, Substitute.For<ILogger>())
+        : AdapterBrowserBaseWrapper(processControl, registry, fileSystem, processService, storagePaths, Substitute.For<ILogger>())
     {
         public override BrowserType Type => BrowserType.Firefox;
         public override string DisplayName => "TestBrowser";
@@ -44,7 +44,7 @@ public class BrowserBaseTests
     }
 
     private TestDummyBrowser CreateSut() =>
-        new(_doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths);
+        new(_doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessService, _doubles.StoragePaths);
 
     [Theory]
     [InlineData("120.0.1 (x64 de)", "120.0.1")]
@@ -101,11 +101,11 @@ public class BrowserBaseTests
     {
         string profile = BrowserTestDoubles.ProfileOf(BrowserType.Firefox);
         IReadOnlyList<int> profileProcesses = new List<int> { 42, 43 };
-        _doubles.ProcessManager.FindProfileProcesses("testbrowser.exe", profile).Returns(profileProcesses);
+        _doubles.ProcessService.FindProfileProcesses("testbrowser.exe", profile).Returns(profileProcesses);
 
         await CreateSut().CloseAsync(TestContext.Current.CancellationToken);
 
-        await _doubles.ProcessManager.Received(1).CloseAsync(profileProcesses, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _doubles.ProcessService.Received(1).CloseAsync(profileProcesses, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class BrowserBaseTests
     {
         await CreateSut().CloseAsync(TestContext.Current.CancellationToken);
 
-        await _doubles.ProcessManager.DidNotReceive().CloseAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _doubles.ProcessService.DidNotReceive().CloseAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class BrowserBaseTests
         var sut = CreateSut();
         sut.IsRunning.ShouldBeFalse();
 
-        _doubles.ProcessManager
+        _doubles.ProcessService
             .FindProfileProcesses("testbrowser.exe", BrowserTestDoubles.ProfileOf(BrowserType.Firefox))
             .Returns(new List<int> { 7 });
 

@@ -67,7 +67,7 @@ The structure combines two axes:
 | Application | `UseCases`, `Ports/Inbound`, `Ports/Outbound`, `BehavioralComponents/{Services,Handlers,Providers,Extensions}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}`, `Attributes` |
 | Infrastructure | `Adapters/Outbound`, `BehavioralComponents/{Clients,Services,Serialization,Validators,Wrappers,...}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
 | Presentation | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers}/Interfaces`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
-| Desktop.WinUI3 | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Behaviors,Extensions}` |
+| Desktop.WinUI3 | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Wrappers,Behaviors,Extensions}` |
 
 Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is implemented by `Infrastructure/Browsers/Adapters/Outbound/AdapterChromeBrowserWrapper.cs`; `Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs` returns `Cleanup/ObjectArchetypes/DTOs/DeleteBrowserContentResult`.
 
@@ -80,9 +80,10 @@ Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is i
 | Adapter | `Adapter*` | `<Feature>.Adapters.Outbound` (Infrastructure) | Implements one or more outbound ports. |
 | Use case | `*UseCase` | `<Feature>.UseCases` | One user-facing operation. |
 | ViewModel | `ViewModel*` | `UIStateComponents.ViewModels` | Derives from `ObservableObject`. |
+| Behavioral component | `*Service`, `*Handler`, `*Provider`, `*Helper`, `*Wrapper` | `*.BehavioralComponents.Services`, `.Handlers`, `.Providers`, `.Helpers`, `.Wrappers` | A class is named after the kind of its folder. Interfaces are named after the capability they offer (e.g. `IUiDispatcher`, `IProcess`). |
 | Object archetype | any | `*.ObjectArchetypes.*` | Data only (DTOs, enums, models, constants); never depends on use cases, ports, services or adapters. |
 
-These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests.cs` checks them on the compiled assemblies. An interface the infrastructure implements must be named `IOutboundPort*`, an `IInboundPort*` must be implemented by the application, every class implementing an outbound port must be an `Adapter*` in `Adapters/Outbound`, use cases must live in `UseCases`, object archetypes must not depend on behavior, and the domain value objects must be immutable.
+These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests.cs` checks them on the compiled assemblies. An interface the infrastructure implements must be named `IOutboundPort*`, an `IInboundPort*` must be implemented by the application, every class implementing an outbound port must be an `Adapter*` in `Adapters/Outbound`, use cases must live in `UseCases`, classes in `BehavioralComponents/Services`, `Handlers`, `Providers`, `Helpers` and `Wrappers` must end with `Service`, `Handler`, `Provider`, `Helper` or `Wrapper`, object archetypes must not depend on behavior, and the domain value objects must be immutable. The WinUI assembly of the desktop project cannot be loaded into the test process, so the naming rule for its behavioral components and the composition-root rule are checked on its sources (`ArchitectureTests/DesktopSources.cs`).
 
 ### Key decisions
 

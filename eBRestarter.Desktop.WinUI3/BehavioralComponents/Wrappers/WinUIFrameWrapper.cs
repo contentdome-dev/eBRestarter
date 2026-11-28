@@ -2,11 +2,11 @@ using System;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
 
-namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Navigation;
+namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
 
-public sealed class WinUIFrameNavigator(
+public sealed class WinUIFrameWrapper(
     Frame frame) : INavigationFrame
 {
     private readonly Frame _frame = frame;

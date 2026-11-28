@@ -22,7 +22,7 @@ public class StartupConfigProviderTests
         var mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
         mockConfigService.LoadConfig().Returns(config);
 
-        var sut = new StartupConfigProvider(new SettingsStore(mockConfigService));
+        var sut = new StartupConfigProvider(new SettingsStoreService(mockConfigService));
 
         var prefs = sut.RetrieveStartupPreferences();
 

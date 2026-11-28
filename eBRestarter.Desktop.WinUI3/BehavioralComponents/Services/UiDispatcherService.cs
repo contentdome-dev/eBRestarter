@@ -7,15 +7,15 @@ namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 /// <summary>
 /// <see cref="IUiDispatcher"/> on top of the WinUI <see cref="DispatcherQueue"/> of the UI thread.
 /// </summary>
-public sealed class UiDispatcher : IUiDispatcher
+public sealed class UiDispatcherService : IUiDispatcher
 {
     private readonly DispatcherQueue _dispatcherQueue;
 
-    public UiDispatcher()
+    public UiDispatcherService()
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread()
             ?? App.AppDispatcherQueue
-            ?? throw new InvalidOperationException($"{nameof(UiDispatcher)} must be created on the UI thread.");
+            ?? throw new InvalidOperationException($"{nameof(UiDispatcherService)} must be created on the UI thread.");
     }
 
     public bool TryEnqueue(Action action)

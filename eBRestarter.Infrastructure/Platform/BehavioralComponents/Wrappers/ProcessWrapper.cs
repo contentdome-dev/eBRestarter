@@ -10,7 +10,7 @@ public sealed class ProcessWrapper : IProcessWrapper
     {
         var processes = Process.GetProcesses();
 
-        return Array.ConvertAll(processes, static process => (IProcess)new ProcessAdapter(process));
+        return Array.ConvertAll(processes, static process => (IProcess)new ProcessInstanceWrapper(process));
     }
 
     public IProcess? Start(ProcessStartInfo info)
@@ -19,7 +19,7 @@ public sealed class ProcessWrapper : IProcessWrapper
 
         var process = Process.Start(info);
 
-        return process is not null ? new ProcessAdapter(process) : null;
+        return process is not null ? new ProcessInstanceWrapper(process) : null;
     }
 }
 

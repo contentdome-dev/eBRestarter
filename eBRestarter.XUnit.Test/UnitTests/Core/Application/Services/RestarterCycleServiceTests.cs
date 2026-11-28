@@ -41,7 +41,7 @@ public sealed class RestarterCycleServiceTests
     private readonly Queue<BrowserPhaseResult> _runResults = new();
     private readonly SemaphoreSlim _waitingInRunPhase = new(0);
     private readonly List<RestarterCycleProgress> _progress = [];
-    private readonly SettingsStore _settings;
+    private readonly SettingsStoreService _settings;
     private readonly RestarterCycleService _sut;
 
     public RestarterCycleServiceTests()

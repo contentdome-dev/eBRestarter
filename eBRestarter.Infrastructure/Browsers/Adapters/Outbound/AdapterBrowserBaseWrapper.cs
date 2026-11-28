@@ -20,7 +20,7 @@ public abstract partial class AdapterBrowserBaseWrapper(
     IOutboundPortOsProcessControl processControlPort,
     IOutboundPortSystemConfigurationRepository settingsPort,
     IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessManager processManager,
+    IBrowserProcessService processService,
     IOutboundPortOsAppPathProvider storagePaths,
     ILogger logger)
     : IOutboundPortBrowser
@@ -38,12 +38,12 @@ public abstract partial class AdapterBrowserBaseWrapper(
     protected readonly IOutboundPortOsProcessControl _processControlPort = processControlPort;
     protected readonly IOutboundPortSystemConfigurationRepository _settingsPort = settingsPort;
 
-    private readonly IBrowserProcessManager _processManager = processManager;
+    private readonly IBrowserProcessService _processService = processService;
     private readonly IOutboundPortOsAppPathProvider _storagePaths = storagePaths;
 
     public bool IsInstalled => ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
 
-    public bool IsRunning => _processManager.FindProfileProcesses(ProcessExecutableName, ProfileDirectory).Count > 0;
+    public bool IsRunning => _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory).Count > 0;
 
     public virtual string BrowserVersion
     {
@@ -76,14 +76,14 @@ public abstract partial class AdapterBrowserBaseWrapper(
 
     public async Task CloseAsync(CancellationToken cancellationToken = default)
     {
-        var processIds = _processManager.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
+        var processIds = _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
 
         if (processIds.Count == 0)
         {
             return;
         }
 
-        await _processManager.CloseAsync(processIds, CloseGracePeriod, cancellationToken).ConfigureAwait(false);
+        await _processService.CloseAsync(processIds, CloseGracePeriod, cancellationToken).ConfigureAwait(false);
     }
 
     public abstract bool IsExtensionInstalled(string? extensionId = null);

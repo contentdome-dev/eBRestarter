@@ -6,9 +6,9 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
-public sealed partial class UrlLauncher(ILogger<UrlLauncher> logger) : IUrlLauncher
+public sealed partial class UrlLauncherService(ILogger<UrlLauncherService> logger) : IUrlLauncher
 {
-    private readonly ILogger<UrlLauncher> _logger = logger;
+    private readonly ILogger<UrlLauncherService> _logger = logger;
 
     public bool OpenUrl(string url)
     {

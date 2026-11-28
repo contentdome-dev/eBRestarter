@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml.Media.Animation;
 using System;
 
-namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
+namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
 
 public interface INavigationFrame
 {

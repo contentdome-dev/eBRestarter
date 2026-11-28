@@ -12,7 +12,7 @@ public class VivaldiBrowserTests
     private readonly BrowserTestDoubles _doubles = new();
 
     private AdapterVivaldiBrowserWrapper CreateVivaldi() => new(
-        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths,
+        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessService, _doubles.StoragePaths,
         new FakeLogger<AdapterVivaldiBrowserWrapper>());
 
     [Fact]

@@ -20,7 +20,8 @@ namespace eBRestarter.XUnit.Test.ArchitectureTests;
 
 /// <summary>
 /// The project combines feature slices with a classification vocabulary (UseCases, Ports, BehavioralComponents,
-/// ObjectArchetypes, Adapters) and classification prefixes (IInboundPort, IOutboundPort, Adapter, ViewModel).
+/// ObjectArchetypes, Adapters), classification prefixes (IInboundPort, IOutboundPort, Adapter, ViewModel) and
+/// kind suffixes for behavioral components (Service, Handler, Provider, Helper, Wrapper).
 /// These rules make sure that folder, name and actual role of a type always agree.
 /// </summary>
 [Trait("Category", "Architecture")]
@@ -151,6 +152,42 @@ public sealed partial class ClassificationRuleTests
     }
 
     [Fact]
+    public void BehavioralComponents_ShouldBeNamedAfterTheirKind()
+    {
+        var classified = new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
+            .SelectMany(OwnTypes)
+            .Where(type => type.IsClass)
+            .Select(type => (Type: type, Kind: BehaviorKind().Match(type.Namespace!)))
+            .Where(entry => entry.Kind.Success)
+            .ToList();
+
+        classified.ShouldNotBeEmpty();
+        classified.Where(entry => !BaseName(entry.Type).EndsWith(entry.Kind.Groups["kind"].Value, StringComparison.Ordinal))
+            .Select(entry => entry.Type.FullName)
+            .ShouldBeEmpty("classes in BehavioralComponents.Services, .Handlers, .Providers, .Helpers and .Wrappers end with Service, Handler, Provider, Helper or Wrapper; interfaces are named after the capability they offer");
+    }
+
+    [Fact]
+    public void DesktopBehavioralComponents_ShouldBeNamedAfterTheirKind()
+    {
+        var classified = DesktopSources.RelativePaths()
+            .Select(DesktopSources.Read)
+            .Select(source => (Source: source, Namespace: FileNamespace().Match(source).Groups["name"].Value))
+            .Select(file => (file.Source, file.Namespace, Kind: BehaviorKind().Match(file.Namespace)))
+            .Where(file => file.Kind.Success)
+            .SelectMany(file => TopLevelClass().Matches(file.Source).Select(declaration => (
+                FullName: $"{file.Namespace}.{declaration.Groups["name"].Value}",
+                Name: declaration.Groups["name"].Value,
+                Suffix: file.Kind.Groups["kind"].Value)))
+            .ToList();
+
+        classified.ShouldNotBeEmpty();
+        classified.Where(type => !type.Name.EndsWith(type.Suffix, StringComparison.Ordinal))
+            .Select(type => type.FullName)
+            .ShouldBeEmpty("the same naming rule applies to the desktop project, checked on its sources");
+    }
+
+    [Fact]
     public void ObjectArchetypes_ShouldNotDependOnBehavior()
     {
         Type[] archetypes = [.. new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
@@ -215,4 +252,13 @@ public sealed partial class ClassificationRuleTests
 
     [GeneratedRegex(@"\.(UseCases|Ports|BehavioralComponents|Adapters|UIStateComponents)(\.|$)")]
     private static partial Regex BehaviorNamespace();
+
+    [GeneratedRegex(@"\.BehavioralComponents\.(?<kind>Service|Handler|Provider|Helper|Wrapper)s(\.|$)")]
+    private static partial Regex BehaviorKind();
+
+    [GeneratedRegex(@"^namespace\s+(?<name>[\w.]+)\s*;", RegexOptions.Multiline)]
+    private static partial Regex FileNamespace();
+
+    [GeneratedRegex(@"^(?:(?:public|internal|file|sealed|static|abstract|partial)\s+)*(?:class|record)\s+(?<name>\w+)", RegexOptions.Multiline)]
+    private static partial Regex TopLevelClass();
 }

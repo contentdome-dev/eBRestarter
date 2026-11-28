@@ -17,7 +17,7 @@ internal sealed class BrowserTestDoubles
     {
         StoragePaths.RetrieveBrowserProfilesPath().Returns(ProfilesRoot);
         FileSystem.CombinePaths(Arg.Any<string[]>()).Returns(call => string.Join(@"\", call.Arg<string[]>()));
-        ProcessManager.FindProfileProcesses(Arg.Any<string>(), Arg.Any<string>()).Returns(new List<int>());
+        ProcessService.FindProfileProcesses(Arg.Any<string>(), Arg.Any<string>()).Returns(new List<int>());
     }
 
     public IOutboundPortOsProcessControl ProcessControl { get; } = Substitute.For<IOutboundPortOsProcessControl>();
@@ -26,7 +26,7 @@ internal sealed class BrowserTestDoubles
 
     public IOutboundPortFileSystem FileSystem { get; } = Substitute.For<IOutboundPortFileSystem>();
 
-    public IBrowserProcessManager ProcessManager { get; } = Substitute.For<IBrowserProcessManager>();
+    public IBrowserProcessService ProcessService { get; } = Substitute.For<IBrowserProcessService>();
 
     public IOutboundPortOsAppPathProvider StoragePaths { get; } = Substitute.For<IOutboundPortOsAppPathProvider>();
 

@@ -17,7 +17,7 @@ public class EdgeBrowserTests
         doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
         doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
         var browser = new AdapterEdgeBrowserWrapper(
-            doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessManager, doubles.StoragePaths,
+            doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths,
             new FakeLogger<AdapterEdgeBrowserWrapper>());
 
         var paths = browser.ResolvePaths();

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
-public sealed class ProcessAdapter(
+public sealed class ProcessInstanceWrapper(
     Process process)
     : IProcess
 {
