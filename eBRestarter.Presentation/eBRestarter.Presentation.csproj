@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ViewModels, UI models and the UI service contracts, without any WinUI dependency.
+    The WinUI project provides the implementations (dispatcher, dialogs, navigation ...);
+    the test project can therefore test the ViewModels directly.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>AnyCPU;x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IsTrimmable>true</IsTrimmable>
+    <EnableSonarAnalyzer>false</EnableSonarAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\eBRestarter.Core\Application\eBRestarter.Application.csproj" />
+  </ItemGroup>
+
+</Project>

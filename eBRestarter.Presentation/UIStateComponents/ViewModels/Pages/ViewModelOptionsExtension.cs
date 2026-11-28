@@ -1,0 +1,125 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Core.Application.Common.Attributes;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+
+namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
+
+/// <summary>
+/// Settings of the TabRestarter browser extension.
+/// </summary>
+public sealed partial class ViewModelOptionsExtension : ObservableObject
+{
+    private const string ExtensionConfigErrorMessageKey = "BrowserExtension_Config_Error_Message";
+    private const string ExtensionFolderOpenErrorMessageKey = "Options_ExtensionFolderOpenError_Message";
+    private const string ExtensionFolderOpenErrorTitleKey = "Options_ExtensionFolderOpenError_Title";
+    private const string GeneralErrorKey = "General_Error";
+    private const int GermanLanguageIndex = 0;
+    private const int EnglishLanguageIndex = 1;
+    private const string SavedSuccessfullyKey = "Options_SavedSuccessfully";
+
+    private static readonly TimeSpan SaveStatusDisplayDuration = TimeSpan.FromSeconds(3);
+
+    private readonly IDialogService _dialogService;
+    private readonly IInboundPortTabRestarterExtensionService _extensionService;
+    private readonly ILocalizationProvider _localization;
+    private readonly ILogger<ViewModelOptionsExtension> _logger;
+
+    public ViewModelOptionsExtension(
+        IDialogService dialogService,
+        IInboundPortTabRestarterExtensionService extensionService,
+        ILocalizationProvider localization,
+        ILogger<ViewModelOptionsExtension> logger,
+        IUIOptionsProvider uiOptionsProvider)
+    {
+        _dialogService = dialogService;
+        _extensionService = extensionService;
+        _localization = localization;
+        _logger = logger;
+
+        ExtensionLanguages = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
+        if (ExtensionLanguages.Count == 0)
+        {
+            throw new InvalidOperationException("Requires at least one language entry.");
+        }
+
+        SelectedExtensionLanguage = ExtensionLanguages[0];
+
+        _extensionService.EnsureDeployed();
+        ApplySettings(_extensionService.LoadSettings());
+    }
+
+    public ReadOnlyCollection<LanguageOption> ExtensionLanguages { get; }
+
+    [ObservableProperty] public partial string ExtensionSaveStatus { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ExtensionUrl { get; set; } = string.Empty;
+    [ObservableProperty] public partial double ExtensionWaitTimeMinutes { get; set; } = 3;
+    [ObservableProperty] public partial LanguageOption SelectedExtensionLanguage { get; set; }
+
+    [RelayCommand]
+    [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for opening extension folder in file browser.")]
+    private async Task OpenExtensionFolderAsync()
+    {
+        try
+        {
+            _extensionService.OpenExtensionFolder();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(LogEventIds.UserInterface.ViewModelOperationFailed, exception, "Opening the browser extension folder failed.");
+
+            await _dialogService.ShowMessageAsync(
+                _localization.RetrieveString(ExtensionFolderOpenErrorTitleKey),
+                _localization.RetrieveString(ExtensionFolderOpenErrorMessageKey),
+                DialogIcon.Error);
+        }
+    }
+
+    [RelayCommand]
+    [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for saving browser extension configuration.")]
+    private async Task SaveExtensionConfigAsync()
+    {
+        try
+        {
+            var language = SelectedExtensionLanguage?.Index == EnglishLanguageIndex ? TabRestarterLanguage.English : TabRestarterLanguage.German;
+            var settings = _extensionService.SaveSettings(language, TimeSpan.FromMinutes(ExtensionWaitTimeMinutes));
+
+            ExtensionUrl = settings.TargetUrl;
+            ExtensionSaveStatus = _localization.RetrieveString(SavedSuccessfullyKey);
+            await Task.Delay(SaveStatusDisplayDuration);
+            ExtensionSaveStatus = string.Empty;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(LogEventIds.UserInterface.ExtensionConfigWriteFailed, exception, "Writing the browser extension configuration failed.");
+
+            await _dialogService.ShowMessageAsync(
+                _localization.RetrieveString(GeneralErrorKey),
+                _localization.RetrieveString(ExtensionConfigErrorMessageKey),
+                DialogIcon.Error);
+        }
+    }
+
+    private void ApplySettings(TabRestarterSettings? settings)
+    {
+        if (settings is null)
+        {
+            return;
+        }
+
+        ExtensionUrl = settings.TargetUrl;
+        ExtensionWaitTimeMinutes = settings.WaitTime.TotalMinutes;
+
+        int languageIndex = settings.Language == TabRestarterLanguage.English ? EnglishLanguageIndex : GermanLanguageIndex;
+        SelectedExtensionLanguage = ExtensionLanguages.FirstOrDefault(option => option.Index == languageIndex) ?? SelectedExtensionLanguage;
+    }
+}

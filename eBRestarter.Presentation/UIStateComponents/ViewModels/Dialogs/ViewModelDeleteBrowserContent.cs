@@ -1,0 +1,199 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Common.Attributes;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+
+namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
+
+/// <summary>
+/// Manual cleanup of cache and cookies of the eBRestarter browser profile.
+/// </summary>
+public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
+{
+    private const int DefaultProgressMaximumValue = 100;
+    private const string InitialProgressTextDisplay = "0 %";
+    private const string KeyAnalyzing = "Cleanup_Analyzing";
+    private const string KeyBrowserRunning = "Cleanup_BrowserRunning";
+    private const string KeyCanceledByUser = "Cleanup_CanceledByUser";
+    private const string KeyCanceling = "Cleanup_Canceling";
+    private const string KeyClosingBrowser = "Cleanup_ClosingBrowser";
+    private const string KeyConfigError = "Cleanup_ConfigError";
+    private const string KeyFailed = "Cleanup_Failed";
+    private const string KeyFinished = "Cleanup_Finished";
+    private const string KeyLoading = "Cleanup_Loading";
+    private const string KeyNoPaths = "Cleanup_NoPaths";
+    private const string KeyReady = "Cleanup_Ready";
+    private const string KeyRunning = "Cleanup_Running";
+
+    private readonly DeleteBrowserContentUseCase _deleteBrowserContentUseCase;
+    private readonly ILocalizationProvider _localization;
+    private readonly ILogger<ViewModelDeleteBrowserContent> _logger;
+
+    private BrowserType _selectedBrowserType;
+    private CancellationTokenSource? _cancellationTokenSource;
+
+    public ViewModelDeleteBrowserContent(
+        IInboundPortBrowserCatalog browserCatalog,
+        DeleteBrowserContentUseCase deleteBrowserContentUseCase,
+        ILocalizationProvider localization,
+        ILogger<ViewModelDeleteBrowserContent> logger,
+        IInboundPortSettingsStore settingsStore)
+    {
+        _deleteBrowserContentUseCase = deleteBrowserContentUseCase;
+        _localization = localization;
+        _logger = logger;
+
+        BrowserIconPath = string.Empty;
+        BrowserName = _localization.RetrieveString(KeyLoading);
+        ProgressText = InitialProgressTextDisplay;
+        StatusText = _localization.RetrieveString(KeyReady);
+        ProgressMaximum = DefaultProgressMaximumValue;
+        IsDeleteCookiesChecked = true;
+        IsDeleteInternetCacheChecked = true;
+
+        string selectedBrowser = settingsStore.Current.Browser.Selected;
+
+        if (Enum.TryParse(selectedBrowser, ignoreCase: true, out BrowserType browserType))
+        {
+            _selectedBrowserType = browserType;
+            var description = browserCatalog.Describe(browserType);
+            BrowserName = description.Name;
+            BrowserIconPath = description.IconPath;
+        }
+        else
+        {
+            StatusText = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyConfigError), selectedBrowser);
+        }
+    }
+
+    [ObservableProperty] public partial string BrowserIconPath { get; set; }
+    [ObservableProperty] public partial string BrowserName { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCleaningCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCleaningCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCleaningCommand))]
+    public partial bool IsDeleteCookiesChecked { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCleaningCommand))]
+    public partial bool IsDeleteInternetCacheChecked { get; set; }
+
+    [ObservableProperty] public partial bool IsProcessConflict { get; set; }
+    [ObservableProperty] public partial double ProgressMaximum { get; set; }
+    [ObservableProperty] public partial string ProgressText { get; set; }
+    [ObservableProperty] public partial double ProgressValue { get; set; }
+    [ObservableProperty] public partial string StatusText { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void CancelCleaning()
+    {
+        _cancellationTokenSource?.Cancel();
+        StatusText = _localization.RetrieveString(KeyCanceling);
+    }
+
+    [RelayCommand]
+    private void CancelConflict()
+    {
+        IsProcessConflict = false;
+        StatusText = _localization.RetrieveString(KeyCanceledByUser);
+    }
+
+    [RelayCommand]
+    private async Task ForceCloseAndContinueAsync()
+    {
+        IsProcessConflict = false;
+        await ExecuteCleaningAsync(forceClose: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanClean))]
+    private async Task StartCleaningAsync()
+    {
+        if (!IsBusy)
+        {
+            await ExecuteCleaningAsync(forceClose: false);
+        }
+    }
+
+    private bool CanCancel() => IsBusy;
+
+    private bool CanClean() => !IsBusy && (IsDeleteCookiesChecked || IsDeleteInternetCacheChecked);
+
+    [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for browser cache cleanup execution.")]
+    private async Task ExecuteCleaningAsync(bool forceClose)
+    {
+        IsBusy = true;
+        _cancellationTokenSource?.Dispose();
+        _cancellationTokenSource = new CancellationTokenSource();
+
+        try
+        {
+            var request = new DeleteBrowserContentRequest(
+                BrowserType: _selectedBrowserType,
+                DeleteCookies: IsDeleteCookiesChecked,
+                DeleteCache: IsDeleteInternetCacheChecked,
+                ForceCloseProcess: forceClose);
+
+            var progress = new Progress<DeleteBrowserContentProgress>(ApplyProgress);
+
+            var outcome = await _deleteBrowserContentUseCase.ExecuteAsync(request, progress, _cancellationTokenSource.Token);
+
+            switch (outcome)
+            {
+                case DeleteBrowserContentProcessConflict:
+                    StatusText = _localization.RetrieveString(KeyBrowserRunning);
+                    IsProcessConflict = true;
+                    break;
+                case DeleteBrowserContentFailure failure:
+                    StatusText = _localization.RetrieveString(failure.Reason == CleanupFailureReason.NothingToClean ? KeyNoPaths : KeyFailed);
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (_cancellationTokenSource?.IsCancellationRequested == true)
+        {
+            StatusText = _localization.RetrieveString(KeyCanceledByUser);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(LogEventIds.Browser.BrowserCacheFileDeletionFailed, exception, "Browser cleanup failed unexpectedly.");
+            StatusText = _localization.RetrieveString(KeyFailed);
+        }
+        finally
+        {
+            IsBusy = false;
+            _cancellationTokenSource?.Dispose();
+            _cancellationTokenSource = null;
+        }
+    }
+
+    private void ApplyProgress(DeleteBrowserContentProgress progress)
+    {
+        StatusText = _localization.RetrieveString(progress.Stage switch
+        {
+            CleanupStage.ClosingBrowser => KeyClosingBrowser,
+            CleanupStage.Analyzing => KeyAnalyzing,
+            CleanupStage.Deleting => KeyRunning,
+            _ => KeyFinished,
+        });
+
+        ProgressMaximum = progress.TotalSteps > 0 ? progress.TotalSteps : 1;
+        ProgressValue = progress.CompletedSteps;
+
+        if (progress.TotalSteps > 0)
+        {
+            ProgressText = $"{progress.CompletedSteps * 100 / progress.TotalSteps} %";
+        }
+    }
+}
