@@ -12,98 +12,96 @@ This project was built to demonstrate professional-level competency in modern C#
 
 ## Architecture
 
-The application is structured using **Ports and Adapters (Hexagonal Architecture)** / **Clean Architecture**, separating the core business rules from infrastructure and UI concerns. Following modern DDD and SOLID principles, all layers clearly distinguish their data structures using explicit **Object Archetypes** (`DTOs`, `Records`, `ObservableModels`, and `TypedErrors`).
+The solution follows **Ports and Adapters (Hexagonal Architecture)**. The dependency direction is enforced by project references and by architecture tests, not by naming conventions.
 
 ```mermaid
 graph LR
-    %% Primary Adapters (Driving)
-    subgraph Driving [Driving Adapters : eBRestarter.Desktop.WinUI3]
-        WinUI3_UI[UI Components\nPages, Dialogs, UserControls]
-        WinUI3_VM[ViewModels\nCommunityToolkit.Mvvm]
-        WinUI3_Nav[Navigation & Handlers\nWinUIFrameNavigator, Handlers]
-        WinUI3_Arch[Presentation Archetypes\nObservableModel, SignalDTO, UIOptionDTO]
-        
-        WinUI3_UI --> WinUI3_VM
-        WinUI3_VM --> WinUI3_Nav
+    subgraph Desktop [eBRestarter.Desktop.WinUI3 - composition root and views]
+        Views[XAML views, converters]
+        UiServices[UI services: dialogs, navigation, dispatcher, localization]
     end
 
-    %% Application Core (Hexagon)
-    subgraph Core [Application Core : eBRestarter.Core]
-        subgraph Inbound [Inbound Ports : Ports.Inbound.Interfaces]
-            UseCases[Application Use Cases\nManageRestarterCycle, ConfigureAutoLogon]
-            InboundServices[Application Services & Handlers\nComputerRestartService]
-            Validators[Request Validators\nFluentValidation]
-        end
-
-        subgraph Domain [Domain Layer : Domain]
-            Entities[Rich Domain Entities\nAppConfig, Computer, BrowserConfig]
-            Rules[Domain Services & Value Objects]
-        end
-
-        subgraph Outbound [Outbound Ports : Ports.Outbound.Interfaces]
-            OutInterfaces[Categorized Outbound Contracts\nAPI, Browser, Config, OS, Security, Update]
-        end
-        
-        subgraph CoreArch [Core Archetypes : ObjectArchetypes]
-            CoreDTOs[Immutable Snapshots & DTO Records]
-            TypedErrors[Domain Marker Errors\ne.g., ProcessConflictError]
-        end
-        
-        UseCases -. Validates Request .-> Validators
-        UseCases --> Domain
-        UseCases --> OutInterfaces
+    subgraph Presentation [eBRestarter.Presentation - no WinUI dependency]
+        ViewModels[ViewModels]
+        UiContracts[UI service contracts]
     end
 
-    %% Secondary Adapters (Driven)
-    subgraph Driven [Driven Adapters : eBRestarter.Infrastructure.Adapters.Outbound]
-        Infra_OS[Windows OS Adapters\nRegistry, P/Invoke, FileSystem, ProcessControl]
-        Infra_Browser[Browser Automation Adapters\nChromium, Firefox, Discovery]
-        Infra_API[REST API Adapters\nEVisitorApiProvider via RestSharp]
-        Infra_Config[Configuration Persistence\nJSON & Encrypted Decorators]
-        Infra_Logs[Structured Logging\nMicrosoft.Extensions.Logging / Serilog]
+    subgraph Core [eBRestarter.Core]
+        subgraph Application [Application]
+            UseCases[Use cases and application services]
+            Ports[Driven ports]
+        end
+        Domain[Domain: settings records, policies, schedule rules]
     end
 
-    %% Flow
-    WinUI3_VM == Invokes \n (FluentResults) ==> UseCases
-    
-    Infra_OS -. Implements .-> OutInterfaces
-    Infra_Browser -. Implements .-> OutInterfaces
-    Infra_API -. Implements .-> OutInterfaces
-    Infra_Config -. Implements .-> OutInterfaces
-    Infra_Logs -. Implements .-> OutInterfaces
+    subgraph Infrastructure [eBRestarter.Infrastructure - driven adapters]
+        Adapters[Browsers, Windows, settings file, eBesucher API, GitHub update]
+    end
+
+    Views --> ViewModels
+    UiServices -. implements .-> UiContracts
+    ViewModels --> UseCases
+    UseCases --> Domain
+    UseCases --> Ports
+    Adapters -. implements .-> Ports
 ```
 
-### Key Architectural Decisions & Structure
+| Project | Responsibility |
+|---|---|
+| `eBRestarter.Core/Domain` | Immutable settings snapshots (`AppConfig`, `BrowserSettings`, `ComputerRestartSettings`, `GeneralSettings`) and domain rules (username policy, cleanup schedule). No dependencies. |
+| `eBRestarter.Core/Application` | Use cases and application services (restarter cycle, cleanup, computer restart, API account, browser catalog, settings store) plus the driven ports they need. No OS access. |
+| `eBRestarter.Infrastructure` | Adapters for the driven ports: browsers, processes, registry, file system, settings file, eBesucher API, GitHub update, FluentValidation. Also the DI registrations of core and infrastructure. |
+| `eBRestarter.Presentation` | ViewModels and the contracts of the UI services (`IDialogService`, `IUiDispatcher`, `ILocalizationProvider` ...). Targets plain `net11.0` without WinUI, so ViewModels are unit-testable. |
+| `eBRestarter.Desktop.WinUI3` | XAML views and the WinUI implementations of the UI services. `App.xaml.cs` and `BehavioralComponents/Extensions/DependencyInjection/` form the composition root, the only place that references the infrastructure. |
 
-1. **Strict Hexagonal Separation (`Ports` & `Adapters`):**
-   - **Inbound Ports (`eBRestarter.Core.Application.Ports.Inbound.Interfaces`):** Define the entry points into the core business logic (`UseCases`, `Services`, `Handlers`, `Providers`, `Validators`).
-   - **Outbound Ports (`eBRestarter.Core.Application.Ports.Outbound.Interfaces`):** Define modular interfaces categorized by domain capability (`API`, `Browser`, `Config`, `OperatingSystem`, `Security`, `Update`).
-   - **Driven Adapters (`eBRestarter.Infrastructure.Adapters.Outbound`):** Provide concrete implementations for each outbound port (`WindowsOS`, `Browsers`, `API`, `Http`, `Logging`).
-2. **Explicit Object Archetypes (`ObjectArchetypes/`):**
-   Instead of mixing arbitrary data classes, models across all layers are structured into semantic archetypes (detailed in `Csharp_Models_Vergleich.md`):
-   - **Immutable Snapshots / DTO Records:** Positional and `init`-only records used for data transfer across boundaries.
-   - **Observable UI Models:** Presentation models inheriting from `ObservableObject` (`[ObservableProperty]`) in WinUI 3.
-   - **Signal DTOs / Event Messages:** Lightweight records used for decoupled ViewModel pub-sub communication (`WeakReferenceMessenger`).
-   - **Typed Errors / Marker Types:** Strongly-typed errors (such as `ProcessConflictError`) enabling clean C# pattern matching instead of string parsing.
-3. **Rich Domain Model:** Configuration settings (`AppConfig`, `Computer`, `BrowserConfig`) are modeled as encapsulated Domain Entities with rich domain behavior.
-4. **Railway Oriented / Result Pattern:** The Application layer uses `FluentResults` (`Result<T>`) across all Use Cases and Adapters, eliminating fragile exception-driven flow control.
-5. **Clean Presentation Layer:** The WinUI 3 desktop UI strictly adheres to MVVM, delegating navigation to explicit navigators (`WinUIFrameNavigator`) and organizing UI-specific options and messages into presentation archetypes.
+### Folder structure: feature slices with classification
+
+The structure combines two axes:
+
+- **Feature slices on top** (`Api`, `AutoLogon`, `Browsers`, `Cleanup`, `ComputerRestart`, `RestartCycle`, `Settings`, `SystemInfo`, `Update`, plus `Platform` for OS abstractions shared by several features and `Common` for cross-cutting concerns). Everything that belongs to a feature lives in one place.
+- **Classification below**, using the same vocabulary in every slice:
+
+| Layer | Classification folders inside a feature slice |
+|---|---|
+| Domain (no slices) | `ValueObjects`, `Services`, `Policies`, `Validators` |
+| Application | `UseCases`, `Ports/Inbound`, `Ports/Outbound`, `BehavioralComponents/{Services,Handlers,Providers,Extensions}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}`, `Attributes` |
+| Infrastructure | `Adapters/Outbound`, `BehavioralComponents/{Clients,Services,Serialization,Validators,Wrappers,...}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
+| Presentation | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers}/Interfaces`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
+| Desktop.WinUI3 | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Behaviors,Extensions}` |
+
+Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is implemented by `Infrastructure/Browsers/Adapters/Outbound/AdapterChromeBrowserWrapper.cs`; `Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs` returns `Cleanup/ObjectArchetypes/DTOs/DeleteBrowserContentResult`.
+
+### Naming and classification rules
+
+| Kind | Name | Location | Meaning |
+|---|---|---|---|
+| Inbound port | `IInboundPort*` | `<Feature>.Ports.Inbound` | Entry point of the core, implemented by the application itself and used by the ViewModels. |
+| Outbound port | `IOutboundPort*` | `<Feature>.Ports.Outbound` | Something the core needs from outside, implemented by an adapter. |
+| Adapter | `Adapter*` | `<Feature>.Adapters.Outbound` (Infrastructure) | Implements one or more outbound ports. |
+| Use case | `*UseCase` | `<Feature>.UseCases` | One user-facing operation. |
+| ViewModel | `ViewModel*` | `UIStateComponents.ViewModels` | Derives from `ObservableObject`. |
+| Object archetype | any | `*.ObjectArchetypes.*` | Data only (DTOs, enums, models, constants); never depends on use cases, ports, services or adapters. |
+
+These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests.cs` checks them on the compiled assemblies. An interface the infrastructure implements must be named `IOutboundPort*`, an `IInboundPort*` must be implemented by the application, every class implementing an outbound port must be an `Adapter*` in `Adapters/Outbound`, use cases must live in `UseCases`, object archetypes must not depend on behavior, and the domain value objects must be immutable.
+
+### Key decisions
+
+1. **Dedicated browser profile.** eBRestarter starts every browser with its own profile (`--user-data-dir` for Chromium, `-profile` for Firefox) below `%LocalAppData%\Skylar\eBRestarter\BrowserProfiles`. Closing, the running check and the cache/cookie cleanup only affect processes and folders of that profile (processes are identified by their command line). The user's own browser windows and personal profiles are never touched. The browser is first asked to close its window; it is terminated only if it is still running after a grace period.
+2. **One owner for the settings.** `IInboundPortSettingsStore` holds the current immutable `AppConfig`. Every change goes through `Update(config => config with { ... })`, which applies the change to the latest snapshot while holding a lock, so concurrent changes (UI and background cycle) cannot overwrite each other. `Changed` notifies the UI; ViewModels no longer exchange messages to keep each other in sync.
+3. **Crash-safe settings file.** The JSON file is written to a temporary file, flushed and swapped in with `File.Replace`, keeping the previous version as `.bak`. A corrupted file falls back to the backup, then to the defaults, and is kept as `.corrupt-<timestamp>` for analysis. The API key is encrypted with DPAPI by a repository decorator.
+4. **No UI text in the core.** Use cases report states and reasons (`RestarterCycleProgress` with `CycleNotice`, `CleanupStage`, `CleanupFailureReason`, `ApiCredentialsCheck`); the ViewModels turn them into localized text. Details of failures go to the log.
+5. **Typed results.** Use cases return C# 15 unions or small result records instead of throwing for expected outcomes (for example `DeleteBrowserContentResult`, `ConfigureAutoLogonResult`).
+6. **Explicit composition.** Validators and JSON contexts are registered or generated explicitly instead of being discovered through reflection. Trimming stays off for the published app because WMI, COM interop, RestSharp and Serilog are not trim-compatible.
 
 ## Tech Stack
 
 - **Framework:** .NET 11.0
-- **UI:** WinUI 3 (Windows App SDK)
-- **Architecture:** Clean Architecture, DDD
-- **Libraries:**
-  - `Microsoft.Extensions.Hosting` (Dependency Injection & Background Services)
-  - `CommunityToolkit.Mvvm` (State management)
-  - `FluentResults` (Result Pattern & Error handling)
-  - `FluentValidation` (Request validation)
-  - `Serilog` (Structured enterprise logging)
-  - `LiveChartsCore` (Data visualization & dashboards)
-  - `RestSharp` (API communication)
-  - `NSubstitute` & `Shouldly` (Testing)
-- **Testing:** xUnit v3 (45+ test files covering Use Cases, Domain logic, and Infrastructure adapters)
+- **UI:** WinUI 3 (Windows App SDK), CommunityToolkit.Mvvm, LiveChartsCore
+- **Hosting:** `Microsoft.Extensions.Hosting` (dependency injection, logging), Serilog file sink
+- **Validation:** FluentValidation (behind the `IRequestValidator<T>` port)
+- **HTTP:** `IHttpClientFactory` with the standard resilience pipeline, RestSharp for the eBesucher API
+- **Testing:** xUnit v3, NSubstitute, Shouldly, `FakeTimeProvider`, WireMock.Net, ArchUnitNET
+- **Build:** Central Package Management (`Directory.Packages.props`), shared settings in `Directory.Build.props`, lock files, GitHub Actions (`build.yml`, `security.yml`)
 
 ## Getting Started (Developers)
 
@@ -124,21 +122,29 @@ In accordance with the .NET 11 execution baseline (`PERF-AOT-002`), all deployme
 3. Set `eBRestarter.Desktop.WinUI3` as the startup project.
 4. Build and run (F5).
 
-### Running Tests
-The project includes a comprehensive test suite located in `eBRestarter.XUnit.Test`.
-Run the tests via the Visual Studio Test Explorer or using the .NET CLI:
+From the command line:
 ```bash
-dotnet test
+dotnet build eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -p:Platform=x64
 ```
-*Note: The test suite uses `Microsoft.Extensions.Time.Testing.FakeTimeProvider` to deterministically test time-based background tasks without actual delays.*
+
+### Running Tests
+```bash
+dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj
+```
+
+The tests are tagged by category (`Unit`, `Integration`, `Architecture`); filter with `--filter "Category=Unit"`.
+
+- **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on nothing, the application neither on infrastructure nor on OS APIs, ViewModels only use application services and never a driven port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. A composition test builds the real DI container with `ValidateOnBuild`.
+- **ViewModel tests** run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
+- Time-based logic uses `FakeTimeProvider`, the restarter cycle is tested with substituted phase handlers.
 
 ## Features
 
-- **Automated Browser Orchestration:** Starts, monitors, and gracefully closes Chromium/Firefox browsers.
-- **System Cleanup:** Automatically clears browser cache and cookies based on a configurable schedule.
-- **Process Monitoring:** Detects browser crashes and initiates cooldown/restart cycles.
-- **OS Integration:** Manages Windows Auto-Logon and Startup settings via Registry and P/Invoke.
-- **API Integration & Analytics:** Connects to the eBesucher REST API to fetch and visualize live earning statistics, network traffic, and IP information on modern dashboards.
+- **Automated Browser Orchestration:** Starts, monitors and closes the surf browser (Chrome, Edge, Brave, Vivaldi, Firefox) in its own profile.
+- **System Cleanup:** Clears cache and cookies of the eBRestarter browser profile on a configurable schedule.
+- **Process Monitoring:** Detects when the surf browser was closed and restarts it after a cooldown.
+- **OS Integration:** Manages Windows Auto-Logon, autostart and scheduled computer restarts.
+- **API Integration & Analytics:** Connects to the eBesucher REST API to fetch and visualize earning statistics, network traffic and IP information.
 
 ---
 *Disclaimer: eBRestarter is an unofficial tool and is not affiliated with TurboAd GmbH.*

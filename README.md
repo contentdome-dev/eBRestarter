@@ -28,6 +28,9 @@ Das Programm bietet sowohl automatisierte Hintergrundprozesse als auch Werkzeuge
 * **Browser-Neustart:**
 Startet den Browser in festgelegten Intervallen automatisch neu.
 <br>
+* **Eigenes Browser-Profil:**
+eBRestarter startet den Browser mit einem eigenen Profil. Ihre privaten Browserfenster, Logins und Cookies bleiben unberührt: Neustart und Bereinigung betreffen nur das eBRestarter-Profil. Das eBesucher Add-on wird deshalb einmalig in diesem Profil installiert (über „Add-on installieren“ in der App).
+<br>
 * **Systembereinigung:**
 Verlauf, Cache und Cookies werden nach einem konfigurierten Zeitplan im Hintergrund gelöscht.
 <br>
@@ -107,7 +110,7 @@ Laden Sie die aktuelle Version von eBRestarter herunter.
 Stellen Sie sicher, dass die .NET 11 Runtime auf Ihrem System installiert ist.
 <br>
 3. **Einrichtung:**
-Starten Sie die Anwendung. Nutzen Sie die integrierten Werkzeuge, um den gewünschten Browser herunterzuladen und das Add-on zu installieren. Hinterlegen Sie optional Ihre API-Zugangsdaten für die Statistikfunktionen.
+Starten Sie die Anwendung. Nutzen Sie die integrierten Werkzeuge, um den gewünschten Browser herunterzuladen und das Add-on zu installieren (es wird im eBRestarter-Profil des Browsers installiert, nicht in Ihrem privaten Profil). Hinterlegen Sie optional Ihre API-Zugangsdaten für die Statistikfunktionen.
 <br>
 4. **Konfiguration:**
 Legen Sie die Intervalle für Neustarts und Bereinigungen fest und aktivieren Sie bei Bedarf die Browser-Erweiterung.
