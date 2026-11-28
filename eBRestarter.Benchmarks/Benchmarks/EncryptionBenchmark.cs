@@ -1,6 +1,6 @@
 ﻿using BenchmarkDotNet.Attributes;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Utilities;
 using Microsoft.Extensions.Logging.Abstractions;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.Benchmarks.Benchmarks;
 
