@@ -1,0 +1,5 @@
+namespace eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+
+/// <param name="Success">Whether the setting was changed.</param>
+/// <param name="NewState">The effective state after the call (the previous state if the change failed).</param>
+public sealed record ToggleEdgeStartupBoostResponse(bool Success, bool NewState);
