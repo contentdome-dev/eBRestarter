@@ -105,11 +105,13 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
         ComputerRestartList = new ReadOnlyCollection<ComputerRestartOption>([.. uiOptionsProvider.GetComputerRestartOptions()]);
         LanguageList = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
+        ThemeList = new ReadOnlyCollection<ThemeOption>([.. uiOptionsProvider.GetAvailableThemes()]);
 
         var config = _settingsStore.Current;
         ComputerRestartClockTime = Math.Clamp(config.Computer.RestartClockTime, ComputerRestartClockTimeMin, ComputerRestartClockTimeMax);
         SelectedComputerRestartOption = ComputerRestartList.FirstOrDefault(option => option.Days == config.Computer.ComputerRestartIntervalDays) ?? ComputerRestartList[0];
         SelectedLanguageOption = LanguageList.FirstOrDefault(option => option.Index == config.Settings.Language) ?? LanguageList[0];
+        SelectedThemeOption = ThemeList.FirstOrDefault(option => option.Theme == ToAppTheme(config.Settings.Theme)) ?? ThemeList[0];
         UpdateRestartUiState(config.Computer);
 
         _isInitializing = false;
@@ -124,6 +126,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     public ReadOnlyCollection<ComputerRestartOption> ComputerRestartList { get; }
     public ReadOnlyCollection<LanguageOption> LanguageList { get; }
+    public ReadOnlyCollection<ThemeOption> ThemeList { get; }
 
     [ObservableProperty] public partial int ComputerRestartClockTime { get; set; }
 
@@ -136,6 +139,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     [ObservableProperty] public partial string RestartStatusText { get; set; } = string.Empty;
     [ObservableProperty] public partial ComputerRestartOption SelectedComputerRestartOption { get; set; }
     [ObservableProperty] public partial LanguageOption SelectedLanguageOption { get; set; }
+    [ObservableProperty] public partial ThemeOption SelectedThemeOption { get; set; }
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
     [ObservableProperty] public partial string UpdateMessage { get; set; } = string.Empty;
 
@@ -169,6 +173,16 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         }
 
         ChangeLanguageAsync(value).Forget(_logger, nameof(ChangeLanguageAsync));
+    }
+
+    partial void OnSelectedThemeOptionChanged(ThemeOption value)
+    {
+        if (value is null || _isInitializing)
+        {
+            return;
+        }
+
+        ApplyTheme(value.Theme);
     }
 
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
@@ -264,12 +278,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     [RelayCommand]
     private Task PerformUpdateAsync() => PerformUpdateCoreAsync();
 
-    [RelayCommand]
-    private void SetDarkTheme() => ApplyTheme(AppTheme.Dark, DarkThemeName);
-
-    [RelayCommand]
-    private void SetLightTheme() => ApplyTheme(AppTheme.Light, LightThemeName);
-
     public void Dispose()
     {
         if (_disposed)
@@ -283,8 +291,13 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     private bool CanCheckForUpdates() => !IsCheckingForUpdates;
 
-    private void ApplyTheme(AppTheme theme, string themeName)
+    private static AppTheme ToAppTheme(string? themeName) =>
+        string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
+
+    private void ApplyTheme(AppTheme theme)
     {
+        string themeName = theme == AppTheme.Dark ? DarkThemeName : LightThemeName;
+
         _themeHandler.SetTheme(theme);
         _settingsStore.Update(config => config with { Settings = config.Settings with { Theme = themeName } });
     }

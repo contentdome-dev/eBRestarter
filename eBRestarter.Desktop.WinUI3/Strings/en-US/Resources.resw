@@ -211,31 +211,13 @@
     <value>General</value>
   </data>
   <data name="API_Access.Text" xml:space="preserve">
-    <value>API Access</value>
+    <value>API access</value>
   </data>
   <data name="Windows.Text" xml:space="preserve">
     <value>Windows</value>
   </data>
-  <data name="Start_eV_Restarter_with_Windows.Text" xml:space="preserve">
-    <value>Start eVRestarter with Windows</value>
-  </data>
-  <data name="Computer_restart_options.Text" xml:space="preserve">
-    <value>Computer restart options</value>
-  </data>
   <data name="Check_for_updates.Content" xml:space="preserve">
     <value>Check for updates</value>
-  </data>
-  <data name="Configuration_storage_location.Text" xml:space="preserve">
-    <value>Configuration storage location</value>
-  </data>
-  <data name="Standard.Content" xml:space="preserve">
-    <value>Standard</value>
-  </data>
-  <data name="Dark.Content" xml:space="preserve">
-    <value>Dark</value>
-  </data>
-  <data name="Language.Text" xml:space="preserve">
-    <value>Language</value>
   </data>
   <data name="Username.Text" xml:space="preserve">
     <value>Username:</value>
@@ -246,20 +228,11 @@
   <data name="API_Information.Text" xml:space="preserve">
     <value>API Information</value>
   </data>
-  <data name="eVisitor_API_Options.Text" xml:space="preserve">
-    <value>eVisitor API Options</value>
-  </data>
-  <data name="Connect_to_API_interface.Content" xml:space="preserve">
-    <value>Connect to API interface</value>
-  </data>
   <data name="Establish_API_connection_with_file_import.Content" xml:space="preserve">
     <value>Establish API connection with file import</value>
   </data>
   <data name="Export_API_access_file.Content" xml:space="preserve">
     <value>Export API access file</value>
-  </data>
-  <data name="Deactivate_API_interface.Content" xml:space="preserve">
-    <value>Disable API interface</value>
   </data>
   <data name="TSStartBrowserWithProgrammStart.OnContent" xml:space="preserve">
     <value>When the program starts, start Restarter</value>
@@ -288,23 +261,11 @@
   <data name="Go_to_API_options.Text" xml:space="preserve">
     <value>Go to API options</value>
   </data>
-  <data name="Automatic_User_Login.Content" xml:space="preserve">
-    <value>Automatic user login</value>
-  </data>
   <data name="TS_OptionsStartWithWindows.OffContent" xml:space="preserve">
     <value>Deactivated</value>
   </data>
   <data name="TS_OptionsStartWithWindows.OnContent" xml:space="preserve">
     <value>Activated</value>
-  </data>
-  <data name="Update.Text" xml:space="preserve">
-    <value>Update</value>
-  </data>
-  <data name="Go_to_storage_location.Content" xml:space="preserve">
-    <value>Go to storage location</value>
-  </data>
-  <data name="Themes.Text" xml:space="preserve">
-    <value>Themes</value>
   </data>
   <data name="Show.Content" xml:space="preserve">
     <value>Show</value>
@@ -332,9 +293,6 @@
   </data>
   <data name="AppTitleBar.Title" xml:space="preserve">
     <value>eBRestarter</value>
-  </data>
-  <data name="Set_the_time.Text" xml:space="preserve">
-    <value>Set the time:</value>
   </data>
   <data name="Lang_German" xml:space="preserve">
     <value>German</value>
@@ -917,30 +875,30 @@ Afterward, use your actual Microsoft account password (not your PIN) for AutoLog
     <value>No</value>
   </data>
   <data name="BrowserExtension.Text" xml:space="preserve">
-    <value>Browser Extension</value>
+    <value>Browser extension</value>
   </data>
-  <data name="BrowserExtension_WhyNeededTitle.Text" xml:space="preserve">
+  <data name="BrowserExtension_WhyNeeded.Title" xml:space="preserve">
     <value>Why is this extension needed?</value>
   </data>
-  <data name="BrowserExtension_WhyNeededDesc.Text" xml:space="preserve">
+  <data name="BrowserExtension_WhyNeeded.Message" xml:space="preserve">
     <value>The Tab Restarter monitors Chrome in the background. If a website freezes, fails to load (e.g., due to network errors), or a set time limit on a page expires, the extension automatically redirects to the defined target URL. This ensures that automated operations never stall and continue running flawlessly without manual intervention.</value>
   </data>
   <data name="BrowserExtension_InstallTitle.Text" xml:space="preserve">
     <value>Installation in Google Chrome</value>
   </data>
-  <data name="BrowserExtension_InstallDesc.Text" xml:space="preserve">
+  <data name="BrowserExtension_InstallCard.Description" xml:space="preserve">
     <value>For the Tab Restarter to work, the extension must be loaded in Chrome.</value>
   </data>
-  <data name="BrowserExtension_Step1.Text" xml:space="preserve">
+  <data name="BrowserExtension_Step1.Header" xml:space="preserve">
     <value>1. Open this address in Chrome:</value>
   </data>
-  <data name="BrowserExtension_Step2.Text" xml:space="preserve">
+  <data name="BrowserExtension_Step2.Header" xml:space="preserve">
     <value>2. Enable Developer mode in the top right corner.</value>
   </data>
-  <data name="BrowserExtension_Step3.Text" xml:space="preserve">
+  <data name="BrowserExtension_Step3.Header" xml:space="preserve">
     <value>3. Click on 'Load unpacked'.</value>
   </data>
-  <data name="BrowserExtension_Step4.Text" xml:space="preserve">
+  <data name="BrowserExtension_Step4.Header" xml:space="preserve">
     <value>4. Select the following folder:</value>
   </data>
   <data name="BrowserExtension_BtnOpenFolder.Content" xml:space="preserve">
@@ -948,18 +906,6 @@ Afterward, use your actual Microsoft account password (not your PIN) for AutoLog
   </data>
   <data name="BrowserExtension_ConfigTitle.Text" xml:space="preserve">
     <value>Configuration (config.json)</value>
-  </data>
-  <data name="BrowserExtension_TargetUrl.Text" xml:space="preserve">
-    <value>Target URL (incl. https://)</value>
-  </data>
-  <data name="BrowserExtension_TargetUrlBox.PlaceholderText" xml:space="preserve">
-    <value>https://www.example.com</value>
-  </data>
-  <data name="BrowserExtension_WaitTime.Text" xml:space="preserve">
-    <value>Waiting time until redirection (minutes)</value>
-  </data>
-  <data name="BrowserExtension_Language.Text" xml:space="preserve">
-    <value>Language of the extension menu</value>
   </data>
   <data name="BrowserExtension_BtnSave.Content" xml:space="preserve">
     <value>Save configuration</value>
@@ -995,9 +941,6 @@ Do you want to restart now?</value>
   </data>
   <data name="HTTPS_Timeout_Message" xml:space="preserve">
     <value>The request has exceeded the time limit</value>
-  </data>
-  <data name="RestartWarning.Text" xml:space="preserve">
-    <value>Important Note: The automatic restart is performed at your own risk. Please be aware that all active applications, background processes, and network connections will be interrupted. The developer assumes no liability for any resulting data loss or aborted operations.</value>
   </data>
   <data name="StartupBoostDialog_AdminWarning.Title" xml:space="preserve">
     <value>Administrator rights required</value>
@@ -1085,5 +1028,107 @@ Do you want to restart now?</value>
   </data>
   <data name="IPDetails_Hide.Text" xml:space="preserve">
     <value>Hide</value>
+  </data>
+  <data name="Options_AutoStartCard.Header" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Options_AutoStartCard.Description" xml:space="preserve">
+    <value>Starts eBRestarter automatically when you sign in to Windows.</value>
+  </data>
+  <data name="Options_AutoLogonCard.Header" xml:space="preserve">
+    <value>Automatic sign-in</value>
+  </data>
+  <data name="Options_AutoLogonCard.Description" xml:space="preserve">
+    <value>Signs you in to Windows after a restart without entering a password.</value>
+  </data>
+  <data name="Options_RestartCard.Header" xml:space="preserve">
+    <value>Restart the computer automatically</value>
+  </data>
+  <data name="Options_RestartTimeCard.Header" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Options_RestartTimeCard.Description" xml:space="preserve">
+    <value>The restart happens at this full hour.</value>
+  </data>
+  <data name="RestartWarning.Title" xml:space="preserve">
+    <value>Important note</value>
+  </data>
+  <data name="RestartWarning.Message" xml:space="preserve">
+    <value>The automatic restart is performed at your own risk. Please be aware that all active applications, background processes, and network connections will be interrupted. The developer assumes no liability for any resulting data loss or aborted operations.</value>
+  </data>
+  <data name="Options_SectionAppearance.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Options_ThemeCard.Header" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Options_ThemeCard.Description" xml:space="preserve">
+    <value>Choose whether eBRestarter appears light or dark.</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Options_LanguageCard.Header" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Options_LanguageCard.Description" xml:space="preserve">
+    <value>The change takes full effect after the app restarts.</value>
+  </data>
+  <data name="Options_SectionAppData.Text" xml:space="preserve">
+    <value>Updates and data</value>
+  </data>
+  <data name="Options_UpdateCard.Header" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Options_UpdateCardHint.Text" xml:space="preserve">
+    <value>Looks for a new version of eBRestarter on GitHub.</value>
+  </data>
+  <data name="Options_StorageCard.Header" xml:space="preserve">
+    <value>Configuration storage location</value>
+  </data>
+  <data name="Options_StorageCard.Description" xml:space="preserve">
+    <value>Opens the folder with your settings and the log.</value>
+  </data>
+  <data name="Options_SectionApi.Text" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="Options_ApiCard.Header" xml:space="preserve">
+    <value>eVisitor API</value>
+  </data>
+  <data name="Options_ApiCard.Description" xml:space="preserve">
+    <value>With the API, the overview shows your points, statistics and IP information.</value>
+  </data>
+  <data name="Options_ApiConnect.Content" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Options_ApiDisconnect.Content" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Options_ApiConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Options_ApiNotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="BrowserExtension_InstallCard.Header" xml:space="preserve">
+    <value>Load the extension in Chrome</value>
+  </data>
+  <data name="BrowserExtension_TargetUrlCard.Header" xml:space="preserve">
+    <value>Target URL</value>
+  </data>
+  <data name="BrowserExtension_TargetUrlCard.Description" xml:space="preserve">
+    <value>Your personal surfbar; it follows from your eVisitor user name.</value>
+  </data>
+  <data name="BrowserExtension_WaitTimeCard.Header" xml:space="preserve">
+    <value>Waiting time until redirection</value>
+  </data>
+  <data name="BrowserExtension_WaitTimeCard.Description" xml:space="preserve">
+    <value>In minutes</value>
+  </data>
+  <data name="BrowserExtension_LanguageCard.Header" xml:space="preserve">
+    <value>Language of the extension menu</value>
   </data>
 </root>

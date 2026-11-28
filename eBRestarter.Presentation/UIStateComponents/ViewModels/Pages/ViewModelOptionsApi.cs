@@ -1,23 +1,58 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using eBRestarter.Core.Application.Api.Ports.Inbound;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
-public sealed partial class ViewModelOptionsApi(
-    IInboundPortEVisitorAccountService accountService,
-    IDialogService dialogService,
-    ILocalizationProvider localization) : ObservableObject
+/// <summary>
+/// API access: whether the eBesucher API is connected, and connecting or disconnecting it.
+/// </summary>
+public sealed partial class ViewModelOptionsApi : ObservableObject, IDisposable
 {
+    private const string ConnectedKey = "Options_ApiConnected";
+    private const string NotConnectedKey = "Options_ApiNotConnected";
     private const string RemoveCredentialsMessageKey = "Options_RemoveCreds_Message";
     private const string RemoveCredentialsTitleKey = "Options_RemoveCreds_Title";
 
-    private readonly IInboundPortEVisitorAccountService _accountService = accountService;
-    private readonly IDialogService _dialogService = dialogService;
-    private readonly ILocalizationProvider _localization = localization;
+    private readonly IInboundPortEVisitorAccountService _accountService;
+    private readonly IDialogService _dialogService;
+    private readonly ILocalizationProvider _localization;
+    private readonly IInboundPortSettingsStore _settingsStore;
+    private readonly IUiDispatcher _uiDispatcher;
+
+    private volatile bool _disposed;
+
+    public ViewModelOptionsApi(
+        IInboundPortEVisitorAccountService accountService,
+        IDialogService dialogService,
+        ILocalizationProvider localization,
+        IInboundPortSettingsStore settingsStore,
+        IUiDispatcher uiDispatcher)
+    {
+        _accountService = accountService;
+        _dialogService = dialogService;
+        _localization = localization;
+        _settingsStore = settingsStore;
+        _uiDispatcher = uiDispatcher;
+
+        IsConnected = _settingsStore.Current.Settings.HasApiCredentials;
+
+        _settingsStore.Changed += OnSettingsChanged;
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionLabel))]
+    [NotifyPropertyChangedFor(nameof(ConnectionSeverity))]
+    public partial bool IsConnected { get; set; }
+
+    public string ConnectionLabel => _localization.RetrieveString(IsConnected ? ConnectedKey : NotConnectedKey);
+
+    public NoticeSeverity ConnectionSeverity => IsConnected ? NoticeSeverity.Success : NoticeSeverity.Informational;
 
     [RelayCommand]
     private async Task RemoveApiCredentialsAsync()
@@ -32,4 +67,26 @@ public sealed partial class ViewModelOptionsApi(
 
     [RelayCommand]
     private Task ShowActivateApiDialogAsync() => _dialogService.ShowActivateApiDialogAsync();
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _settingsStore.Changed -= OnSettingsChanged;
+    }
+
+    private void OnSettingsChanged(object? sender, AppConfig config)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        bool isConnected = config.Settings.HasApiCredentials;
+        _uiDispatcher.TryEnqueue(() => IsConnected = isConnected);
+    }
 }

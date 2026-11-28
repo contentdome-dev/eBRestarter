@@ -4,15 +4,17 @@ using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 
+/// <summary>
+/// Browser extension: installation steps for Chrome and the configuration the extension reads.
+/// </summary>
 public sealed partial class UC_OptionsExtension : UserControl
 {
-    public ViewModelOptionsExtension ViewModel { get; }
-
     public UC_OptionsExtension()
     {
         ViewModel = App.AppHost!.Services.GetRequiredService<ViewModelOptionsExtension>();
 
         InitializeComponent();
-        this.DataContext = ViewModel;
     }
+
+    public ViewModelOptionsExtension ViewModel { get; }
 }

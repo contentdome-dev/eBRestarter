@@ -10,6 +10,7 @@ using eBRestarter.Core.Application.Common.Attributes;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
 
@@ -38,6 +39,9 @@ public sealed class LocalizationProvider : ILocalizationProvider, IUIOptionsProv
     private const string KeyRestartOption3 = "RestartOption_3";
     private const string KeyRestartOption7 = "RestartOption_7";
     private const string KeyRestartOption14 = "RestartOption_14";
+
+    private const string KeyThemeDark = "Theme_Dark";
+    private const string KeyThemeLight = "Theme_Light";
 
     private const string ResourcePathPrefix = "Resources/";
 
@@ -266,5 +270,12 @@ public sealed class LocalizationProvider : ILocalizationProvider, IUIOptionsProv
         new(RetrieveString(KeyBrowserCacheOption3), 3),
         new(RetrieveString(KeyBrowserCacheOption7), 7),
         new(RetrieveString(KeyBrowserCacheOption14), 14)
+    ];
+
+    public IEnumerable<ThemeOption> GetAvailableThemes() =>
+    (ThemeOption[])
+    [
+        new(RetrieveString(KeyThemeLight), AppTheme.Light),
+        new(RetrieveString(KeyThemeDark), AppTheme.Dark)
     ];
 }

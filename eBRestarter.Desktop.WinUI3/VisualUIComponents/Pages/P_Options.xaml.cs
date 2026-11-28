@@ -13,7 +13,7 @@ public sealed partial class P_Options : Page
 
         if (e.Parameter is int index || (e.Parameter is string param && int.TryParse(param, out index)))
         {
-            UcOptions.SelectPivotIndex(index);
+            UcOptions.SelectSection(index);
         }
     }
 }

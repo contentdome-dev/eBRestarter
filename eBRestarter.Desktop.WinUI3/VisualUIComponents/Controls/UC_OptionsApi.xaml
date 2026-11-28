@@ -4,87 +4,50 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
+    xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     d:DataContext="{d:DesignInstance Type=VM:ViewModelOptionsApi}"
     mc:Ignorable="d">
 
-    <ScrollViewer
-        HorizontalScrollBarVisibility="Auto"
-        VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
 
-        <Grid
-            Margin="20,10,20,20"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Top"
-            ColumnDefinitions="360,385">
+        <TextBlock
+            x:Uid="Options_SectionApi"
+            d:Text="Verbindung"
+            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
 
-            <Border
-                Grid.Column="0"
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
+        <toolkit:SettingsCard x:Uid="Options_ApiCard">
 
-                <StackPanel Orientation="Vertical" Spacing="12">
+            <toolkit:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE71B;" />
+            </toolkit:SettingsCard.HeaderIcon>
 
-                    <StackPanel
-                        Orientation="Horizontal"
-                        Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="16">
 
-                        <Image
-                            Width="40"
-                            Height="40"
-                            Source="ms-appx:///Resources/Visuals/Icons/Intersection/api.png" />
+                <local:UC_StatusPill Severity="{x:Bind ViewModel.ConnectionSeverity, Mode=OneWay}" Text="{x:Bind ViewModel.ConnectionLabel, Mode=OneWay}" />
 
-                        <TextBlock
-                            x:Uid="eVisitor_API_Options"
-                            VerticalAlignment="Center"
-                            d:Text="eBesucher API Optionen"
-                            FontSize="16"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Button
+                    x:Uid="Options_ApiConnect"
+                    MinWidth="120"
+                    d:Content="Verbinden"
+                    Command="{x:Bind ViewModel.ShowActivateApiDialogCommand}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Visibility="{x:Bind converters:BindingFunctions.CollapsedWhen(ViewModel.IsConnected), Mode=OneWay}" />
 
-                    </StackPanel>
+                <Button
+                    x:Uid="Options_ApiDisconnect"
+                    MinWidth="120"
+                    d:Content="Trennen"
+                    Command="{x:Bind ViewModel.RemoveApiCredentialsCommand}"
+                    Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
 
-                    <Border
-                        Padding="10"
-                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8">
+            </StackPanel>
 
-                        <StackPanel Orientation="Vertical" Spacing="8">
+        </toolkit:SettingsCard>
 
-                            <Button
-                                x:Uid="Connect_to_API_interface"
-                                Width="330"
-                                Height="40"
-                                d:Content="Mit API Schnittstelle verbinden"
-                                FontSize="16"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Command="{x:Bind ViewModel.ShowActivateApiDialogCommand}" />
-
-                            <Button
-                                x:Uid="Deactivate_API_interface"
-                                Width="330"
-                                Height="40"
-                                d:Content="API Schnittstelle deaktivieren"
-                                FontSize="16"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Command="{x:Bind ViewModel.RemoveApiCredentialsCommand}" />
-
-                        </StackPanel>
-
-                    </Border>
-
-                </StackPanel>
-
-            </Border>
-
-        </Grid>
-
-    </ScrollViewer>
+    </StackPanel>
 
 </UserControl>

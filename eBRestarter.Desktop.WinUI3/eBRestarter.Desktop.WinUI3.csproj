@@ -75,6 +75,8 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="CommunityToolkit.WinUI.Behaviors" />
+    <!-- SettingsCard and SettingsExpander: the option pages in the style of the Windows settings. -->
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
     <PackageReference Include="CommunityToolkit.WinUI.Converters" />
     <PackageReference Include="CommunityToolkit.WinUI.Helpers" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WinUI" />

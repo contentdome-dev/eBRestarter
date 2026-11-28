@@ -10,4 +10,6 @@ public interface IUIOptionsProvider
     IEnumerable<ComputerRestartOption> GetComputerRestartOptions();
 
     IEnumerable<BrowserCacheDeleteOption> GetBrowserCacheOptions();
+
+    IEnumerable<ThemeOption> GetAvailableThemes();
 }
