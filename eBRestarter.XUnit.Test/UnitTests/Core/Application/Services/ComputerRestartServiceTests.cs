@@ -5,13 +5,12 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.BehavioralComponents.Services;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Outbound.Application;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Application.Ports.Outbound.Logging;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Core.Domain.Entities;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.Ports.Outbound;
 using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
@@ -36,13 +35,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
 
             var appConfig = new AppConfig
             {
-                Computer = new Computer()
+                Computer = new ComputerRestartSettings()
             };
             _configServiceMock.LoadConfig().Returns(appConfig);
 
             _sut = new ComputerRestartService(
                 _applicationLifetimeMock,
-                _configServiceMock,
+                new SettingsStore(_configServiceMock),
                 _loggerMock,
                 _processServiceMock,
                 _fakeTimeProvider);

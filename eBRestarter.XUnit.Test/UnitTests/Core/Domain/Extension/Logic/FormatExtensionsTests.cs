@@ -1,7 +1,7 @@
 using Shouldly;
 using System.Globalization;
 using Xunit;
-using eBRestarter.Core.Application.BehavioralComponents.Extensions;
+using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
 {

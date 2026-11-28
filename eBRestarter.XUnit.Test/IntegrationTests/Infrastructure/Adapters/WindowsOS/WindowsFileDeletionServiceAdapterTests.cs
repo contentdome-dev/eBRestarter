@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Services.WindowsOS;
+using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.WindowsOS
@@ -36,22 +36,18 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
             File.WriteAllText(normalFile, "bye");
             File.WriteAllText(protectedFile, "stay");
 
-            var statusUpdates = new List<string>();
             var progressUpdates = new List<int>();
 
-            var statusReporter = new SynchronousProgress<string>(statusUpdates.Add);
             var valueReporter = new SynchronousProgress<int>(progressUpdates.Add);
 
             await _sut.DeleteFilesAsync(
                 new List<string> { subDir },
-                statusReporter,
                 valueReporter,
                 CancellationToken.None);
 
             File.Exists(normalFile).ShouldBeFalse("Standard file should be deleted.");
             File.Exists(protectedFile).ShouldBeTrue("moz-extension file should be preserved.");
 
-            statusUpdates.ShouldContain("Finalizing cleanup operations...");
             progressUpdates.ShouldNotBeEmpty();
         }
 
@@ -64,13 +60,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
             }
 
             var cts = new CancellationTokenSource();
-            var statusReporter = new Progress<string>(_ => { });
             var valueReporter = new Progress<int>(_ => { });
 
             cts.Cancel();
 
             var exception = await Record.ExceptionAsync(async () =>
-                await _sut.DeleteFilesAsync(new List<string> { _baseTestDir }, statusReporter, valueReporter, cts.Token)
+                await _sut.DeleteFilesAsync(new List<string> { _baseTestDir }, valueReporter, cts.Token)
             );
 
             exception.ShouldBeOfType<TaskCanceledException>();
@@ -105,14 +100,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
             string testDir = Path.Combine(_baseTestDir, "SafeCleanupDir");
             Directory.CreateDirectory(testDir);
 
-            var statusReporter = new SynchronousProgress<string>(_ => { });
             var progressReporter = new SynchronousProgress<int>(_ => { });
 
             await Should.NotThrowAsync(async () =>
             {
                 await service.DeleteFilesAsync(
                     new List<string> { testDir },
-                    statusReporter,
                     progressReporter,
                     CancellationToken.None);
             });

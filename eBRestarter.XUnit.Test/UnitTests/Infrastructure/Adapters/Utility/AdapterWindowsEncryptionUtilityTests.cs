@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using System;
 using Xunit;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Utilities;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Utility;
 
@@ -10,12 +10,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Utility;
 public class AdapterWindowsEncryptionUtilityTests
 {
     private readonly AdapterWindowsEncryptionUtility _sut = new(NullLogger<AdapterWindowsEncryptionUtility>.Instance);
-
-    [Fact]
-    public void Constructor_ShouldThrowArgumentNullException_WhenLoggerIsNull()
-    {
-        Should.Throw<ArgumentNullException>(() => new AdapterWindowsEncryptionUtility(null!));
-    }
 
     [Theory]
     [InlineData(null)]

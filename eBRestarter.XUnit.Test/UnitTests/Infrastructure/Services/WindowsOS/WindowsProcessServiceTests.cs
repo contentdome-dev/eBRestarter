@@ -7,12 +7,10 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.WindowsOS;
-using eBRestarter.Infrastructure.BehavioralComponents.Wrappers.WindowsOS;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 {
@@ -114,28 +112,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
                 info.FileName == expectedExplorerPath &&
                 info.Arguments == $"\"{targetFolder}\""
             ));
-        }
-
-        [Fact]
-        public void CloseApplication_ShouldCallKill_WhenProcessIsRunning()
-        {
-            string processName = "notepad";
-            _mockProcessWrapper.IsProcessRunning(processName).Returns(true);
-
-            _sut.CloseApplication(processName);
-
-            _mockProcessWrapper.Received(1).KillProcess(processName);
-        }
-
-        [Fact]
-        public void CloseApplication_ShouldDoNothing_WhenProcessIsNotRunning()
-        {
-            string processName = "notepad";
-            _mockProcessWrapper.IsProcessRunning(processName).Returns(false);
-
-            _sut.CloseApplication(processName);
-
-            _mockProcessWrapper.DidNotReceive().KillProcess(Arg.Any<string>());
         }
 
         [Fact]

@@ -6,14 +6,13 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Domain.ValueObjects;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Providers.API;
 
-using eBRestarter.Infrastructure.BehavioralComponents.Clients.Http;
-using eBRestarter.Infrastructure.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.ObjectArchetypes.Models;
 using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Infrastructure.Api.Adapters.Outbound;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
 {
@@ -21,18 +20,15 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
     public class EVisitorApiProviderTests
     {
         private readonly IRestClient _mockRestClient;
-        private readonly IOutboundPortEVisitorConfigRepository _mockConfigService;
         private readonly FakeLogger<AdapterEVisitorApiProvider> _mockLogger;
         private readonly AdapterEVisitorApiProvider _sut;
 
         public EVisitorApiProviderTests()
         {
             _mockRestClient = Substitute.For<IRestClient>();
-            _mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
             _mockLogger = new FakeLogger<AdapterEVisitorApiProvider>();
 
             _sut = new AdapterEVisitorApiProvider(
-                _mockConfigService,
                 _mockLogger,
                 _mockRestClient);
         }
@@ -75,24 +71,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
         }
 
         [Fact]
-        public async Task GetEarningsAsync_ShouldReturnNull_WhenCredentialsAreMissing()
-        {
-            var emptyConfig = new AppConfig();
-            _mockConfigService.LoadConfig().Returns(emptyConfig);
-
-            var result = await _sut.RetrieveEarningsAsync();
-
-            result.ShouldBeNull();
-            await _mockRestClient.DidNotReceive().ExecuteGetAsync(Arg.Any<ApiRequest>());
-        }
-
-        [Fact]
         public async Task GetEarningsAsync_ShouldFetchAndAggregateDataCorrectly()
         {
-            var validConfig = new AppConfig();
-            validConfig.Settings.ApiUsername = "user";
-            validConfig.Settings.ApiKey = "pass";
-            _mockConfigService.LoadConfig().Returns(validConfig);
+            var credentials = new ApiCredentials("user", "pass");
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
@@ -111,7 +92,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = historicalJson };
                 });
 
-            var result = await _sut.RetrieveEarningsAsync();
+            var result = await _sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(10.5);
@@ -128,10 +109,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
         [Fact]
         public async Task GetEarningsAsync_ShouldHandleHourlyArrayFallback_Correctly()
         {
-            var validConfig = new AppConfig();
-            validConfig.Settings.ApiUsername = "u";
-            validConfig.Settings.ApiKey = "p";
-            _mockConfigService.LoadConfig().Returns(validConfig);
+            var credentials = new ApiCredentials("u", "p");
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
@@ -143,7 +121,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = "[]" };
                 });
 
-            var result = await _sut.RetrieveEarningsAsync();
+            var result = await _sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(15.0);
@@ -158,15 +136,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
             var fakeTime = new FakeTimeProvider(fixedDate);
 
             var sut = new AdapterEVisitorApiProvider(
-                _mockConfigService,
                 _mockLogger,
                 _mockRestClient,
                 fakeTime);
 
-            var validConfig = new AppConfig();
-            validConfig.Settings.ApiUsername = "testuser";
-            validConfig.Settings.ApiKey = "testkey";
-            _mockConfigService.LoadConfig().Returns(validConfig);
+            var credentials = new ApiCredentials("testuser", "testkey");
 
             string expectedHourlyUrl = ApiWebLinks.GetHourlyEarnings(fakeTime);
 
@@ -180,7 +154,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = "[]" };
                 });
 
-            var result = await sut.RetrieveEarningsAsync();
+            var result = await sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(25.0);

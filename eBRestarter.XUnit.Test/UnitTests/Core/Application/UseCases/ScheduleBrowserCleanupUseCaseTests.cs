@@ -3,12 +3,12 @@ using NSubstitute;
 using Shouldly;
 using System;
 using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.Browser;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.Browser;
-using eBRestarter.Core.Domain.ValueObjects;
 using NSubstitute.ExceptionExtensions;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.Ports.Outbound;
+using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 {
@@ -25,7 +25,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _fakeTimeProvider = new FakeTimeProvider();
 
             _sut = new ScheduleBrowserCleanupUseCase(
-                _mockConfigService,
+                new SettingsStore(_mockConfigService),
                 _fakeTimeProvider);
         }
 
@@ -39,7 +39,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             var testDate = new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
             _fakeTimeProvider.SetUtcNow(testDate);
 
-            var dummyConfig = new AppConfig { Browser = new BrowserConfig() };
+            var dummyConfig = new AppConfig { Browser = new BrowserSettings() };
             _mockConfigService.LoadConfig().Returns(dummyConfig);
 
             AppConfig? savedConfig = null;
@@ -71,7 +71,10 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [InlineData(99)]
         public void UpdateSchedule_ShouldDeactivate_AndClearNextDate_WhenIntervalIsInvalid(int invalidIntervalDays)
         {
-            var dummyConfig = new AppConfig { Browser = new BrowserConfig() };
+            var dummyConfig = new AppConfig
+            {
+                Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = new DateTime(2026, 1, 17) },
+            };
             _mockConfigService.LoadConfig().Returns(dummyConfig);
 
             AppConfig? savedConfig = null;

@@ -1,57 +1,39 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.Browsers;
-using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers
+namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+
+[Trait("Category", "Unit")]
+public class VivaldiBrowserTests
 {
-    [Trait("Category", "Unit")]
-    public class VivaldiBrowserTests
+    private readonly BrowserTestDoubles _doubles = new();
+
+    private AdapterVivaldiBrowserWrapper CreateVivaldi() => new(
+        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths,
+        new FakeLogger<AdapterVivaldiBrowserWrapper>());
+
+    [Fact]
+    public void BrowserVersion_ShouldReturnVersionFromUninstallKey_AndCleanIt()
     {
-        [Fact]
-        public void BrowserVersion_ShouldReturnVersionFromUninstallKey_AndCleanIt()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterVivaldiBrowserWrapper>();
+        _doubles.Registry.GetUserValue(Arg.Any<string>(), "DisplayVersion").Returns(null);
+        _doubles.Registry.GetSystemValue(Arg.Any<string>(), "DisplayVersion").Returns("5.3.2679.55 (Stable channel)");
 
-            mockSettings.GetUserValue(Arg.Any<string>(), "DisplayVersion")
-                .Returns(null);
+        CreateVivaldi().BrowserVersion.ShouldBe("5.3.2679.55");
+    }
 
-            mockSettings.GetSystemValue(Arg.Any<string>(), "DisplayVersion")
-                .Returns("5.3.2679.55 (Stable channel)");
+    [Fact]
+    public void ResolvePaths_ShouldTargetTheDefaultProfileOfTheDedicatedUserDataDirectory()
+    {
+        string expectedDefaultProfilePath = $@"{BrowserTestDoubles.ProfileOf(BrowserType.Vivaldi)}\Default";
+        _doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
+        _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
 
-            var vivaldiBrowser = new AdapterVivaldiBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
+        var paths = CreateVivaldi().ResolvePaths();
 
-            string version = vivaldiBrowser.BrowserVersion;
-
-            version.ShouldBe("5.3.2679.55");
-        }
-
-        [Fact]
-        public void GetPaths_ShouldGenerateCorrectDirectories_ForVivaldi()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockLogger = new FakeLogger<AdapterVivaldiBrowserWrapper>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Local");
-            mockFileSystem.CombinePaths(Arg.Any<string[]>()).Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
-
-            string expectedDefaultProfilePath = @"C:\Local\Vivaldi\User Data\Default";
-            mockFileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
-
-            var vivaldiBrowser = new AdapterVivaldiBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            var paths = vivaldiBrowser.ResolvePaths();
-
-            paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Service Worker");
-            paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\IndexedDB");
-        }
+        paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Service Worker");
+        paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\IndexedDB");
     }
 }

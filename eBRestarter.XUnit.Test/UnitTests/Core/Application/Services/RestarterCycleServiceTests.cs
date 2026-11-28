@@ -1,275 +1,260 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Xunit;
-using eBRestarter.Core.Application.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.BehavioralComponents.Services;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.Cycle;
-using eBRestarter.Core.Application.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Ports.Inbound.Providers;
-using eBRestarter.Core.Application.Ports.Outbound.Browser;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Services;
+using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
 using eBRestarter.Core.Domain.Services;
 using eBRestarter.Core.Domain.ValueObjects;
-using eBRestarter.Infrastructure.BehavioralComponents.Validators;
-using eBRestarter.Infrastructure.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
+using eBRestarter.Infrastructure.Common.Adapters.Outbound;
+using eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
-using eBRestarter.Core.Application.Ports.Outbound.Logging;
+namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
+/// <summary>
+/// The phase handlers are substituted: the delay completes immediately, the run phase returns the queued
+/// results and afterwards waits until the cycle is stopped. That makes the cycle deterministic without real time.
+/// </summary>
+[Trait("Category", "Unit")]
+public sealed class RestarterCycleServiceTests
 {
-    [Trait("Category", "Unit")]
-    public class RestarterCycleServiceTests
+    private const int TestTimeoutMilliseconds = 10000;
+
+    private readonly IOutboundPortBrowser _browser = Substitute.For<IOutboundPortBrowser>();
+    private readonly IOutboundPortBrowserFactory _browserFactory = Substitute.For<IOutboundPortBrowserFactory>();
+    private readonly IBrowserCleanupScheduleService _cleanupSchedule = Substitute.For<IBrowserCleanupScheduleService>();
+    private readonly IDelayPhaseHandler _delayPhase = Substitute.For<IDelayPhaseHandler>();
+    private readonly IRunBrowserPhaseHandler _runPhase = Substitute.For<IRunBrowserPhaseHandler>();
+    private readonly IOutboundPortFileDeletion _fileDeletion = Substitute.For<IOutboundPortFileDeletion>();
+    private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+    private readonly Queue<BrowserPhaseResult> _runResults = new();
+    private readonly SemaphoreSlim _waitingInRunPhase = new(0);
+    private readonly List<RestarterCycleProgress> _progress = [];
+    private readonly SettingsStore _settings;
+    private readonly RestarterCycleService _sut;
+
+    public RestarterCycleServiceTests()
     {
-        private const int TestTimeoutMilliseconds = 15000;
-
-        private readonly IOutboundPortBrowserFactory _mockBrowserFactory;
-        private readonly IInboundPortLocalizationProvider _mockLocalizationService;
-        private readonly IOutboundPortEVisitorConfigRepository _mockConfigService;
-        private readonly IBrowserCleanupScheduleService _mockCleanupScheduleHandler;
-        private readonly IOutboundPortOsProcessControl _mockProcessService;
-
-        private readonly IOutboundPortBrowser _mockBrowser;
-        private readonly FakeTimeProvider _fakeTimeProvider;
-        private readonly IOutboundPortApplicationLogger<RestarterCycleService> _mockLogger;
-        private readonly RestarterCycleService _sut;
-
-        public RestarterCycleServiceTests()
+        (_settings, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
-            _mockBrowserFactory = Substitute.For<IOutboundPortBrowserFactory>();
-            _mockLocalizationService = Substitute.For<IInboundPortLocalizationProvider>();
-            _mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
-            _mockCleanupScheduleHandler = Substitute.For<IBrowserCleanupScheduleService>();
-            _mockProcessService = Substitute.For<IOutboundPortOsProcessControl>();
-            _mockBrowser = Substitute.For<IOutboundPortBrowser>();
+            Username = "TestUser",
+            Browser = new BrowserSettings { Selected = "Firefox", RuntimeHours = 1, RuntimePauseSeconds = 20 },
+        });
 
-            _mockBrowser.Start(Arg.Any<string>()).Returns(true);
-            _mockBrowser.Start(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _browser.Start(Arg.Any<string>()).Returns(true);
+        _browser.ResolvePaths().Returns(new BrowserPaths([@"C:\Profile\Cache"], [@"C:\Profile\Cookies"], []));
+        _browserFactory.Create(Arg.Any<BrowserType>()).Returns(_browser);
 
-            _fakeTimeProvider = new FakeTimeProvider();
-
-            _mockLocalizationService.RetrieveString(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
-            _mockBrowserFactory.Create(Arg.Any<BrowserType>()).Returns(_mockBrowser);
-            var dummyConfig = new AppConfig { Browser = null!, Username = "TestUser" };
-            _mockConfigService.LoadConfig().Returns(dummyConfig);
-
-            var delayStrategy = new DelayPhaseHandler(_fakeTimeProvider);
-            var runStrategy = new RunBrowserPhaseHandler(_mockConfigService, _mockProcessService, _fakeTimeProvider);
-
-            _mockLogger = Substitute.For<IOutboundPortApplicationLogger<RestarterCycleService>>();
-
-            _sut = new RestarterCycleService(
-                _mockCleanupScheduleHandler,
-                _mockBrowserFactory,
-                _mockConfigService,
-                delayStrategy,
-                _mockLocalizationService,
-                _mockLogger,
-                runStrategy,
-                _fakeTimeProvider,
-                new AdapterFluentValidationWrapper<ManageRestarterCycleRequest>(new ManageRestarterCycleValidator()));
-        }
-
-        private async Task AdvanceTimeAsync(int seconds)
-        {
-            for (int i = 0; i < seconds; i++)
+        _delayPhase
+            .ExecuteAsync(Arg.Any<RestartTaskState>(), Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
             {
-                _fakeTimeProvider.Advance(TimeSpan.FromSeconds(1));
-                await Task.Delay(10);
-            }
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task StartAsync_ShouldStopCleanly_WhenStopIsCalled()
-        {
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "User", 10, 5, false);
-            var emittedEvents = new List<RestarterCycleProgress>();
-            _sut.ProgressChanged += (s, e) => emittedEvents.Add(e);
-
-            var cycleTask = _sut.StartAsync(request, () => Task.CompletedTask);
-
-            await AdvanceTimeAsync(1);
-            _sut.Stop();
-            await cycleTask;
-
-            var finalEvent = emittedEvents.Last();
-            finalEvent.State.ShouldBe(RestartTaskState.Idle);
-            _mockBrowser.DidNotReceive().Close();
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task StartAsync_ShouldExecuteFullCycleAndLaunchBrowser()
-        {
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "TestUser", 10, 5, false);
-
-
-            var cycleTask = _sut.StartAsync(request, () => Task.CompletedTask);
-
-
-            await AdvanceTimeAsync(6);
-
-            _mockBrowser.Received(1).Start($"{WebLinks.EVisitorSurflink}TestUser", Arg.Any<string>());
-
-            await AdvanceTimeAsync(11);
-
-            _mockBrowser.Received(1).Close();
-
-            _sut.Stop();
-            await cycleTask;
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task RunBrowserPhase_ShouldDetectCrash_AndTriggerCrashCooldown()
-        {
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "TestUser", 60, 10, CheckBrowserAliveRoutine: true);
-            var emittedEvents = new List<RestarterCycleProgress>();
-            _sut.ProgressChanged += (s, e) => emittedEvents.Add(e);
-
-            _mockProcessService.IsProcessAlive("firefox").Returns(false);
-
-            var cycleTask = _sut.StartAsync(request, () => Task.CompletedTask);
-
-            await AdvanceTimeAsync(6);
-            await AdvanceTimeAsync(4);
-
-            emittedEvents.ShouldContain(e => e.State == RestartTaskState.Cooldown && e.StatusMessage.Contains("wurde geschlossen"));
-
-            _sut.Stop();
-            await cycleTask;
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task Cycle_ShouldTriggerCleanupCallback_AndSaveNewDate()
-        {
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "TestUser", 60, 10, false);
-            bool callbackExecuted = false;
-
-            var dummyConfig = new AppConfig { Browser = new BrowserConfig() };
-            dummyConfig.Browser.UpdateCleanupSettings(7, _fakeTimeProvider);
-            dummyConfig.Browser.SetNextCleanupDate(DateTime.MinValue);
-            _mockConfigService.LoadConfig().Returns(dummyConfig);
-            _mockCleanupScheduleHandler.ShouldRunCleanupNow(7, DateTime.MinValue).Returns(true);
-            _mockCleanupScheduleHandler.CalculateNextCleanupDateAfterRun(Arg.Any<DateTime>(), 7).Returns(DateTime.UtcNow.AddDays(1));
-
-            var cycleTask = _sut.StartAsync(request, () =>
-            {
-                callbackExecuted = true;
+                call.Arg<Action<RestartTaskState, int>>()(call.Arg<RestartTaskState>(), call.Arg<int>());
                 return Task.CompletedTask;
             });
 
-            await AdvanceTimeAsync(6);
-            await AdvanceTimeAsync(11);
-            await AdvanceTimeAsync(7);
-
-            callbackExecuted.ShouldBeTrue();
-            _mockBrowser.Received(1).Start($"{WebLinks.EVisitorSurflink}TestUser", Arg.Any<string>());
-
-            _sut.Stop();
-            await cycleTask;
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task RunCycle_ShouldReloadConfig_BeforeEveryNewIteration()
-        {
-            var request = new ManageRestarterCycleRequest(BrowserType.Chrome, "OldUser", 10, 5, false);
-
-            var config1 = new AppConfig { Browser = null!, Username = "OldUser" };
-            var config2 = new AppConfig { Browser = null!, Username = "NewUser" };
-
-            int loadConfigCallCount = 0;
-            _mockConfigService.LoadConfig().Returns(_ =>
+        _runPhase
+            .ExecuteAsync(Arg.Any<ManageRestarterCycleRequest>(), Arg.Any<IOutboundPortBrowser>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
             {
-                loadConfigCallCount++;
-                return loadConfigCallCount <= 3 ? config1 : config2;
+                if (_runResults.TryDequeue(out var result))
+                {
+                    return Task.FromResult(result);
+                }
+
+                _waitingInRunPhase.Release();
+                return WaitForCancellationAsync(call.Arg<CancellationToken>());
             });
 
-            var cycleTask = _sut.StartAsync(request, () => Task.CompletedTask);
+        var deleteUseCase = new DeleteBrowserContentUseCase(
+            _browserFactory,
+            _fileDeletion,
+            new AdapterFluentValidationWrapper<DeleteBrowserContentRequest>(new DeleteBrowserContentValidator()),
+            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
 
-            await AdvanceTimeAsync(6);
-            await AdvanceTimeAsync(11);
-            await AdvanceTimeAsync(7);
+        _sut = new RestarterCycleService(
+            _cleanupSchedule,
+            _browserFactory,
+            _settings,
+            _delayPhase,
+            _runPhase,
+            deleteUseCase,
+            Substitute.For<IOutboundPortApplicationLogger<RestarterCycleService>>(),
+            _timeProvider,
+            new AdapterFluentValidationWrapper<ManageRestarterCycleRequest>(new ManageRestarterCycleValidator()));
 
-            _mockBrowser.Received(1).Start($"{WebLinks.EVisitorSurflink}NewUser", Arg.Any<string>());
-
-            _sut.Stop();
-            await cycleTask;
-        }
-
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task Stop_WhenCancellationCallbackThrows_ObservesExceptionAndLogsError()
+        _sut.ProgressChanged += (_, progress) =>
         {
-            var delayStrategyMock = Substitute.For<IDelayPhaseHandler>();
-            delayStrategyMock.ExecuteAsync(Arg.Any<RestartTaskState>(), Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int, string?>>(), Arg.Any<CancellationToken>())
-                .Returns(callInfo =>
-                {
-                    var ct = callInfo.Arg<CancellationToken>();
-                    ct.Register(() => throw new InvalidOperationException("Simulation callback failure"));
-                    var tcs = new TaskCompletionSource();
-                    ct.Register(() => tcs.TrySetCanceled(ct));
-                    return tcs.Task;
-                });
+            lock (_progress)
+            {
+                _progress.Add(progress);
+            }
+        };
+    }
 
-            var runStrategy = new RunBrowserPhaseHandler(_mockConfigService, _mockProcessService, _fakeTimeProvider);
-            var sutWithFaultingDelay = new RestarterCycleService(
-                _mockCleanupScheduleHandler,
-                _mockBrowserFactory,
-                _mockConfigService,
-                delayStrategyMock,
-                _mockLocalizationService,
-                _mockLogger,
-                runStrategy,
-                _fakeTimeProvider,
-                new AdapterFluentValidationWrapper<ManageRestarterCycleRequest>(new ManageRestarterCycleValidator()));
+    private static async Task<BrowserPhaseResult> WaitForCancellationAsync(CancellationToken token)
+    {
+        await Task.Delay(Timeout.Infinite, token);
+        return BrowserPhaseResult.Completed;
+    }
 
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "User", 10, 5, false);
-            var cycleTask = sutWithFaultingDelay.StartAsync(request, () => Task.CompletedTask);
+    private async Task WaitForRunPhaseAsync()
+    {
+        (await _waitingInRunPhase.WaitAsync(TimeSpan.FromSeconds(5))).ShouldBeTrue("the cycle did not reach the run phase");
+    }
 
-            sutWithFaultingDelay.Stop();
-            await cycleTask;
+    private async Task<Task> StartAndWaitForRunPhaseAsync()
+    {
+        var cycle = _sut.StartAsync();
+        await WaitForRunPhaseAsync();
+        return cycle;
+    }
 
-            await Task.Delay(50);
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StartAsync_ShouldOpenTheSurfbarOfTheConfiguredUserInTheConfiguredBrowser()
+    {
+        var cycle = await StartAndWaitForRunPhaseAsync();
 
-            _mockLogger.Received().LogError(
-                LogEventIds.RestarterCycle.FireAndForgetTaskFaulted,
-                Arg.Any<Exception>(),
-                Arg.Is<string>(msg => msg.Contains("Cancellation of restarter cycle encountered an error")));
-        }
+        _browserFactory.Received().Create(BrowserType.Firefox);
+        _browser.Received(1).Start("https://www.ebesucher.de/surfbar/TestUser");
+        _sut.IsRunning.ShouldBeTrue();
 
-        [Fact(Timeout = TestTimeoutMilliseconds)]
-        public async Task StartAsync_WhenUnexpectedOperationCanceledExceptionThrown_TreatsAsCycleFaulted()
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StopAsync_ShouldCloseTheBrowserAndReportIdleLast()
+    {
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        await _sut.StopAsync();
+        await cycle;
+
+        await _browser.Received(1).CloseAsync(Arg.Any<CancellationToken>());
+        _progress[^1].ShouldBe(new RestarterCycleProgress(RestartTaskState.Idle, 0));
+        _sut.IsRunning.ShouldBeFalse();
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldCloseTheBrowserAndCoolDown_AfterTheRuntime()
+    {
+        _runResults.Enqueue(BrowserPhaseResult.Completed);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        await _browser.Received(1).CloseAsync(Arg.Any<CancellationToken>());
+        await _delayPhase.Received(1).ExecuteAsync(RestartTaskState.Cooldown, 20, Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>());
+        _browser.Received(2).Start(Arg.Any<string>());
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldReportBrowserClosedNotice_WhenTheBrowserWasClosedExternally()
+    {
+        _runResults.Enqueue(BrowserPhaseResult.BrowserClosed);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        _progress.ShouldContain(progress => progress.State == RestartTaskState.Cooldown && progress.Notice == CycleNotice.BrowserClosedUnexpectedly);
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldRetryWithNotice_WhenTheBrowserCannotBeStarted()
+    {
+        _browser.Start(Arg.Any<string>()).Returns(false, true);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        _progress.ShouldContain(progress => progress.Notice == CycleNotice.BrowserStartFailed);
+        _browser.Received(2).Start(Arg.Any<string>());
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StartAsync_ShouldNotStart_WhenNoUsernameIsConfigured()
+    {
+        _settings.Update(config => config with { Username = string.Empty });
+
+        await _sut.StartAsync();
+
+        _browserFactory.DidNotReceive().Create(Arg.Any<BrowserType>());
+        _progress.ShouldHaveSingleItem().ShouldBe(new RestarterCycleProgress(RestartTaskState.Idle, 0, CycleNotice.InvalidSettings));
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldUseChangedSettings_FromTheNextRoundOn()
+    {
+        _runResults.Enqueue(BrowserPhaseResult.Completed);
+        _delayPhase
+            .When(phase => phase.ExecuteAsync(RestartTaskState.Cooldown, Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>()))
+            .Do(_ => _settings.Update(config => config with { Username = "NewUser" }));
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        _browser.Received(1).Start("https://www.ebesucher.de/surfbar/TestUser");
+        _browser.Received(1).Start("https://www.ebesucher.de/surfbar/NewUser");
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldCleanTheProfileAndScheduleTheNextCleanup_WhenACleanupIsDue()
+    {
+        var nextCleanup = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Local);
+        _settings.Update(config => config with
         {
-            var delayStrategyMock = Substitute.For<IDelayPhaseHandler>();
-            delayStrategyMock.ExecuteAsync(Arg.Any<RestartTaskState>(), Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int, string?>>(), Arg.Any<CancellationToken>())
-                .Returns(_ => Task.FromException(new OperationCanceledException("Unexpected downstream timeout cancellation")));
+            Browser = config.Browser with { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = DateTime.MinValue },
+        });
+        _cleanupSchedule.ShouldRunCleanupNow(7, DateTime.MinValue).Returns(true);
+        _cleanupSchedule.CalculateNextCleanupDateAfterRun(Arg.Any<DateTime>(), 7).Returns(nextCleanup);
+        _runResults.Enqueue(BrowserPhaseResult.CleanupDue);
 
-            var runStrategy = new RunBrowserPhaseHandler(_mockConfigService, _mockProcessService, _fakeTimeProvider);
-            var sutWithUnexpectedCancellation = new RestarterCycleService(
-                _mockCleanupScheduleHandler,
-                _mockBrowserFactory,
-                _mockConfigService,
-                delayStrategyMock,
-                _mockLocalizationService,
-                _mockLogger,
-                runStrategy,
-                _fakeTimeProvider,
-                new AdapterFluentValidationWrapper<ManageRestarterCycleRequest>(new ManageRestarterCycleValidator()));
+        var cycle = await StartAndWaitForRunPhaseAsync();
 
-            var request = new ManageRestarterCycleRequest(BrowserType.Firefox, "User", 10, 5, false);
+        await _fileDeletion.Received(1).DeleteFilesAsync(
+            Arg.Is<IReadOnlyList<string>>(dirs => dirs.Contains(@"C:\Profile\Cache") && dirs.Contains(@"C:\Profile\Cookies")),
+            Arg.Any<IProgress<int>>(),
+            Arg.Any<CancellationToken>());
+        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(nextCleanup);
+        _progress.ShouldContain(progress => progress.State == RestartTaskState.Cleaning);
 
-            await sutWithUnexpectedCancellation.StartAsync(request, () => Task.CompletedTask);
+        await _sut.StopAsync();
+        await cycle;
+    }
 
-            _mockLogger.Received(1).LogError(
-                LogEventIds.RestarterCycle.CycleFaulted,
-                Arg.Any<OperationCanceledException>(),
-                Arg.Is<string>(msg => msg.Contains("The restarter cycle aborted with an unhandled fault")));
-        }
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StartAsync_ShouldStopTheRunningCycleBeforeStartingANewOne()
+    {
+        var firstCycle = await StartAndWaitForRunPhaseAsync();
+
+        var secondCycle = _sut.StartAsync();
+        await firstCycle.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitForRunPhaseAsync();
+
+        await _browser.Received(1).CloseAsync(Arg.Any<CancellationToken>());
+        _sut.IsRunning.ShouldBeTrue();
+
+        await _sut.StopAsync();
+        await secondCycle;
     }
 }
-
-

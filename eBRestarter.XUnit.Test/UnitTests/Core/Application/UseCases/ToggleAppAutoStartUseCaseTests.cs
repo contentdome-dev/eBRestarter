@@ -2,9 +2,9 @@ using NSubstitute;
 using Shouldly;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.System;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.Ports.Outbound;
+using eBRestarter.Core.Application.Settings.UseCases;
 using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
@@ -23,14 +23,14 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 
             _sut =
             new ToggleAppAutoStartUseCase(
-                _mockConfigService,
+                new SettingsStore(_mockConfigService),
                 _mockStartupManager);
         }
 
         [Fact]
         public async Task InitializeAndGetStateAsync_ShouldEnableInOs_WhenConfigIsTrueAndOsIsFalse()
         {
-            var config = new AppConfig { Settings = new SettingsConfig { StartWithWindows = true } };
+            var config = new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } };
             _mockConfigService.LoadConfig().Returns(config);
 
             _mockStartupManager.IsAutoStartEnabledAsync().Returns(false);
@@ -49,7 +49,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         public async Task InitializeAndGetStateAsync_ShouldReturnOsState_WhenNoSyncNeeded(
             bool configState, bool osState, bool expectedResult)
         {
-            var config = new AppConfig { Settings = new SettingsConfig { StartWithWindows = configState } };
+            var config = new AppConfig { Settings = new GeneralSettings { StartWithWindows = configState } };
             _mockConfigService.LoadConfig().Returns(config);
             _mockStartupManager.IsAutoStartEnabledAsync().Returns(osState);
 
@@ -64,7 +64,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public async Task ToggleAsync_ShouldEnableInOs_AndSaveConfig_WhenTrue()
         {
-            var initialConfig = new AppConfig { Settings = new SettingsConfig { StartWithWindows = false } };
+            var initialConfig = new AppConfig { Settings = new GeneralSettings { StartWithWindows = false } };
             _mockConfigService.LoadConfig().Returns(initialConfig);
 
             AppConfig? savedConfig = null;
@@ -84,7 +84,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public async Task ToggleAsync_ShouldDisableInOs_AndSaveConfig_WhenFalse()
         {
-            var initialConfig = new AppConfig { Settings = new SettingsConfig { StartWithWindows = true } };
+            var initialConfig = new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } };
             _mockConfigService.LoadConfig().Returns(initialConfig);
 
             AppConfig? savedConfig = null;

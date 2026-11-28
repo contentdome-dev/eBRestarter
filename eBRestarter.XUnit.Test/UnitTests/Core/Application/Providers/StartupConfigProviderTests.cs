@@ -1,8 +1,9 @@
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Providers;
+using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.Ports.Outbound;
 using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers;
@@ -15,13 +16,13 @@ public class StartupConfigProviderTests
     {
         var config = new AppConfig
         {
-            Settings = new SettingsConfig { Language = 0, Theme = "Dark" }
+            Settings = new GeneralSettings { Language = 0, Theme = "Dark" }
         };
 
         var mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
         mockConfigService.LoadConfig().Returns(config);
 
-        var sut = new StartupConfigProvider(mockConfigService);
+        var sut = new StartupConfigProvider(new SettingsStore(mockConfigService));
 
         var prefs = sut.RetrieveStartupPreferences();
 

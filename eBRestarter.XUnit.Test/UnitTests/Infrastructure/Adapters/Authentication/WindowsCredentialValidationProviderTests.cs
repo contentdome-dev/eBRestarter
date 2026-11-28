@@ -3,12 +3,12 @@ using Shouldly;
 using System;
 using System.DirectoryServices.AccountManagement;
 using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Ports.Outbound.Authentication;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Providers.WindowsOS.Authentication;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Logging;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authentication
 {

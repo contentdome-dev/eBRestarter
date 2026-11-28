@@ -6,10 +6,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Repositories.WindowsOS;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 {

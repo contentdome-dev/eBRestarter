@@ -3,8 +3,8 @@ using Shouldly;
 using System.Linq;
 using System.Net.NetworkInformation;
 using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.Network;
-using eBRestarter.Infrastructure.BehavioralComponents.Providers;
+using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.UseCases.WindowsOS
 {

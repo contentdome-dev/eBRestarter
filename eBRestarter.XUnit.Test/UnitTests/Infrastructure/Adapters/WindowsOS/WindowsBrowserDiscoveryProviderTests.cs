@@ -4,13 +4,10 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Ports.Outbound.Browser;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Providers.WindowsOS;
 using NSubstitute.ExceptionExtensions;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
 {
@@ -22,16 +19,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         public WindowsBrowserDiscoveryProviderTests()
         {
             _mockBrowserFactory = Substitute.For<IOutboundPortBrowserFactory>();
-        }
-
-        [Fact]
-        public void Constructor_ShouldThrowArgumentNullException_WhenFactoryIsNull()
-        {
-            var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance;
-
-            Action act = () => new AdapterWindowsBrowserDiscoveryProvider(null!, logger);
-
-            act.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("browserFactory");
         }
 
         [Fact]

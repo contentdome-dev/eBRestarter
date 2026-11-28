@@ -1,15 +1,15 @@
 using System;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.AutoLogon;
-using eBRestarter.Core.Application.Ports.Inbound.Validators;
-using eBRestarter.Core.Application.Ports.Outbound.Logging;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.AutoLogon;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Core.Application.AutoLogon.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases;
 
@@ -20,7 +20,7 @@ public class ConfigureAutoLogonUseCaseTests
     private readonly IOutboundPortCredentialValidationProvider _mockCredentialValidationPort;
     private readonly IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase> _mockLogger;
     private readonly IOutboundPortSystemInfoProvider _mockSystemInfoPort;
-    private readonly IInboundPortApplicationValidator<ConfigureAutoLogonRequest> _mockValidator;
+    private readonly IOutboundPortApplicationValidator<ConfigureAutoLogonRequest> _mockValidator;
     private readonly ConfigureAutoLogonUseCase _sut;
 
     public ConfigureAutoLogonUseCaseTests()
@@ -29,7 +29,7 @@ public class ConfigureAutoLogonUseCaseTests
         _mockCredentialValidationPort = Substitute.For<IOutboundPortCredentialValidationProvider>();
         _mockLogger = Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>();
         _mockSystemInfoPort = Substitute.For<IOutboundPortSystemInfoProvider>();
-        _mockValidator = Substitute.For<IInboundPortApplicationValidator<ConfigureAutoLogonRequest>>();
+        _mockValidator = Substitute.For<IOutboundPortApplicationValidator<ConfigureAutoLogonRequest>>();
 
         _mockValidator.Validate(Arg.Any<ConfigureAutoLogonRequest>()).Returns(ValidationResult.Success());
 

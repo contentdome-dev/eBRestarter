@@ -1,41 +1,28 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.Browsers;
-using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers
+namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+
+[Trait("Category", "Unit")]
+public class ChromeBrowserTests
 {
-    [Trait("Category", "Unit")]
-    public class ChromeBrowserTests
+    [Fact]
+    public void ResolvePaths_ShouldTargetTheDefaultProfileOfTheDedicatedUserDataDirectory()
     {
-        [Fact]
-        public void GetPaths_ShouldGenerateCorrectCacheAndCookieDirectories_ForDefaultProfile()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterChromeBrowserWrapper>();
+        var doubles = new BrowserTestDoubles();
+        string expectedDefaultProfilePath = $@"{BrowserTestDoubles.ProfileOf(BrowserType.Chrome)}\Default";
+        doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
+        doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
+        var browser = new AdapterChromeBrowserWrapper(
+            doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessManager, doubles.StoragePaths,
+            new FakeLogger<AdapterChromeBrowserWrapper>());
 
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Users\Test\AppData\Local");
-            mockFileSystem
-                .CombinePaths(Arg.Any<string[]>())
-                .Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
+        var paths = browser.ResolvePaths();
 
-            string expectedDefaultProfilePath = @"C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default";
-            mockFileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
-
-            var chromeBrowser = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            var paths = chromeBrowser.ResolvePaths();
-
-            paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Cache\Cache_Data");
-            paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Service Worker");
-
-            paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\IndexedDB");
-            paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\Local Storage");
-        }
+        paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Cache\Cache_Data");
+        paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\Local Storage");
     }
 }

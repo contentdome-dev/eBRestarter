@@ -4,8 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Security;
 using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Repositories.WindowsOS;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.WindowsOS
 {

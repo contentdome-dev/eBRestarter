@@ -2,8 +2,7 @@ using Shouldly;
 using System;
 using System.IO;
 using Xunit;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Providers.WindowsOS;
-using eBRestarter.Infrastructure.BehavioralComponents.Providers;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Services.WindowsOS
 {

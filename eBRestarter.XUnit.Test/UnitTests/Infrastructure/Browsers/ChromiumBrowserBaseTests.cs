@@ -1,64 +1,62 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using System.Collections.Generic;
-using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.Browsers;
-using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers
+namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+
+[Trait("Category", "Unit")]
+public class ChromiumBrowserBaseTests
 {
-    [Trait("Category", "Unit")]
-    public class ChromiumBrowserBaseTests
+    private const string ChromeExtensionId = "agchmcconfdfcenopioeilpgjngelefk";
+
+    private readonly BrowserTestDoubles _doubles = new();
+
+    private AdapterChromeBrowserWrapper CreateChrome() => new(
+        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths,
+        new FakeLogger<AdapterChromeBrowserWrapper>());
+
+    [Fact]
+    public void IsExtensionInstalled_ShouldReturnTrue_WhenExtensionFolderExistsInDedicatedProfile()
     {
-        [Fact]
-        public void IsExtensionInstalled_ShouldReturnTrue_WhenExtensionFolderExists()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterChromeBrowserWrapper>();
+        string defaultProfilePath = $@"{BrowserTestDoubles.ProfileOf(BrowserType.Chrome)}\Default";
+        _doubles.FileSystem.DirectoryExists(defaultProfilePath).Returns(true);
+        _doubles.FileSystem.DirectoryExists($@"{defaultProfilePath}\Extensions\{ChromeExtensionId}").Returns(true);
 
-            string localAppData = @"C:\Users\Test\AppData\Local";
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(localAppData);
+        CreateChrome().IsExtensionInstalled().ShouldBeTrue();
+    }
 
-            mockFileSystem
-                .CombinePaths(Arg.Any<string[]>())
-                .Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
+    [Fact]
+    public void IsExtensionInstalled_ShouldReturnFalse_WhenExtensionFolderIsMissing()
+    {
+        _doubles.FileSystem.DirectoryExists(Arg.Any<string>()).Returns(false);
 
-            string defaultProfilePath = $@"{localAppData}\Google\Chrome\User Data\Default";
-            mockFileSystem.DirectoryExists(defaultProfilePath).Returns(true);
+        CreateChrome().IsExtensionInstalled().ShouldBeFalse();
+    }
 
-            string chromeExtensionId = "agchmcconfdfcenopioeilpgjngelefk";
-            string expectedExtensionDir = $@"{defaultProfilePath}\Extensions\{chromeExtensionId}";
+    [Fact]
+    public void ResolvePaths_ShouldNeverPointIntoTheUsersOwnBrowserProfile()
+    {
+        _doubles.FileSystem.DirectoryExists(Arg.Any<string>()).Returns(true);
+        _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
 
-            mockFileSystem.DirectoryExists(expectedExtensionDir).Returns(true);
+        var paths = CreateChrome().ResolvePaths();
 
-            var chromeBrowser = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
+        paths.CacheDirs.Concat(paths.CookiesDirs).Concat(paths.ExtensionsDirs)
+            .ShouldAllBe(path => path.StartsWith(BrowserTestDoubles.ProfileOf(BrowserType.Chrome) + @"\", StringComparison.Ordinal));
+    }
 
-            bool result = chromeBrowser.IsExtensionInstalled();
+    [Fact]
+    public void Start_ShouldUseSeparateUserDataDirectory()
+    {
+        _doubles.FileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        string profile = BrowserTestDoubles.ProfileOf(BrowserType.Chrome);
 
-            result.ShouldBeTrue();
-        }
+        CreateChrome().Start("https://example.com");
 
-        [Fact]
-        public void IsExtensionInstalled_ShouldReturnFalse_WhenExtensionFolderIsMissing()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterChromeBrowserWrapper>();
-
-            mockFileSystem.ResolveEnvironmentPath(Arg.Any<string>()).Returns(@"C:\FakeAppData");
-            mockFileSystem.DirectoryExists(Arg.Any<string>()).Returns(false);
-
-            var chromeBrowser = new AdapterChromeBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            bool result = chromeBrowser.IsExtensionInstalled();
-
-            result.ShouldBeFalse();
-        }
+        _doubles.ProcessControl.Received(1).OpenUrlInBrowser(
+            Arg.Any<string>(),
+            $"--user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check \"https://example.com\"");
     }
 }

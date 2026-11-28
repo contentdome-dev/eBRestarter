@@ -5,11 +5,6 @@ using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
 using Xunit;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.BehavioralComponents.Clients.Http;
-using eBRestarter.Infrastructure.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.ObjectArchetypes.Models;
 using Microsoft.Extensions.Logging.Testing;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
@@ -18,6 +13,9 @@ using System.Linq;
 using Shouldly;
 using System;
 using System.Threading.RateLimiting;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSharp
 {

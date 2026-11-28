@@ -2,11 +2,11 @@ using NSubstitute;
 using Shouldly;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Providers.API.Authentication;
-using eBRestarter.Infrastructure.BehavioralComponents.Clients.Http;
-using eBRestarter.Infrastructure.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.ObjectArchetypes.Models;
+using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Api.Adapters.Outbound;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authentication
 {
@@ -33,10 +33,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
 
             var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
 
-            var (isValid, message) = await apiUseCase.VerifyCredentialsAsync(testUsername, testApiKey);
+            var check = await apiUseCase.VerifyCredentialsAsync(testUsername, testApiKey);
 
-            isValid.ShouldBeTrue();
-            message.ShouldBe("Connection successful!");
+            check.ShouldBe(ApiCredentialsCheck.Valid);
 
             await mockRestClient.Received(1).ExecuteGetAsync(Arg.Is<ApiRequest>(req =>
                 req.Username == testUsername && req.Password == testApiKey));
@@ -59,10 +58,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
 
             var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
 
-            var (isValid, message) = await apiUseCase.VerifyCredentialsAsync("WrongUser", "WrongKey");
+            var check = await apiUseCase.VerifyCredentialsAsync("WrongUser", "WrongKey");
 
-            isValid.ShouldBeFalse();
-            message.ShouldBe("Invalid username or API key.");
+            check.ShouldBe(ApiCredentialsCheck.InvalidCredentials);
         }
 
         [Fact]
@@ -85,10 +83,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
 
             var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
 
-            var (isValid, message) = await apiUseCase.VerifyCredentialsAsync("User", "Key");
+            var check = await apiUseCase.VerifyCredentialsAsync("User", "Key");
 
-            isValid.ShouldBeFalse();
-            message.ShouldBe($"Error: {systemErrorMessage}");
+            check.ShouldBe(ApiCredentialsCheck.ConnectionFailed);
         }
     }
 }

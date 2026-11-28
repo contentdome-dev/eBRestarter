@@ -1,211 +1,145 @@
 using NSubstitute;
 using Shouldly;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.Browser;
-using eBRestarter.Core.Application.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Ports.Inbound.Providers;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Core.Application.Ports.Outbound.Browser;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.Browser;
-using eBRestarter.Infrastructure.BehavioralComponents.Validators;
-using NSubstitute.ExceptionExtensions;
-
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
+using eBRestarter.Infrastructure.Common.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Outbound.Logging;
+namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
+[Trait("Category", "Unit")]
+public sealed class DeleteBrowserContentUseCaseTests
 {
-    [Trait("Category", "Unit")]
-    public class DeleteBrowserContentUseCaseTests
+    private readonly IOutboundPortBrowser _browser = Substitute.For<IOutboundPortBrowser>();
+    private readonly IOutboundPortBrowserFactory _browserFactory = Substitute.For<IOutboundPortBrowserFactory>();
+    private readonly IOutboundPortFileDeletion _fileDeletion = Substitute.For<IOutboundPortFileDeletion>();
+    private readonly DeleteBrowserContentUseCase _sut;
+
+    public DeleteBrowserContentUseCaseTests()
     {
-        private readonly IOutboundPortBrowserFactory _mockBrowserFactory;
-        private readonly IOutboundPortFileDeletion _mockFileDeletionService;
-        private readonly IOutboundPortOsProcessControl _mockProcessService;
-        private readonly IInboundPortLocalizationProvider _mockLocalizationService;
-        private readonly IOutboundPortApplicationLogger<DeleteBrowserContentUseCase> _mockLogger;
-        private readonly DeleteBrowserContentUseCase _sut;
+        _browserFactory.Create(Arg.Any<BrowserType>()).Returns(_browser);
+        _browser.ResolvePaths().Returns(new BrowserPaths([@"C:\Cache"], [@"C:\Cookies"], []));
 
-        public DeleteBrowserContentUseCaseTests()
-        {
-            _mockBrowserFactory = Substitute.For<IOutboundPortBrowserFactory>();
-            _mockFileDeletionService = Substitute.For<IOutboundPortFileDeletion>();
-            _mockProcessService = Substitute.For<IOutboundPortOsProcessControl>();
-            _mockLocalizationService = Substitute.For<IInboundPortLocalizationProvider>();
-            _mockLogger = Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>();
+        _sut = new DeleteBrowserContentUseCase(
+            _browserFactory,
+            _fileDeletion,
+            new AdapterFluentValidationWrapper<DeleteBrowserContentRequest>(new DeleteBrowserContentValidator()),
+            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
+    }
 
-            _mockLocalizationService
-                .RetrieveString(Arg.Any<string>())
-                .Returns(ci => ci.Arg<string>());
+    private static DeleteBrowserContentRequest Request(bool cookies = true, bool cache = true, bool forceClose = false) =>
+        new(BrowserType.Chrome, DeleteCookies: cookies, DeleteCache: cache, ForceCloseProcess: forceClose);
 
-            _sut =
-            new DeleteBrowserContentUseCase(
-                _mockBrowserFactory,
-                _mockFileDeletionService,
-                _mockLocalizationService,
-                _mockProcessService,
-                TimeProvider.System,
-                new AdapterFluentValidationWrapper<DeleteBrowserContentRequest>(new DeleteBrowserContentValidator()),
-                _mockLogger);
-        }
+    private Task<DeleteBrowserContentResult> ExecuteAsync(DeleteBrowserContentRequest request, List<DeleteBrowserContentProgress>? updates = null) =>
+        _sut.ExecuteAsync(
+            request,
+            new SynchronousProgress<DeleteBrowserContentProgress>(progress => updates?.Add(progress)),
+            TestContext.Current.CancellationToken);
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldThrowArgumentNullException_WhenRequestIsNull()
-        {
-            var progress = new Progress<DeleteBrowserContentProgress>();
-            await Should.ThrowAsync<ArgumentNullException>(() => _sut.ExecuteAsync(null!, progress, CancellationToken.None));
-        }
+    [Fact]
+    public async Task ExecuteAsync_ShouldThrowArgumentNullException_WhenRequestIsNull()
+    {
+        await Should.ThrowAsync<ArgumentNullException>(() => _sut.ExecuteAsync(null!, new Progress<DeleteBrowserContentProgress>(), CancellationToken.None));
+    }
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldThrowArgumentNullException_WhenProgressIsNull()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Chrome, true, true, ForceCloseProcess: false);
-            await Should.ThrowAsync<ArgumentNullException>(() => _sut.ExecuteAsync(request, null!, CancellationToken.None));
-        }
+    [Fact]
+    public async Task ExecuteAsync_ShouldThrowArgumentNullException_WhenProgressIsNull()
+    {
+        await Should.ThrowAsync<ArgumentNullException>(() => _sut.ExecuteAsync(Request(), null!, CancellationToken.None));
+    }
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldReturnNoPathsFailure_WhenBrowserPathsAreEmpty()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Chrome, DeleteCookies: true, DeleteCache: true, ForceCloseProcess: false);
-            var progress = new Progress<DeleteBrowserContentProgress>();
+    [Fact]
+    public async Task ExecuteAsync_ShouldReturnInvalidRequest_WhenNothingIsSelected()
+    {
+        var result = await ExecuteAsync(Request(cookies: false, cache: false));
 
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
-            mockBrowser.ProcessName.Returns("chrome");
-            mockBrowser.ResolvePaths().Returns(new BrowserPaths([], [], []));
-            _mockBrowserFactory.Create(BrowserType.Chrome).Returns(mockBrowser);
+        (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.InvalidRequest }).ShouldBeTrue();
+        await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
+    }
 
-            _mockProcessService.IsProcessAlive("chrome").Returns(false);
+    [Fact]
+    public async Task ExecuteAsync_ShouldReturnNothingToClean_WhenTheProfileHasNoPaths()
+    {
+        _browser.ResolvePaths().Returns(new BrowserPaths([], [], []));
 
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
+        var result = await ExecuteAsync(Request());
 
-            (result is DeleteBrowserContentFailure failure && failure.Message == "Cleanup_NoPaths").ShouldBeTrue();
-            await _mockFileDeletionService.DidNotReceive().DeleteFilesAsync(Arg.Any<List<string>>(), Arg.Any<IProgress<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>());
-        }
+        (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.NothingToClean }).ShouldBeTrue();
+    }
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldReturnProcessConflict_WhenBrowserIsStillRunning()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Chrome, true, true, ForceCloseProcess: false);
-            var progress = new Progress<DeleteBrowserContentProgress>();
+    [Fact]
+    public async Task ExecuteAsync_ShouldReturnProcessConflict_WhenTheBrowserIsStillRunning()
+    {
+        _browser.IsRunning.Returns(true);
 
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
-            mockBrowser.ProcessName.Returns("chrome");
-            _mockBrowserFactory.Create(BrowserType.Chrome).Returns(mockBrowser);
+        var result = await ExecuteAsync(Request());
 
-            _mockProcessService.IsProcessAlive("chrome").Returns(true);
+        (result is DeleteBrowserContentProcessConflict).ShouldBeTrue();
+        await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
+    }
 
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
+    [Fact]
+    public async Task ExecuteAsync_ShouldCloseTheBrowserFirst_WhenForceCloseIsRequested()
+    {
+        var updates = new List<DeleteBrowserContentProgress>();
 
-            (result is DeleteBrowserContentProcessConflict).ShouldBeTrue();
+        var result = await ExecuteAsync(Request(forceClose: true), updates);
 
-            await _mockFileDeletionService.DidNotReceive().DeleteFilesAsync(Arg.Any<List<string>>(), Arg.Any<IProgress<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>());
-        }
+        await _browser.Received(1).CloseAsync(Arg.Any<CancellationToken>());
+        updates[0].Stage.ShouldBe(CleanupStage.ClosingBrowser);
+        (result is DeleteBrowserContentSuccess).ShouldBeTrue();
+    }
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldForceCloseProcess_WhenRequested()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Edge, true, true, ForceCloseProcess: true);
-            var progressUpdates = new List<DeleteBrowserContentProgress>();
-            var progress = new Progress<DeleteBrowserContentProgress>(p => progressUpdates.Add(p));
+    [Fact]
+    public async Task ExecuteAsync_ShouldDeleteOnlyTheSelectedDirectories()
+    {
+        await ExecuteAsync(Request(cookies: false, cache: true));
 
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
-            mockBrowser.ProcessName.Returns("msedge");
+        await _fileDeletion.Received(1).DeleteFilesAsync(
+            Arg.Is<IReadOnlyList<string>>(dirs => dirs.Count == 1 && dirs[0] == @"C:\Cache"),
+            Arg.Any<IProgress<int>>(),
+            Arg.Any<CancellationToken>());
+    }
 
-            mockBrowser.ResolvePaths().Returns(new BrowserPaths(
-                new List<string> { "C:\\Cache" },
-                new List<string>(),
-                new List<string>()));
+    [Fact]
+    public async Task ExecuteAsync_ShouldReportFinished_AfterAllDirectories()
+    {
+        var updates = new List<DeleteBrowserContentProgress>();
 
-            _mockBrowserFactory.Create(BrowserType.Edge).Returns(mockBrowser);
+        await ExecuteAsync(Request(), updates);
 
-            _mockProcessService.IsProcessAlive("msedge").Returns(false);
+        updates[^1].ShouldBe(new DeleteBrowserContentProgress(CleanupStage.Finished, 2, 2));
+    }
 
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
+    [Fact]
+    public async Task ExecuteAsync_ShouldReturnUnexpectedFailure_WhenDeletionThrows()
+    {
+        _fileDeletion
+            .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("locked")));
 
-            _mockProcessService.Received(1).CloseApplication("msedge");
+        var result = await ExecuteAsync(Request());
 
-            progressUpdates.ShouldContain(p => p.StatusMessage == "Cleanup_ClosingBrowser");
-        }
+        (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.Unexpected }).ShouldBeTrue();
+    }
 
-        [Fact]
-        public async Task ExecuteAsync_ShouldReturnNoPathsError_WhenNothingIsSelectedOrAvailable()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Firefox, DeleteCookies: false, DeleteCache: false, ForceCloseProcess: false);
-            var progress = new Progress<DeleteBrowserContentProgress>();
+    [Fact]
+    public async Task ExecuteAsync_ShouldPropagateCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        _fileDeletion
+            .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromCanceled(cts.Token));
 
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
-            mockBrowser.ProcessName.Returns("firefox");
-
-            mockBrowser.ResolvePaths().Returns(new BrowserPaths(
-                new List<string> { "C:\\Cache" },
-                new List<string> { "C:\\Cookies" },
-                new List<string>()));
-
-            _mockBrowserFactory.Create(BrowserType.Firefox).Returns(mockBrowser);
-
-            _mockProcessService.IsProcessAlive("firefox").Returns(false);
-
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
-
-            (result is DeleteBrowserContentFailure failure && failure.Message == "At least one deletion option (Cache or Cookies) must be selected.").ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task ExecuteAsync_ShouldCallDeletionService_WithCombinedPaths()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Brave, DeleteCookies: true, DeleteCache: true, ForceCloseProcess: false);
-            var progressUpdates = new List<DeleteBrowserContentProgress>();
-            var progress = new SynchronousProgress<DeleteBrowserContentProgress>(progressUpdates.Add);
-
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
-            mockBrowser.ProcessName.Returns("brave");
-
-            mockBrowser.ResolvePaths().Returns(new BrowserPaths(
-                new List<string> { "C:\\Brave\\Cache" },
-                new List<string> { "C:\\Brave\\Cookies" },
-                new List<string>()));
-
-            _mockBrowserFactory.Create(BrowserType.Brave).Returns(mockBrowser);
-
-            _mockProcessService.IsProcessAlive("brave").Returns(false);
-
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
-
-            (result is DeleteBrowserContentSuccess).ShouldBeTrue();
-
-            await _mockFileDeletionService.Received(1).DeleteFilesAsync(
-                Arg.Is<List<string>>(list => list.Contains("C:\\Brave\\Cache") && list.Contains("C:\\Brave\\Cookies") && list.Count == 2),
-                Arg.Any<IProgress<string>>(),
-                Arg.Any<IProgress<int>>(),
-                Arg.Any<CancellationToken>());
-
-            progressUpdates.ShouldContain(p => p.StatusMessage == "Cleanup_Finished" && p.TotalSteps == 2 && p.CompletedSteps == 2);
-        }
-
-        [Fact]
-        public async Task ExecuteAsync_ShouldCatchExceptions_AndReturnFailure()
-        {
-            var request = new DeleteBrowserContentRequest(BrowserType.Vivaldi, true, true, false);
-            var progress = new Progress<DeleteBrowserContentProgress>();
-            var expectedException = new UnauthorizedAccessException("Zugriff verweigert");
-
-            _mockBrowserFactory.Create(Arg.Any<BrowserType>()).Throws(expectedException);
-
-            var result = await _sut.ExecuteAsync(request, progress, CancellationToken.None);
-
-            (result is DeleteBrowserContentFailure failure && failure.Message == "Cleanup_Failed").ShouldBeTrue();
-            _mockLogger.Received(1).LogError(
-                LogEventIds.Browser.BrowserCleanupFailed,
-                expectedException,
-                Arg.Any<string>(),
-                Arg.Any<object[]>());
-        }
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            _sut.ExecuteAsync(Request(), new Progress<DeleteBrowserContentProgress>(), cts.Token));
     }
 }
-
-

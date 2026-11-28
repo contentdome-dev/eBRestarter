@@ -3,11 +3,10 @@ using Shouldly;
 using System;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.Common.Results;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.System;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
 using NSubstitute.ExceptionExtensions;
+using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
+using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers.SystemInfo
 {

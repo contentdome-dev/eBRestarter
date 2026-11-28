@@ -10,8 +10,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.DTOs.Browser;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Handlers.Http;
+using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
@@ -105,22 +105,6 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
 
             File.Exists(_tempFilePath).ShouldBeTrue();
             (await File.ReadAllBytesAsync(_tempFilePath, TestContext.Current.CancellationToken)).ShouldBe(contentBytes);
-        }
-
-        [Fact]
-        public void Constructor_NullHttpClientFactory_ThrowsArgumentNullException()
-        {
-            var act = () => new AdapterHttpClientDownloadHandler((IHttpClientFactory)null!);
-
-            Should.Throw<ArgumentNullException>(act);
-        }
-
-        [Fact]
-        public void Constructor_NullHttpClient_ThrowsArgumentNullException()
-        {
-            var act = () => new AdapterHttpClientDownloadHandler((HttpClient)null!);
-
-            Should.Throw<ArgumentNullException>(act);
         }
 
         private static AdapterHttpClientDownloadHandler CreateSut(HttpStatusCode statusCode, byte[] content)

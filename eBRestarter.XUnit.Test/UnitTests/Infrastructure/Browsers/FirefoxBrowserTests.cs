@@ -1,126 +1,59 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.Browsers;
-using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers
+namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+
+[Trait("Category", "Unit")]
+public class FirefoxBrowserTests
 {
-    [Trait("Category", "Unit")]
-    public class FirefoxBrowserTests
+    private const string AddOnFileName = "{76e6445a-74a5-4c26-9afc-95dae514cb77}.xpi";
+
+    private readonly BrowserTestDoubles _doubles = new();
+
+    private static string Profile => BrowserTestDoubles.ProfileOf(BrowserType.Firefox);
+
+    private AdapterFirefoxBrowserWrapper CreateFirefox() => new(
+        _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessManager, _doubles.StoragePaths,
+        new FakeLogger<AdapterFirefoxBrowserWrapper>());
+
+    [Fact]
+    public void ResolvePaths_ShouldPointIntoTheDedicatedProfileOnly()
     {
-        [Fact]
-        public void GetPaths_ShouldParseProfilesIni_AndGeneratePathsForRelativeAndAbsoluteProfiles()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterFirefoxBrowserWrapper>();
+        var paths = CreateFirefox().ResolvePaths();
 
-            mockFileSystem.ResolveEnvironmentPath("AppData").Returns(@"C:\Roaming");
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Local");
+        paths.CacheDirs.ShouldBe([$@"{Profile}\cache2\entries", $@"{Profile}\startupCache"]);
+        paths.CookiesDirs.ShouldBe([$@"{Profile}\storage\default"]);
+        paths.ExtensionsDirs.ShouldBe([$@"{Profile}\extensions"]);
+    }
 
-            mockFileSystem
-                .CombinePaths(Arg.Any<string[]>())
-                .Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
+    [Fact]
+    public void IsExtensionInstalled_ShouldReturnTrue_WhenXpiFileExists()
+    {
+        _doubles.FileSystem.DirectoryExists($@"{Profile}\extensions").Returns(true);
+        _doubles.FileSystem.FileExists($@"{Profile}\extensions\{AddOnFileName}").Returns(true);
 
-            string fakeIniPath = @"C:\Roaming\Mozilla\Firefox\profiles.ini";
-            mockFileSystem.FileExists(fakeIniPath).Returns(true);
+        CreateFirefox().IsExtensionInstalled().ShouldBeTrue();
+    }
 
-            string[] fakeIniContent = new[]
-            {
-                "[Profile0]",
-                "Name=default",
-                "IsRelative=1",
-                "Path=Profiles/abc.default",
-                "",
-                "[Profile1]",
-                "Name=CustomProfile",
-                "IsRelative=0",
-                @"Path=D:\Custom\FirefoxProfile"
-            };
+    [Fact]
+    public void IsExtensionInstalled_ShouldReturnTrue_WhenExtractedFolderExists()
+    {
+        _doubles.FileSystem.DirectoryExists($@"{Profile}\extensions").Returns(true);
+        _doubles.FileSystem.DirectoryExists($@"{Profile}\extensions\{{76e6445a-74a5-4c26-9afc-95dae514cb77}}").Returns(true);
 
-            mockFileSystem.ReadAllLines(fakeIniPath).Returns(fakeIniContent);
+        CreateFirefox().IsExtensionInstalled().ShouldBeTrue();
+    }
 
-            var firefoxBrowser = new AdapterFirefoxBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
+    [Fact]
+    public void Start_ShouldUseTheDedicatedProfile()
+    {
+        _doubles.FileSystem.FileExists(Arg.Any<string>()).Returns(true);
 
-            var paths = firefoxBrowser.ResolvePaths();
+        CreateFirefox().Start("https://example.com");
 
-            paths.CacheDirs.ShouldContain(@"C:\Local\Mozilla\Firefox\Profiles\abc.default\cache2\entries");
-            paths.CookiesDirs.ShouldContain(@"C:\Roaming\Mozilla\Firefox\Profiles\abc.default\storage\default");
-            paths.ExtensionsDirs.ShouldContain(@"C:\Roaming\Mozilla\Firefox\Profiles\abc.default\extensions");
-
-            paths.CacheDirs.ShouldContain(@"C:\Local\Mozilla\Firefox\Profiles\FirefoxProfile\cache2\entries");
-            paths.CookiesDirs.ShouldContain(@"D:\Custom\FirefoxProfile\storage\default");
-            paths.ExtensionsDirs.ShouldContain(@"D:\Custom\FirefoxProfile\extensions");
-        }
-
-        [Fact]
-        public void IsExtensionInstalled_ShouldReturnTrue_WhenXpiFileExists()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterFirefoxBrowserWrapper>();
-
-            string fakeRoamingExtensionsDir = @"C:\Roaming\Mozilla\Firefox\Profiles\abc.default\extensions";
-            string expectedExtensionId = "{fef425dc-a60f-4484-954d-71ecf2544846}.xpi";
-            string fullXpiPath = $@"{fakeRoamingExtensionsDir}\{expectedExtensionId}";
-
-            mockFileSystem.ResolveEnvironmentPath("AppData").Returns(@"C:\Roaming");
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Local");
-
-            mockFileSystem
-                .CombinePaths(Arg.Any<string[]>())
-                .Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
-
-            mockFileSystem.FileExists(Arg.Any<string>()).Returns(true);
-            mockFileSystem.ReadAllLines(Arg.Any<string>()).Returns(new[] { "[Profile0]", "Path=Profiles/abc.default" });
-
-            mockFileSystem.DirectoryExists(fakeRoamingExtensionsDir).Returns(true);
-            mockFileSystem.FileExists(fullXpiPath).Returns(true);
-
-            var firefoxBrowser = new AdapterFirefoxBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            bool isInstalled = firefoxBrowser.IsExtensionInstalled();
-
-            isInstalled.ShouldBeTrue();
-        }
-
-        [Fact]
-        public void IsExtensionInstalled_ShouldReturnTrue_WhenExtractedFolderExists()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterFirefoxBrowserWrapper>();
-
-            string fakeRoamingExtensionsDir = @"C:\Roaming\Mozilla\Firefox\Profiles\abc.default\extensions";
-
-            mockFileSystem.ResolveEnvironmentPath("AppData").Returns(@"C:\Roaming");
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Local");
-
-            mockFileSystem
-                .CombinePaths(Arg.Any<string[]>())
-                .Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
-
-            mockFileSystem.FileExists(Arg.Any<string>()).Returns(true);
-            mockFileSystem.ReadAllLines(Arg.Any<string>()).Returns(new[] { "[Profile0]", "Path=Profiles/abc.default" });
-            mockFileSystem.DirectoryExists(fakeRoamingExtensionsDir).Returns(true);
-
-            string fullXpiPath = $@"{fakeRoamingExtensionsDir}\{{fef425dc-a60f-4484-954d-71ecf2544846}}.xpi";
-            mockFileSystem.FileExists(fullXpiPath).Returns(false);
-
-            string extractedFolderPath = $@"{fakeRoamingExtensionsDir}\{{fef425dc-a60f-4484-954d-71ecf2544846}}";
-            mockFileSystem.DirectoryExists(extractedFolderPath).Returns(true);
-
-            var firefoxBrowser = new AdapterFirefoxBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            bool isInstalled = firefoxBrowser.IsExtensionInstalled();
-
-            isInstalled.ShouldBeTrue();
-        }
+        _doubles.ProcessControl.Received(1).OpenUrlInBrowser(Arg.Any<string>(), $"-profile \"{Profile}\" \"https://example.com\"");
     }
 }

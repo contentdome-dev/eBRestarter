@@ -5,11 +5,10 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
 using Xunit;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
-
-namespace eBRestarter.XUnit.Test.UnitTests.Desktop.Extensions;
+namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
 
 [Trait("Category", "Unit")]
 public class TaskExtensionsTests
@@ -19,6 +18,7 @@ public class TaskExtensionsTests
     {
         Task task = null!;
         var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
 
         Should.Throw<ArgumentNullException>(() => task.Forget(logger, "TestContext"));
     }
@@ -36,6 +36,7 @@ public class TaskExtensionsTests
     public void Forget_WhenTaskCompletesSuccessfully_DoesNotLogError()
     {
         var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
         var task = Task.CompletedTask;
 
         task.Forget(logger, "SuccessContext");
@@ -52,6 +53,7 @@ public class TaskExtensionsTests
     public void Forget_WhenTaskAlreadyFaulted_LogsErrorSynchronously()
     {
         var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
         var expectedException = new InvalidOperationException("Pre-faulted task test");
         var task = Task.FromException(expectedException);
 
@@ -69,6 +71,7 @@ public class TaskExtensionsTests
     public async Task Forget_WhenTaskFaultsAsynchronously_LogsError()
     {
         var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
         var tcs = new TaskCompletionSource();
         var expectedException = new InvalidOperationException("Async fault test");
 

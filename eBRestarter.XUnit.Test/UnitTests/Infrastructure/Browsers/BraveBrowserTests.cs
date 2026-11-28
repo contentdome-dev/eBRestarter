@@ -1,37 +1,28 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Infrastructure.Adapters.Outbound.BehavioralComponents.Wrappers.Browsers;
-using Microsoft.Extensions.Logging.Testing;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers
+namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+
+[Trait("Category", "Unit")]
+public class BraveBrowserTests
 {
-    [Trait("Category", "Unit")]
-    public class BraveBrowserTests
+    [Fact]
+    public void ResolvePaths_ShouldTargetTheDefaultProfileOfTheDedicatedUserDataDirectory()
     {
-        [Fact]
-        public void GetPaths_ShouldGenerateCorrectDirectories_ForBrave()
-        {
-            var mockProcess = Substitute.For<IOutboundPortOsProcessControl>();
-            var mockSettings = Substitute.For<IOutboundPortSystemConfigurationRepository>();
-            var mockFileSystem = Substitute.For<IOutboundPortFileSystem>();
-            var mockLogger = new FakeLogger<AdapterBraveBrowserWrapper>();
+        var doubles = new BrowserTestDoubles();
+        string expectedDefaultProfilePath = $@"{BrowserTestDoubles.ProfileOf(BrowserType.Brave)}\Default";
+        doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
+        doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
+        var browser = new AdapterBraveBrowserWrapper(
+            doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessManager, doubles.StoragePaths,
+            new FakeLogger<AdapterBraveBrowserWrapper>());
 
-            mockFileSystem.ResolveEnvironmentPath("LocalAppData").Returns(@"C:\Local");
-            mockFileSystem.CombinePaths(Arg.Any<string[]>()).Returns(ci => string.Join(@"\", ci.Arg<string[]>()));
+        var paths = browser.ResolvePaths();
 
-            string expectedDefaultProfilePath = @"C:\Local\BraveSoftware\Brave-Browser\User Data\Default";
-            mockFileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
-
-            var braveBrowser = new AdapterBraveBrowserWrapper(mockProcess, mockSettings, mockFileSystem, mockLogger);
-
-            var paths = braveBrowser.ResolvePaths();
-
-            paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Cache\Cache_Data");
-            paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\Local Storage");
-        }
+        paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Cache\Cache_Data");
+        paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\Local Storage");
     }
 }

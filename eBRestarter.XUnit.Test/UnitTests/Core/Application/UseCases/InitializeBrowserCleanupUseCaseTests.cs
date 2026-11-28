@@ -1,37 +1,43 @@
-using NSubstitute;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using Xunit;
-using System;
-using System.Threading.Tasks;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Ports.Outbound.Config;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.Browser;
+using eBRestarter.Core.Application.Cleanup.UseCases;
 using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases;
 
 [Trait("Category", "Unit")]
 public class InitializeBrowserCleanupUseCaseTests
 {
+    private static readonly DateTime Today = new(2026, 11, 28, 0, 0, 0, DateTimeKind.Unspecified);
+
+    private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 28, 9, 30, 0, TimeSpan.Zero));
+
     [Fact]
-    public async Task ExecuteAsync_WhenNextDeleteIsToday_RollsForwardAndSaves()
+    public void Execute_WhenNextCleanupIsToday_RollsForwardByTheInterval()
     {
-        var browser = new BrowserConfig();
-        browser.UpdateCleanupSettings(7, TimeProvider.System);
-        browser.SetNextCleanupDate(DateTime.Today);
-        var config = new AppConfig
+        _timeProvider.SetLocalTimeZone(TimeZoneInfo.Utc);
+        var (store, repository) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
-            Browser = browser
-        };
+            Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = Today },
+        });
 
-        var mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
-        mockConfigService.LoadConfig().Returns(config);
+        new InitializeBrowserCleanupUseCase(store, _timeProvider).Execute();
 
-        var sut = new InitializeBrowserCleanupUseCase(mockConfigService, TimeProvider.System);
+        repository.Stored.Browser.NextBrowserDeleteCacheDate.ShouldBe(Today.AddDays(7));
+    }
 
-        await sut.ExecuteAsync();
+    [Fact]
+    public void Execute_WhenNextCleanupIsNotToday_DoesNotWrite()
+    {
+        _timeProvider.SetLocalTimeZone(TimeZoneInfo.Utc);
+        var (store, repository) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        {
+            Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = Today.AddDays(3) },
+        });
 
-        browser.NextBrowserDeleteCacheDate.ShouldBe(DateTime.Today.AddDays(7));
-        mockConfigService.Received(1).SaveConfig(Arg.Is<AppConfig>(c => c.Browser.NextBrowserDeleteCacheDate == DateTime.Today.AddDays(7)));
+        new InitializeBrowserCleanupUseCase(store, _timeProvider).Execute();
+
+        repository.SaveCount.ShouldBe(0);
     }
 }

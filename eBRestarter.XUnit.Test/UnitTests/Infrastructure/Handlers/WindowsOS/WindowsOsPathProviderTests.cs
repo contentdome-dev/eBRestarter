@@ -2,8 +2,8 @@ using NSubstitute;
 using Shouldly;
 using System.IO;
 using Xunit;
-using eBRestarter.Core.Application.Ports.Outbound.Application;
-using eBRestarter.Infrastructure.BehavioralComponents.Providers;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Handlers.WindowsOS
 {
@@ -11,13 +11,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Handlers.WindowsOS
     public class WindowsOsPathProviderAdapterTests
     {
         private readonly IOutboundPortAppPathProvider _mockPathProvider;
-        private readonly WindowsAppPathProvider _sut;
+        private readonly AdapterWindowsOsAppPathProvider _sut;
 
         public WindowsOsPathProviderAdapterTests()
         {
             _mockPathProvider = Substitute.For<IOutboundPortAppPathProvider>();
 
-            _sut = new WindowsAppPathProvider(_mockPathProvider);
+            _sut = new AdapterWindowsOsAppPathProvider(_mockPathProvider);
         }
 
         [Fact]

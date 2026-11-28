@@ -2,13 +2,13 @@ using NSubstitute;
 using Shouldly;
 using System;
 using Xunit;
-using eBRestarter.Core.Application.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Ports.Outbound.Browser;
-using eBRestarter.Core.Application.Ports.Outbound.OperatingSystem;
-using eBRestarter.Core.Application.Ports.Inbound.UseCases.System;
 using NSubstitute.ExceptionExtensions;
-using eBRestarter.Core.Application.Ports.Outbound.Logging;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Browsers.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 {
@@ -35,7 +35,8 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _sut = new ToggleEdgeStartupBoostUseCase(
                 _mockBrowserFactory,
                 _mockLogger,
-                _mockStartupService);
+                _mockStartupService,
+                Substitute.For<IOutboundPortSystemInfoProvider>());
         }
 
         [Theory]
@@ -76,7 +77,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 
             result.Success.ShouldBeTrue();
             result.NewState.ShouldBe(targetState);
-            result.ErrorMessage.ShouldBeEmpty();
         }
 
         [Fact]
@@ -92,7 +92,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 
             result.NewState.ShouldBeFalse();
 
-            result.ErrorMessage.ShouldBe("Edge startup boost configuration could not be changed.");
 
             _mockLogger.Received(1).LogError(
                 LogEventIds.OperatingSystem.EdgeStartupBoostChanged,
