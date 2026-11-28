@@ -381,3 +381,6 @@ eBRestarter.TabRestarterExtension/TabRestarterExtension/tab_restarter_config.loc
 # Local tooling (CommentStripper etc.)
 tools/
 
+
+# SonarScanner working directory (generated locally by "dotnet sonarscanner begin")
+.sonarqube/
