@@ -5,7 +5,7 @@
 <rect x="831.1" y="26" width="124.9" height="26" rx="13" fill="#0d7f0d" stroke="#0d7f0d" stroke-width="1" fill-opacity="0.1"/>
 <text x="893.5" y="43" font-size="12" fill="#0d7f0d" font-weight="600" text-anchor="middle">✓ Rules satisfied</text>
 <text x="24" y="46" font-size="22" fill="#121211" font-weight="650">eBRestarter</text>
-<text x="24" y="68" font-size="13" fill="#4b4a46">Hexagonal architecture · 5 projects · 316 types · 8 features</text>
+<text x="24" y="68" font-size="13" fill="#4b4a46">Hexagonal architecture · 5 projects · 314 types · 8 features</text>
 <text x="24" y="92" font-size="11" fill="#6a6963" font-weight="600" letter-spacing="0.8">INBOUND SIDE</text>
 <text x="956" y="92" font-size="11" fill="#6a6963" font-weight="600" text-anchor="end" letter-spacing="0.8">OUTBOUND SIDE</text>
 <path d="M490,100 L651.1,193 L651.1,379 L490,472 L328.9,379 L328.9,193 Z" fill="#eb6834" stroke="#eb6834" stroke-width="2" fill-opacity="0.1"/>
@@ -38,7 +38,7 @@
 <rect x="24" y="231.5" width="4" height="109" rx="2" fill="#2a78d6"/>
 <text x="40" y="244.5" font-size="14" fill="#121211" font-weight="650">Desktop users</text>
 <text x="40" y="262.5" font-size="12" fill="#4b4a46">Desktop.WinUI3, Presentation</text>
-<text x="40" y="279.5" font-size="12" fill="#6a6963">WinUI 3 · 16 ViewModels</text>
+<text x="40" y="279.5" font-size="12" fill="#6a6963">WinUI 3 · 17 ViewModels</text>
 <text x="40" y="296.5" font-size="12" fill="#6a6963">1 adapter</text>
 <rect x="40" y="304.5" width="43.4" height="18" rx="9" fill="#fdfdfc" stroke="#e4e2dc" stroke-width="1"/>
 <text x="47" y="317.5" font-size="11" fill="#4b4a46">About</text>
@@ -47,7 +47,7 @@
 <rect x="40" y="326.5" width="121.6" height="18" rx="9" fill="#fdfdfc" stroke="#e4e2dc" stroke-width="1"/>
 <text x="47" y="339.5" font-size="11" fill="#4b4a46">BrowserAddonStatus</text>
 <rect x="167.6" y="326.5" width="32.4" height="18" rx="9" fill="#fdfdfc" stroke="#e4e2dc" stroke-width="1"/>
-<text x="174.6" y="339.5" font-size="11" fill="#4b4a46">+14</text>
+<text x="174.6" y="339.5" font-size="11" fill="#4b4a46">+15</text>
 <rect x="742" y="238.5" width="214" height="95" rx="10" fill="#f2f1ee" stroke="#e4e2dc" stroke-width="1"/>
 <rect x="742" y="248.5" width="4" height="75" rx="2" fill="#e87ba4"/>
 <text x="758" y="261.5" font-size="14" fill="#121211" font-weight="650">Infrastructure</text>
