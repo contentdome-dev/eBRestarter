@@ -369,6 +369,14 @@ FodyWeavers.xsd
 
 # Text files
 *.txt
+
+# License texts belong in the repository.
+!/THIRD-PARTY-NOTICES.txt
+!/licenses/**
+
+# The installer is not part of the repository.
+/installer/
+
 # Security-Guideline Kap. 2.x: Die Laufzeit-Konfiguration der Browser-Erweiterung enthaelt die
 # personalisierte Surfbar-URL (eBesucher-Benutzername). Die eingecheckte Datei dient nur als
 # Vorlage ohne Benutzernamen; lokale Aenderungen daran gehoeren nicht ins Repository.

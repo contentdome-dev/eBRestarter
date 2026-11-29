@@ -183,7 +183,7 @@
                             Header="Vivaldi"
                             IsClickEnabled="True">
                             <toolkit:SettingsCard.HeaderIcon>
-                                <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/icons8_vivaldi.png" />
+                                <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/si_vivaldi.png" />
                             </toolkit:SettingsCard.HeaderIcon>
                             <toolkit:SettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />

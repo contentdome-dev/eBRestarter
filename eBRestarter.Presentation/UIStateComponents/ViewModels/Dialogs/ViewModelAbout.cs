@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
@@ -25,6 +26,12 @@ public sealed partial class ViewModelAbout : ObservableObject
 
     [ObservableProperty]
     public partial string AppVersion { get; set; }
+
+    /// <summary>
+    /// Copyright notice from Directory.Build.props. The Windows SDK license requires the app to show one.
+    /// </summary>
+    public string Copyright { get; } =
+        typeof(ViewModelAbout).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? string.Empty;
 
     public ObservableCollection<IconCredit> IconCredits { get; } = [];
 }

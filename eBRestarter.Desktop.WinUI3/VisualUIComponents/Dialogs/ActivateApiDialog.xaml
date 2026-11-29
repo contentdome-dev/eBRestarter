@@ -20,10 +20,10 @@
         RowSpacing="15">
 
         <StackPanel Orientation="Horizontal" Spacing="15">
-            <Image
-                Width="40"
-                Height="40"
-                Source="ms-appx:///Resources/Visuals/Icons/Intersection/fa_keyaccess.png" />
+            <FontIcon
+                FontSize="32"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="&#xE8D7;" />
 
             <TextBlock
                 x:Uid="ActivateApiDialog_Header"

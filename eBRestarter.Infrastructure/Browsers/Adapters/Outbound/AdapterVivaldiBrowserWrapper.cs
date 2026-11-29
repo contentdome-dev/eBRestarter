@@ -27,7 +27,7 @@ public sealed class AdapterVivaldiBrowserWrapper(
     private const string DefaultDisplayName = "Vivaldi";
     private const string DefaultExeFileName = "vivaldi.exe";
     private const string DefaultExtensionId = "agchmcconfdfcenopioeilpgjngelefk";
-    private const string DefaultIconPath = "ms-appx:///Resources/Visuals/Icons/Intersection/icons8_vivaldi.png";
+    private const string DefaultIconPath = "ms-appx:///Resources/Visuals/Icons/Intersection/si_vivaldi.png";
     private const string DefaultProcessName = "vivaldi";
     private const string DefaultProgramFilesSubPath = @"Vivaldi\Application";
     private const string DefaultRegistryKeyVersion = @"Software\Vivaldi\BLBeacon";

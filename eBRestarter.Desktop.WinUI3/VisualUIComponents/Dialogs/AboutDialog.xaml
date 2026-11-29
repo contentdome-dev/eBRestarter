@@ -47,6 +47,29 @@
 
             <TextBlock x:Uid="AboutDialog_DevName" HorizontalAlignment="Center" />
 
+            <TextBlock
+                x:Uid="AboutDialog_LicenseHeader"
+                Margin="0,20,0,0"
+                HorizontalAlignment="Center"
+                FontSize="16"
+                FontWeight="Bold" />
+
+            <TextBlock HorizontalAlignment="Center" Text="{x:Bind ViewModelAbout.Copyright, Mode=OneTime}" />
+
+            <TextBlock
+                x:Uid="AboutDialog_LicenseText"
+                HorizontalTextAlignment="Center"
+                TextWrapping="Wrap" />
+
+            <HyperlinkButton
+                x:Uid="AboutDialog_LicenseLink"
+                HorizontalAlignment="Center"
+                NavigateUri="https://www.apache.org/licenses/LICENSE-2.0" />
+
+            <TextBlock
+                x:Uid="AboutDialog_DisclaimerText"
+                HorizontalTextAlignment="Center"
+                TextWrapping="Wrap" />
 
             <TextBlock
                 x:Uid="AboutDialog_AssetsHeader"
@@ -100,6 +123,16 @@
                 </ItemsControl.ItemTemplate>
 
             </ItemsControl>
+
+            <TextBlock
+                x:Uid="AboutDialog_AssetsNote"
+                HorizontalTextAlignment="Center"
+                TextWrapping="Wrap" />
+
+            <HyperlinkButton
+                x:Uid="AboutDialog_AssetsLicenseLink"
+                HorizontalAlignment="Center"
+                NavigateUri="https://creativecommons.org/licenses/by/4.0/" />
 
         </StackPanel>
 

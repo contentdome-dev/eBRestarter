@@ -21,7 +21,6 @@ namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposable
 {
     private const string NetworkCardDefaultForegroundHex = "#FFFFFF";
-    private const string NetworkCardIconPath = "/Resources/Visuals/Icons/LightTheme/network-interface-card_light_theme.png";
     private const string NetworkCardPrefixResourceKey = "Network_CardPrefix";
     private const string NetworkNotAvailableResourceKey = "Network_NotAvailable";
     private const string NetworkOfflineForegroundHex = "#FF0000";
@@ -29,8 +28,6 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
     private const string NetworkSentResourceKey = "Network_Sent";
     private const double NetworkStatsPollIntervalMilliseconds = 1000;
     private const string OfflineDataPlaceholder = "-";
-    private const string ReceivedDataIconPath = "/Resources/Visuals/Icons/LightTheme/download_light_theme.png";
-    private const string SentDataIconPath = "/Resources/Visuals/Icons/LightTheme/send-data-light_theme.png";
 
     private readonly ILocalizationProvider _localizationService;
     private readonly ILogger<ViewModelNetworkTraffic> _logger;
@@ -143,9 +140,6 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
                 AdapterName = name,
                 ReceivedData = received,
                 SentData = sent,
-                ImagePathNetworkCard = NetworkCardIconPath,
-                ImagePathReceivedData = ReceivedDataIconPath,
-                ImagePathSendData = SentDataIconPath,
                 ForegroundColor = NetworkCardDefaultForegroundHex
             });
         }
@@ -210,10 +204,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
             AdapterName = fullName,
             ReceivedData = $"{receivedPrefix}: {OfflineDataPlaceholder}",
             SentData = $"{sentPrefix}: {OfflineDataPlaceholder}",
-            ForegroundColor = NetworkOfflineForegroundHex,
-            ImagePathNetworkCard = NetworkCardIconPath,
-            ImagePathReceivedData = ReceivedDataIconPath,
-            ImagePathSendData = SentDataIconPath
+            ForegroundColor = NetworkOfflineForegroundHex
         });
     }
 }

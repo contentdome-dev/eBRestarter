@@ -5,7 +5,9 @@ namespace eBRestarter.XUnit.Test.ArchitectureTests;
 /// </summary>
 internal static class DesktopSources
 {
-    public static string ProjectDirectory { get; } = Path.Combine(FindRepositoryRoot(), "eBRestarter.Desktop.WinUI3");
+    public static string RepositoryRoot { get; } = FindRepositoryRoot();
+
+    public static string ProjectDirectory { get; } = Path.Combine(RepositoryRoot, "eBRestarter.Desktop.WinUI3");
 
     /// <summary>
     /// Returns the C# sources of the desktop project, relative to <see cref="ProjectDirectory"/> and without build output.

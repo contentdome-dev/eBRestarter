@@ -618,6 +618,24 @@
   <data name="AboutDialog_AssetsHeader.Text" xml:space="preserve">
     <value>Icons und Assets</value>
   </data>
+  <data name="AboutDialog_LicenseHeader.Text" xml:space="preserve">
+    <value>Lizenz</value>
+  </data>
+  <data name="AboutDialog_LicenseText.Text" xml:space="preserve">
+    <value>eBRestarter steht unter der Apache License 2.0. Für mitgelieferte Komponenten gelten deren eigene Lizenzen. Alle Lizenztexte liegen im Programmordner, eine Übersicht steht in der Datei THIRD-PARTY-NOTICES.txt.</value>
+  </data>
+  <data name="AboutDialog_LicenseLink.Content" xml:space="preserve">
+    <value>Apache License 2.0 öffnen</value>
+  </data>
+  <data name="AboutDialog_DisclaimerText.Text" xml:space="preserve">
+    <value>eBRestarter ist eine inoffizielle Software und steht in keiner Verbindung zu eBesucher oder der TurboAd GmbH.</value>
+  </data>
+  <data name="AboutDialog_AssetsNote.Text" xml:space="preserve">
+    <value>Die Browserlogos stehen unter der Lizenz CC BY 4.0. Für die App wurden ihre Farben geändert und die Bilder in PNG umgewandelt. Namen und Logos der Browser sind Marken ihrer Inhaber und kennzeichnen hier nur den jeweiligen Browser.</value>
+  </data>
+  <data name="AboutDialog_AssetsLicenseLink.Content" xml:space="preserve">
+    <value>CC BY 4.0 öffnen</value>
+  </data>
   <data name="Options_RestartStatus_None" xml:space="preserve">
     <value>Computer wird nicht neugestartet</value>
   </data>
@@ -800,7 +818,7 @@ Nutze anschließend für den AutoLogon dein echtes Microsoft-Passwort (nicht dei
     <value>Warum wird diese Erweiterung benötigt?</value>
   </data>
   <data name="BrowserExtension_WhyNeeded.Message" xml:space="preserve">
-    <value>Der Tab Restarter überwacht Chrome im Hintergrund. Sollte eine Webseite einfrieren, nicht mehr laden (z. B. bei Netzwerkfehlern) oder ein eingestelltes Zeitlimit auf einer Seite ablaufen, leitet die Erweiterung automatisch auf die definierte Ziel-URL um. Das stellt sicher, dass der automatische Betrieb niemals stehen bleibt und ohne manuelle Eingriffe fehlerfrei weiterläuft.</value>
+    <value>Der Tab Restarter überwacht Chrome im Hintergrund. Sollte eine Webseite einfrieren, nicht mehr laden (z. B. bei Netzwerkfehlern) oder ein eingestelltes Zeitlimit auf einer Seite ablaufen, leitet die Erweiterung automatisch auf die definierte Ziel-URL um. Das soll verhindern, dass die Surfbar hängen bleibt. Alle anderen Tabs in diesem Browser-Profil werden geschlossen.</value>
   </data>
   <data name="BrowserExtension_InstallTitle.Text" xml:space="preserve">
     <value>Installation in Google Chrome</value>
@@ -973,7 +991,7 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Wichtiger Hinweis</value>
   </data>
   <data name="RestartWarning.Message" xml:space="preserve">
-    <value>Der automatische Neustart erfolgt auf eigene Gefahr. Bitte beachte, dass dabei sämtliche aktiven Programme, Hintergrundprozesse und Netzwerkverbindungen unterbrochen werden. Der Entwickler übernimmt keine Haftung für daraus resultierende Datenverluste oder abgebrochene Vorgänge.</value>
+    <value>Beim automatischen Neustart werden alle laufenden Programme, Hintergrundprozesse und Netzwerkverbindungen ohne Rückfrage beendet. Nicht gespeicherte Daten können verloren gehen. Speichere deine Arbeit deshalb rechtzeitig. Für die Haftung gilt die Apache License 2.0, deine gesetzlichen Ansprüche bleiben davon unberührt.</value>
   </data>
   <data name="Options_SectionAppearance.Text" xml:space="preserve">
     <value>Darstellung</value>
@@ -1018,7 +1036,7 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>eBesucher-API</value>
   </data>
   <data name="Options_ApiCard.Description" xml:space="preserve">
-    <value>Mit der API zeigt die Übersicht deine Punkte, die Statistik und die IP-Informationen.</value>
+    <value>Mit der API zeigt die Übersicht deine Punkte und die Statistik.</value>
   </data>
   <data name="Options_ApiConnect.Content" xml:space="preserve">
     <value>Verbinden</value>
@@ -1174,7 +1192,7 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Jetzt bereinigen …</value>
   </data>
   <data name="Infocenter_AppTagline.Text" xml:space="preserve">
-    <value>Hält deinen eBesucher-Surfbetrieb ohne Unterbrechung am Laufen.</value>
+    <value>Startet den Browser für deine eBesucher Surfbar regelmäßig neu.</value>
   </data>
   <data name="Infocenter_CheckUpdates.Text" xml:space="preserve">
     <value>Nach Updates suchen</value>
@@ -1234,6 +1252,6 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Mitwirkende und Lizenzen</value>
   </data>
   <data name="Infocenter_CreditsCard.Description" xml:space="preserve">
-    <value>Entwicklung, Tests und die Quellen der verwendeten Symbole</value>
+    <value>Entwicklung, Tests, Lizenz und die Quellen der Browserlogos</value>
   </data>
 </root>

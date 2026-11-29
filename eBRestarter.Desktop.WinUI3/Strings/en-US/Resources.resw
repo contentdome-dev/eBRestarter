@@ -223,7 +223,7 @@
     <value>Show</value>
   </data>
   <data name="About_eV_Restarter.Text" xml:space="preserve">
-    <value>About eVRestarter</value>
+    <value>About eBRestarter</value>
   </data>
   <data name="AppTitleBar.Title" xml:space="preserve">
     <value>eBRestarter</value>
@@ -598,7 +598,7 @@
     <value>Version:</value>
   </data>
   <data name="AboutDialog.Title" xml:space="preserve">
-    <value>About eVRestarter</value>
+    <value>About eBRestarter</value>
   </data>
   <data name="AboutDialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
@@ -617,6 +617,24 @@
   </data>
   <data name="AboutDialog_AssetsHeader.Text" xml:space="preserve">
     <value>Icons and Assets</value>
+  </data>
+  <data name="AboutDialog_LicenseHeader.Text" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="AboutDialog_LicenseText.Text" xml:space="preserve">
+    <value>eBRestarter is licensed under the Apache License 2.0. The included components have their own licenses. All license texts are in the program folder, and THIRD-PARTY-NOTICES.txt gives an overview.</value>
+  </data>
+  <data name="AboutDialog_LicenseLink.Content" xml:space="preserve">
+    <value>Open the Apache License 2.0</value>
+  </data>
+  <data name="AboutDialog_DisclaimerText.Text" xml:space="preserve">
+    <value>eBRestarter is unofficial software and is not affiliated with eBesucher or TurboAd GmbH.</value>
+  </data>
+  <data name="AboutDialog_AssetsNote.Text" xml:space="preserve">
+    <value>The browser logos are licensed under CC BY 4.0. For this app, their colors were changed and the images were converted to PNG. Browser names and logos are trademarks of their owners and are only used here to identify the browsers.</value>
+  </data>
+  <data name="AboutDialog_AssetsLicenseLink.Content" xml:space="preserve">
+    <value>Open CC BY 4.0</value>
   </data>
   <data name="Options_RestartStatus_None" xml:space="preserve">
     <value>Computer will not restart</value>
@@ -800,7 +818,7 @@ Afterward, use your actual Microsoft account password (not your PIN) for AutoLog
     <value>Why is this extension needed?</value>
   </data>
   <data name="BrowserExtension_WhyNeeded.Message" xml:space="preserve">
-    <value>The Tab Restarter monitors Chrome in the background. If a website freezes, fails to load (e.g., due to network errors), or a set time limit on a page expires, the extension automatically redirects to the defined target URL. This ensures that automated operations never stall and continue running flawlessly without manual intervention.</value>
+    <value>The Tab Restarter monitors Chrome in the background. If a website freezes, fails to load (e.g., due to network errors), or a set time limit on a page expires, the extension automatically redirects to the defined target URL. This is meant to keep the Surfbar from getting stuck. All other tabs in this browser profile are closed.</value>
   </data>
   <data name="BrowserExtension_InstallTitle.Text" xml:space="preserve">
     <value>Installation in Google Chrome</value>
@@ -865,7 +883,7 @@ Do you want to restart now?</value>
     <value>Administrator rights required</value>
   </data>
   <data name="StartupBoostDialog_AdminWarning.Message" xml:space="preserve">
-    <value>Please run the eVRestarter software as Administrator to change this (registry) setting.</value>
+    <value>Please run the eBRestarter software as Administrator to change this (registry) setting.</value>
   </data>
   <data name="API_isNotEnabled" xml:space="preserve">
     <value>Points statistics are not visible because the API is not enabled.</value>
@@ -973,7 +991,7 @@ Do you want to restart now?</value>
     <value>Important note</value>
   </data>
   <data name="RestartWarning.Message" xml:space="preserve">
-    <value>The automatic restart is performed at your own risk. Please be aware that all active applications, background processes, and network connections will be interrupted. The developer assumes no liability for any resulting data loss or aborted operations.</value>
+    <value>The automatic restart closes all running programs, background processes and network connections without asking. Unsaved data may be lost, so save your work in time. Liability is governed by the Apache License 2.0. Your statutory rights are not affected.</value>
   </data>
   <data name="Options_SectionAppearance.Text" xml:space="preserve">
     <value>Appearance</value>
@@ -1018,7 +1036,7 @@ Do you want to restart now?</value>
     <value>eVisitor API</value>
   </data>
   <data name="Options_ApiCard.Description" xml:space="preserve">
-    <value>With the API, the overview shows your points, statistics and IP information.</value>
+    <value>With the API, the overview shows your points and statistics.</value>
   </data>
   <data name="Options_ApiConnect.Content" xml:space="preserve">
     <value>Connect</value>
@@ -1174,7 +1192,7 @@ Do you want to restart now?</value>
     <value>Clean up now …</value>
   </data>
   <data name="Infocenter_AppTagline.Text" xml:space="preserve">
-    <value>Keeps your eVisitor surfing running without interruption.</value>
+    <value>Regularly restarts the browser for your eBesucher Surfbar.</value>
   </data>
   <data name="Infocenter_CheckUpdates.Text" xml:space="preserve">
     <value>Check for updates</value>
@@ -1234,6 +1252,6 @@ Do you want to restart now?</value>
     <value>Contributors and licenses</value>
   </data>
   <data name="Infocenter_CreditsCard.Description" xml:space="preserve">
-    <value>Development, testing and the sources of the icons used</value>
+    <value>Development, testing, license and the sources of the browser logos</value>
   </data>
 </root>

@@ -67,6 +67,15 @@
     <Content Include="Resources\Styles\Themes\DarkTheme.xaml;Resources\Styles\Themes\LightTheme.xaml" CopyToOutputDirectory="Always" />
   </ItemGroup>
 
+  <!--
+    License texts: they have to ship with every copy of the app. They stay next to the exe, even in a
+    single-file publish.
+  -->
+  <ItemGroup>
+    <None Include="..\LICENSE;..\NOTICE;..\THIRD-PARTY-NOTICES.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\licenses\**" LinkBase="licenses" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <PRIResource Update="Strings\en-US\Resources.resw" CopyToOutputDirectory="PreserveNewest" />
     <PRIResource Update="Strings\de-DE\Resources.resw" CopyToOutputDirectory="PreserveNewest" />

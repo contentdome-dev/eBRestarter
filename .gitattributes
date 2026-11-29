@@ -67,3 +67,5 @@
 # line; "architecture-atlas generate" sorts the lines again afterwards.
 ###############################################################################
 docs/architecture/metrics-history.jsonl merge=union
+# Exact copies of the original license texts, so line endings stay as they are.
+/licenses/** -text

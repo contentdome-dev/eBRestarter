@@ -6,6 +6,10 @@
     stay in the individual project files.
   -->
   <PropertyGroup>
+    <!-- Same copyright notice as in NOTICE. The about dialog shows it. -->
+    <Authors>contentdome-dev</Authors>
+    <Copyright>Copyright 2024-2026 contentdome-dev</Copyright>
+
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
