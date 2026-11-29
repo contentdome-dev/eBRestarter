@@ -1,12 +1,17 @@
 # eBRestarter
 
-**A robust, automated orchestration tool for the eBesucher Surfbar, built with Hexagonal (Ports and Adapters) Architecture, DDD principles, and WinUI 3.**
+**An unofficial tool that regularly restarts and cleans up the browser for the eBesucher Surfbar, built with Hexagonal (Ports and Adapters) Architecture, DDD principles, and WinUI 3.**
 
-![eBRestarter Main Window](assets/hero_image.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/uebersicht-dunkel.png">
+  <img src="assets/uebersicht-hell.png" alt="eBRestarter main window with sample data">
+</picture>
+
+For features, requirements, privacy and uninstalling, see the [README](README.md) (in German).
 
 ## Overview
 
-eBRestarter is a desktop application designed to ensure continuous, stable operation of the eBesucher Surfbar by automating browser restarts, managing system resources, and clearing cache/cookies. 
+eBRestarter is a desktop application that aims to keep the eBesucher Surfbar stable. It restarts the browser at set intervals and can clear its cache and cookies on a schedule.
 
 This project was built to demonstrate professional-level competency in modern C# development, showcasing **Clean Architecture**, **Domain-Driven Design (DDD)**, and **SOLID principles** within a Windows desktop environment.
 
@@ -52,7 +57,7 @@ graph LR
 | Project | Responsibility |
 |---|---|
 | `eBRestarter.Core/Domain` | Immutable settings snapshots (`AppConfig`, `BrowserSettings`, `ComputerRestartSettings`, `GeneralSettings`) and domain rules (username policy, cleanup schedule). No dependencies. |
-| `eBRestarter.Core/Application` | Use cases and application services (restarter cycle, cleanup, computer restart, API account, browser catalog, settings store). The ViewModels reach the services through inbound ports (`IInboundPort*`) and inject the use cases directly; everything the application needs from outside goes through outbound ports (`IOutboundPort*`). No OS access. |
+| `eBRestarter.Core/Application` | Use cases and application services (restarter cycle, cleanup, computer restart, API account, browser catalog, settings store). The ViewModels reach the services through inbound ports (`IInboundPort*`) and inject the use cases directly; everything the application needs from outside goes through outbound ports (`IOutboundPort*`). It never accesses processes, files or the registry directly. |
 | `eBRestarter.Infrastructure` | Adapters for the outbound ports: browsers, processes, registry, file system, settings file, eBesucher API, GitHub update, FluentValidation. Also the DI registrations of core and infrastructure. |
 | `eBRestarter.Presentation` | ViewModels and the contracts of the UI services (`IDialogService`, `IUiDispatcher`, `ILocalizationProvider` ...). Targets plain `net11.0` without WinUI, so ViewModels are unit-testable. |
 | `eBRestarter.Desktop.WinUI3` | XAML views and the WinUI implementations of the UI services. `App.xaml.cs` and `BehavioralComponents/Extensions/DependencyInjection/` form the composition root, the only place that references the infrastructure. |
@@ -61,16 +66,16 @@ graph LR
 
 The structure combines two axes:
 
-- **Feature slices on top** (`Api`, `AutoLogon`, `Browsers`, `Cleanup`, `ComputerRestart`, `RestartCycle`, `Settings`, `SystemInfo`, `Update`, plus `Platform` for OS abstractions shared by several features and `Common` for cross-cutting concerns). Everything that belongs to a feature lives in one folder per layer, for example `Core/Application/Browsers` and `Infrastructure/Browsers`.
-- **Classification below**, using the same vocabulary in every slice:
+- **Feature slices on top** (`Api`, `AutoLogon`, `Browsers`, `Cleanup`, `ComputerRestart`, `RestartCycle`, `Settings`, `SystemInfo`, `Update`, plus `Platform` for OS abstractions shared by several features and `Common` for cross-cutting concerns). In the application and the infrastructure, everything that belongs to a feature lives in one folder per layer, for example `Core/Application/Browsers` and `Infrastructure/Browsers`.
+- **Classification below**, using the same vocabulary everywhere. Layers without slices only use the classification:
 
-| Layer | Classification folders inside a feature slice |
+| Layer | Classification folders |
 |---|---|
 | Domain (no slices) | `ValueObjects`, `Services`, `Policies`, `Validators` |
 | Application | `UseCases`, `Ports/Inbound`, `Ports/Outbound`, `BehavioralComponents/{Services,Handlers,Providers,Extensions}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}`, `Attributes` |
 | Infrastructure | `Adapters/Outbound`, `BehavioralComponents/{Clients,Services,Serialization,Validators,Wrappers,...}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
-| Presentation | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers}/Interfaces`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
-| Desktop.WinUI3 | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Wrappers,Behaviors,Extensions}` |
+| Presentation (no slices) | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers}/Interfaces`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
+| Desktop.WinUI3 (no slices) | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Wrappers,Behaviors,Extensions}` |
 
 Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is implemented by `Infrastructure/Browsers/Adapters/Outbound/AdapterChromeBrowserWrapper.cs`; `Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs` returns `Cleanup/ObjectArchetypes/DTOs/DeleteBrowserContentResult`.
 
@@ -78,7 +83,7 @@ Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is i
 
 | Kind | Name | Location | Meaning |
 |---|---|---|---|
-| Inbound port | `IInboundPort*` | `<Feature>.Ports.Inbound` | Entry point of the core, implemented by the application itself and used by the ViewModels. |
+| Inbound port | `IInboundPort*` | `<Feature>.Ports.Inbound` | Entry point of the core, implemented by the application itself and used by the ViewModels or `App`. |
 | Outbound port | `IOutboundPort*` | `<Feature>.Ports.Outbound` | Something the core needs from outside, implemented by an adapter. |
 | Adapter | `Adapter*` | `<Feature>.Adapters.Outbound` (Infrastructure) | Implements one or more outbound ports. |
 | Use case | `*UseCase` | `<Feature>.UseCases` | One user-facing operation. |
@@ -86,12 +91,12 @@ Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is i
 | Behavioral component | `*Service`, `*Handler`, `*Provider`, `*Helper`, `*Wrapper` | `*.BehavioralComponents.Services`, `.Handlers`, `.Providers`, `.Helpers`, `.Wrappers` | A class is named after the kind of its folder. Interfaces are named after the capability they offer (e.g. `IUiDispatcher`, `IProcess`). |
 | Object archetype | any | `*.ObjectArchetypes.*` | Data only (DTOs, enums, models, constants); never depends on use cases, ports, services or adapters. |
 
-These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests.cs` checks them on the compiled assemblies. An interface the infrastructure implements must be named `IOutboundPort*`, an `IInboundPort*` must be implemented by the application, every class implementing an outbound port must be an `Adapter*` in `Adapters/Outbound`, use cases must live in `UseCases`, classes in `BehavioralComponents/Services`, `Handlers`, `Providers`, `Helpers` and `Wrappers` must end with `Service`, `Handler`, `Provider`, `Helper` or `Wrapper`, object archetypes must not depend on behavior, and the domain value objects must be immutable. The WinUI assembly of the desktop project cannot be loaded into the test process, so the naming rule for its behavioral components and the composition-root rule are checked on its sources (`ArchitectureTests/DesktopSources.cs`).
+These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests.cs` checks them on the compiled assemblies. An application interface that the infrastructure implements must be named `IOutboundPort*`, an `IInboundPort*` must be implemented by the application, every class implementing an outbound port must be an `Adapter*` in `Adapters/Outbound`, use cases must live in `UseCases`, classes in `BehavioralComponents/Services`, `Handlers`, `Providers`, `Helpers` and `Wrappers` must end with `Service`, `Handler`, `Provider`, `Helper` or `Wrapper`, object archetypes must not depend on behavior, and the domain value objects must be immutable. The WinUI assembly of the desktop project cannot be loaded into the test process, so the naming rule for its behavioral components and the composition-root rule are checked on its sources (`ArchitectureTests/DesktopSources.cs`).
 
 ### Key decisions
 
 1. **Dedicated browser profile.** eBRestarter starts every browser with its own profile (`--user-data-dir` for Chromium, `-profile` for Firefox) below `%LocalAppData%\Skylar\eBRestarter\BrowserProfiles`. Closing, the running check and the cache/cookie cleanup only affect processes and folders of that profile (processes are identified by their command line). The user's own browser windows and personal profiles are never touched. The browser is first asked to close its window; it is terminated only if it is still running after a grace period.
-2. **One owner for the settings.** `IInboundPortSettingsStore` holds the current immutable `AppConfig`. Every change goes through `Update(config => config with { ... })`, which applies the change to the latest snapshot while holding a lock, so concurrent changes (UI and background cycle) cannot overwrite each other. `Changed` notifies the UI; ViewModels no longer exchange messages to keep each other in sync.
+2. **One owner for the settings.** `IInboundPortSettingsStore` holds the current immutable `AppConfig`. Every change goes through `Update(config => config with { ... })`, which applies the change to the latest snapshot while holding a lock, so concurrent changes (UI and background cycle) cannot overwrite each other. `Changed` notifies the UI, so ViewModels do not exchange messages to keep each other in sync.
 3. **Crash-safe settings file.** The JSON file is written to a temporary file, flushed and swapped in with `File.Replace`, keeping the previous version as `.bak`. A corrupted file falls back to the backup, then to the defaults, and is kept as `.corrupt-<timestamp>` for analysis. The API key is encrypted with DPAPI by a repository decorator.
 4. **No UI text in the core.** Use cases report states and reasons (`RestarterCycleProgress` with `CycleNotice`, `CleanupStage`, `CleanupFailureReason`, `ApiCredentialsCheck`); the ViewModels turn them into localized text. Details of failures go to the log.
 5. **Typed results.** Use cases return C# 15 unions or small result records instead of throwing for expected outcomes (for example `DeleteBrowserContentResult`, `ConfigureAutoLogonResult`).
@@ -168,10 +173,10 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | Type | Fields | Use Cases | Stored in | Possible recipients |
 |---|---|---|---|---|
 | [`ApiCredentials`](eBRestarter.Core/Application/Api/ObjectArchetypes/DTOs/ApiCredentials.cs#L3) | Name: `Username` | `EVisitorAccountService` | – | eBesucher |
-| [`ApiRequest`](eBRestarter.Infrastructure/Api/ObjectArchetypes/Models/ApiRequest.cs#L5) | Name: `Username`; Credentials: `Password` | `EVisitorAccountService`, `ManageApplicationUpdatesUseCase` | – | eBesucher, GitHub Releases |
+| [`ApiRequest`](eBRestarter.Infrastructure/Api/ObjectArchetypes/Models/ApiRequest.cs#L5) – only requests for points and the login check contain the eBesucher user name and API key; update checks on GitHub and IP requests do not | Name: `Username`; Credentials: `Password` | `EVisitorAccountService`, `ManageApplicationUpdatesUseCase` | – | eBesucher, GitHub Releases |
 | [`AppConfig`](eBRestarter.Core/Domain/ValueObjects/AppConfig.cs#L10) – eBesucher user name of the surf account, stored in the settings file | Name: `Username` | `RestarterCycleService`, `SettingsStoreService` | – | – |
-| [`AutoLogonCredentials`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/AutoLogonCredentials.cs#L3) | Name: `Username`; Credentials: `Password` | – | – | – |
-| [`ConfigureAutoLogonRequest`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/ConfigureAutoLogonRequest.cs#L3) | Name: `Username`; Credentials: `Password` | `ConfigureAutoLogonUseCase` | – | – |
+| [`AutoLogonCredentials`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/AutoLogonCredentials.cs#L3) – Windows account from the auto-logon dialog | Name: `Username`; Credentials: `Password` | – | – | – |
+| [`ConfigureAutoLogonRequest`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/ConfigureAutoLogonRequest.cs#L3) – Windows account for the automatic logon, stored in the registry; Windows stores the password as an LSA secret | Name: `Username`; Credentials: `Password` | `ConfigureAutoLogonUseCase` | – | – |
 | [`GeneralSettings`](eBRestarter.Core/Domain/ValueObjects/GeneralSettings.cs#L8) – eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI) | – | `SettingsStoreService` | – | – |
 | [`IpInfoData`](eBRestarter.Core/Application/Api/ObjectArchetypes/DTOs/IpInfoData.cs#L3) | Network data: `IpAddress` | `EVisitorAccountService` | – | eBesucher |
 | [`ManageRestarterCycleRequest`](eBRestarter.Core/Application/RestartCycle/ObjectArchetypes/DTOs/ManageRestarterCycleRequest.cs#L5) | Name: `Username` | `RestarterCycleService` | – | – |
@@ -284,7 +289,7 @@ All 389 checked dependencies between layers point inwards.
 
 | | Inbound adapters | Application | Domain | Outbound adapters |
 |---|---:|---:|---:|---:|
-| **Inbound adapters** | 234 | 134 | 9 | · |
+| **Inbound adapters** | 232 | 134 | 9 | · |
 | **Application** | · | 200 | 7 | · |
 | **Domain** | · | · | 5 | · |
 | **Outbound adapters** | · | 228 | 11 | 105 |
@@ -332,21 +337,19 @@ On GitHub the link shows the source; to view the page, open the file locally in 
 ## Getting Started (Developers)
 
 ### Prerequisites
-- Windows 11 (64-bit) / Windows 10 Version 1809+ (Build 17763+)
+- Windows 11 (64-bit), the only supported and tested system. The technical minimum is Windows 10 version 1809 (build 17763, `TargetPlatformMinVersion`).
 - .NET 11 SDK (11.0.100+)
-- Visual Studio 2026 / Visual Studio 2022 (v17.13+) with Windows App SDK workload
+- Visual Studio 2026 version 18.12 or later with the **WinUI application development** workload. Microsoft does not officially support .NET 11 in earlier versions.
 
-### Hardware Baseline (.NET 11 & ReadyToRun)
-In accordance with the .NET 11 execution baseline (`PERF-AOT-002`), all deployment targets, CI/CD build agents, and developer machines must satisfy the following architectural processor baselines:
-- **x64 (Intel 64 / AMD64):** Minimum baseline **x86-64-v2** (mandatory support for `CMPXCHG16B`, `LAHF-SAHF`, `POPCNT`, `SSE3`, `SSSE3`, `SSE4.1`, `SSE4.2`). Legacy CPUs lacking these instruction sets cannot boot the application (*"The current CPU is missing one or more of the baseline instruction sets"*).
-  - *ReadyToRun (R2R) Acceleration:* Precompiled Windows desktop binaries target **x86-64-v3** (`AVX`, `AVX2`, `BMI1`, `BMI2`, `FMA3`) for near-instant cold starts. On supported x86-64-v2 CPUs lacking AVX2, the runtime gracefully falls back to JIT compilation during startup.
-- **ARM64 (Windows on ARM):** Mandatory support for **LSE** (Large System Extensions / `armv8.1-a+`). Precompiled R2R images target `armv8.2-a + RCPC`. Older ARM64 hardware without LSE is unsupported by .NET 11.
+### Hardware requirements
+.NET 11 needs an x64 CPU that supports **x86-64-v2**, which includes SSE4.2 and POPCNT. Otherwise, the app does not start. Precompiled .NET code (ReadyToRun) can require **x86-64-v3**, which includes AVX2. On CPUs without it, this code is compiled when the app runs, so the app may start more slowly. Releases are built for x64 only. For details, see Microsoft's [hardware requirements for .NET 11](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements).
 
 ### Building the Project
 1. Clone the repository.
 2. Open `eBRestarter.sln` in Visual Studio.
 3. Set `eBRestarter.Desktop.WinUI3` as the startup project.
-4. Build and run (F5).
+4. Select the launch profile **eBRestarter.Desktop.WinUI3 (Unpackaged)**. The app is not packaged, so do not use the **(Package)** profile.
+5. Build and run (F5).
 
 From the command line:
 ```bash
@@ -360,28 +363,61 @@ dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj
 
 The tests are tagged by category (`Unit`, `Integration`, `Architecture`); filter with `--filter "Category=Unit"`.
 
-- **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on nothing, the application neither on infrastructure nor on OS APIs, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. A composition test builds the real DI container with `ValidateOnBuild`.
+- **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on no other layer, the application depends neither on the infrastructure nor on the UI and does not use `Process`, `File`, `Directory` or `Registry`, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. Composition tests build the DI container of the application and the infrastructure with `ValidateOnBuild` and check the dependencies of every ViewModel.
+- **License tests** (`ArchitectureTests/LicenseNoticeTests.cs`) check that every shipped package in the lock file and every browser logo is listed, that the license texts exist and that the copyright in the app matches `NOTICE`. They do not check the .NET version, see [After a package or .NET update](#after-a-package-or-net-update).
 - **ViewModel tests** run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
-- Time-based logic uses `FakeTimeProvider`, the restarter cycle is tested with substituted phase handlers.
+- Tests of time-based logic use `FakeTimeProvider`, and the restarter cycle is tested with substituted phase handlers.
 
 ### Updating the architecture documentation
 
-The section *Architecture* above, its diagrams and the interactive view in `docs/architecture/` are generated from the source code by [ArchitectureAtlas](https://github.com/contentdome-dev/ArchitectureAtlas), configured in `architecture-atlas.json`. Do not edit them by hand; regenerate them after structural changes:
+The section *Architecture* above, its diagrams and the interactive view in `docs/architecture/` are generated from the source code by ArchitectureAtlas, configured in `architecture-atlas.json`. This tool is not publicly available yet. You do not need it to build the app. Do not edit the generated parts by hand. If you have the tool, regenerate them after changes:
 
 ```bash
 architecture-atlas generate   # rewrites the generated section and docs/architecture/
 architecture-atlas check      # fails if the documentation is out of date or a dependency rule is broken
 ```
 
-ArchitectureAtlas is not on nuget.org yet; its README describes how to install it from source.
-
 ## Features
 
 - **Automated Browser Orchestration:** Starts, monitors and closes the surf browser (Chrome, Edge, Brave, Vivaldi, Firefox) in its own profile.
-- **System Cleanup:** Clears cache and cookies of the eBRestarter browser profile on a configurable schedule.
+- **Browser Cleanup:** Clears the cache, cookies and stored website data in the eBRestarter profile of the selected browser, on request or on an optional schedule.
 - **Process Monitoring:** Detects when the surf browser was closed and restarts it after a cooldown.
 - **OS Integration:** Manages Windows Auto-Logon, autostart and scheduled computer restarts.
-- **API Integration & Analytics:** Connects to the eBesucher REST API to fetch and visualize earning statistics, network traffic and IP information.
+- **API Integration & Analytics:** Gets earning statistics and IP information from the eBesucher REST API and displays them. Network traffic comes from the local network interfaces.
+
+## License
+
+eBRestarter is licensed under the [Apache License 2.0](LICENSE). The copyright notice is in [NOTICE](NOTICE) and in `Directory.Build.props`. The about dialog shows it, as required by the Windows SDK license.
+
+Packages and browser logos keep their own licenses. They are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), and the full texts are in [licenses](licenses). The Windows App SDK and Windows SDK files, `coreclr.dll` and `Microsoft.DiaSymReader.Native.amd64.dll` from the .NET runtime, and the Visual C++ Redistributable in the installer are not open source and are covered by Microsoft's license terms. The Apache License does not cover `EVisitorAddOnInfo.png`, which shows the eBesucher add-on.
+
+### After a package or .NET update
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Update-ThirdPartyNotices.ps1
+```
+
+The script copies the license texts from the NuGet cache and rewrites `THIRD-PARTY-NOTICES.txt`. Review the changes before you commit them.
+
+- After a .NET update, publish the app self-contained, run the script and publish again. Also check Microsoft's [license information for .NET on Windows](https://github.com/dotnet/core/blob/main/license-information-windows.md): it lists the .NET files that are not under the MIT license.
+- It stops at a package it does not know, and at a package whose license differs from the list. Check the license of that package first, then update the list in the script.
+- It warns about packages with a preview license that does not allow distribution. Update them before you publish a release.
+- Some packages contain no license text. Their texts in `licenses` come from the source named in the list and have to be updated by hand. In the script, these components are marked with `KeepTexts`.
+
+### Releases
+
+The installer is built with Inno Setup. Its script is not part of this repository. Every release has to meet these requirements:
+
+- **Version:** Increase `AssemblyVersion` and `FileVersion` in the desktop project. Name the release tag after the same version, for example `v2.1.0`. The update function ignores tags like `v2.1.0-beta`.
+- **Self-contained app:** Publish the app self-contained for `win-x64`, so users do not have to install .NET. Publish a normal folder, not a single file. A single-file app would unpack itself at the first start and take up about twice as much space. If you do not use a publish profile, run:
+  ```bash
+  dotnet publish eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -c Release -p:Platform=x64 -p:PublishProfile= -r win-x64 --self-contained
+  ```
+- **License files:** Include `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.txt` and the `licenses` folder. Publishing places them next to the exe. Never distribute the app without them.
+- **Microsoft license terms:** Users have to accept the terms in [dotnet-library](licenses/dotnet-library), [windows-app-sdk](licenses/windows-app-sdk), [windows-sdk](licenses/windows-sdk) and [visual-cpp-redistributable](licenses/visual-cpp-redistributable) before the installation.
+- **Visual C++ runtime:** `SkiaSharp.Views.WinUI.Native.dll` needs it. Only licensed Visual Studio users may distribute `vc_redist.x64.exe`. It has to be at least as new as the MSVC version used to build the native files.
+- **Signature:** The update function only starts files with a valid signature from a certificate that Windows trusts. It deletes all others. Sign the installer and attach it to the GitHub release as the only `.exe` file. Do not attach an `.msi` file, because the update function saves every download as an `.exe` file. The app is still running when Setup starts, so Setup has to ask the user to close it.
+- **Tab Restarter:** Releases do not include the extension yet. The app expects it in the `TabRestarterExtension` folder next to the exe and copies it to `%AppData%` when the options are opened.
 
 ---
-*Disclaimer: eBRestarter is an unofficial tool and is not affiliated with TurboAd GmbH.*
+*Disclaimer: eBRestarter is an unofficial tool and is not affiliated with eBesucher or TurboAd GmbH.*

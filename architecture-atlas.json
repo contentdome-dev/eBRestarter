@@ -12,10 +12,13 @@
   // ArchitectureAtlas does not see the Main method that WinUI generates from App.xaml and would show "no containers".
   "readmeContainers": "none",
 
-  // Types that hold credentials but are skipped as settings classes (suffix Config/Settings).
+  // AppConfig and GeneralSettings would be skipped as settings classes. The other entries only add descriptions.
   "personalData": {
     "types": {
+      "ApiRequest": "only requests for points and the login check contain the eBesucher user name and API key; update checks on GitHub and IP requests do not",
       "AppConfig": "eBesucher user name of the surf account, stored in the settings file",
+      "AutoLogonCredentials": "Windows account from the auto-logon dialog",
+      "ConfigureAutoLogonRequest": "Windows account for the automatic logon, stored in the registry; Windows stores the password as an LSA secret",
       "GeneralSettings": "eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI)"
     }
   },
