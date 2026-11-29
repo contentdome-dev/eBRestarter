@@ -64,6 +64,7 @@
                 Background="Transparent"
                 RequestedTheme="{ThemeResource GeneralRequestedTheme}"
                 Series="{x:Bind ViewModelGeneralOverview.Series, Mode=OneWay}"
+                SizeChanged="Chart_SizeChanged"
                 TooltipPosition="Top"
                 XAxes="{x:Bind ViewModelGeneralOverview.XAxes, Mode=OneWay}"
                 YAxes="{x:Bind ViewModelGeneralOverview.YAxes, Mode=OneWay}" />

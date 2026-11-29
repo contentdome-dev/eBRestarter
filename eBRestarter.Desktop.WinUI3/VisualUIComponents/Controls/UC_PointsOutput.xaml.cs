@@ -53,6 +53,14 @@ public sealed partial class UC_PointsOutput : UserControl
             ToArgb((Color)themeColors[ChartSeparatorColorKey])));
     }
 
+    private void Chart_SizeChanged(object sender, SizeChangedEventArgs eventArgs)
+    {
+        if (eventArgs.NewSize.Width != eventArgs.PreviousSize.Width)
+        {
+            ViewModelGeneralOverview.FitXAxisLabels(eventArgs.NewSize.Width);
+        }
+    }
+
     private void RangeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs eventArgs)
     {
         int selectedIndex = sender.Items.IndexOf(sender.SelectedItem);

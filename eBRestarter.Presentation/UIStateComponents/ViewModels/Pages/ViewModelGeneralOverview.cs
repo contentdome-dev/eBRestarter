@@ -28,12 +28,21 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 {
     private const double AxisTextSize = 12;
     private const double ChartValueChangeEpsilon = 0.0001;
+
+    // Widths in effective pixels; the character width is relative to the text size.
+    private const double XAxisCharacterWidth = 0.55;
+    private const double XAxisLabelGap = 2;
+    private const double XAxisMinimumTextSize = 10;
+    private const double YAxisAreaWidth = 110;
+
     private const int ColumnSeriesCornerRadius = 5;
     private const int DaysPerMonthLabelCount = 31;
     private const int EarningsRefreshTriggerMinute = 5;
     private const int EarningsRefreshTriggerSecond = 0;
+    private const int HourLabelLength = 2;
     private const int InitialHourlyChartSlotCount = 24;
     private const int MidnightHour = 0;
+    private const int XAxisStep = 1;
     private const int YAxisMinStep = 100;
     private const string DateFormatDayMonthYear = "dd.MM.yyyy";
     private const string DateFormatMonthFull = "MMMM";
@@ -232,6 +241,24 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         }
     }
 
+    /// <summary>
+    /// Labels every column of the x-axes. In a narrow chart, the text shrinks first; once it would become too small,
+    /// the chart leaves out labels on its own. The view calls it whenever the width of the chart changes.
+    /// </summary>
+    public void FitXAxisLabels(double chartWidth)
+    {
+        foreach (var axis in _xAxesByPivotIndex.SelectMany(axes => axes).OfType<Axis>())
+        {
+            int columnCount = axis.Labels?.Count ?? InitialHourlyChartSlotCount;
+            int longestLabel = axis.Labels?.Max(label => label.Length) ?? HourLabelLength;
+            double columnWidth = (chartWidth - YAxisAreaWidth) / columnCount;
+            double fittingTextSize = (columnWidth - XAxisLabelGap) / (longestLabel * XAxisCharacterWidth);
+
+            axis.ForceStepToMin = fittingTextSize >= XAxisMinimumTextSize;
+            axis.TextSize = axis.ForceStepToMin ? Math.Min(fittingTextSize, AxisTextSize) : AxisTextSize;
+        }
+    }
+
     [RelayCommand]
     private void GoToAPILogin() => _navigationService.NavigateTo(RouteNameOptions, parameter: 1);
 
@@ -319,11 +346,27 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
         return
         [
-            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisTime) }],
-            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisDay), Labels = dayOfMonthLabels }],
-            [new Axis { TextSize = AxisTextSize, NameTextSize = AxisTextSize, LabelsRotation = 0, ShowSeparatorLines = false, Name = _localization.RetrieveString(KeyChartXAxisMonth), Labels = monthLabels }]
+            [CreateXAxis(KeyChartXAxisTime)],
+            [CreateXAxis(KeyChartXAxisDay, dayOfMonthLabels)],
+            [CreateXAxis(KeyChartXAxisMonth, monthLabels)]
         ];
     }
+
+    /// <summary>
+    /// The forced step labels every column; on its own, the chart leaves out labels even if they fit
+    /// (see <see cref="FitXAxisLabels"/>).
+    /// </summary>
+    private Axis CreateXAxis(string nameKey, string[]? labels = null) => new()
+    {
+        ForceStepToMin = true,
+        Labels = labels,
+        LabelsRotation = 0,
+        MinStep = XAxisStep,
+        Name = _localization.RetrieveString(nameKey),
+        NameTextSize = AxisTextSize,
+        ShowSeparatorLines = false,
+        TextSize = AxisTextSize
+    };
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI background task and timer tick boundary for refreshing overview earnings and IP statistics.")]
     private async Task LoadDataAsync()
