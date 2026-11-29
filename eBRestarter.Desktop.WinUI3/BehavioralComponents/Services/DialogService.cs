@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.UI;
@@ -34,6 +35,9 @@ public sealed class DialogService(
 
     private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
 
+    // WinUI crashes the app if a second ContentDialog opens, so further dialogs wait for their turn.
+    private readonly SemaphoreSlim _dialogGate = new(1, 1);
+
     private XamlRoot XamlRoot => _mainWindowProvider.MainWindow.Content.XamlRoot;
     private ElementTheme CurrentTheme => (_mainWindowProvider.MainWindow.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
@@ -56,8 +60,7 @@ public sealed class DialogService(
                 DefaultButton = ContentDialogButton.Primary
             };
 
-            var result = await dialog.ShowAsync();
-            return result == ContentDialogResult.Primary;
+            return await ShowWhenPossibleAsync(dialog) == ContentDialogResult.Primary;
         }
 
         return false;
@@ -78,7 +81,7 @@ public sealed class DialogService(
             DefaultButton = ContentDialogButton.Close
         };
 
-        await dialog.ShowAsync();
+        await ShowWhenPossibleAsync(dialog);
     }
 
     public async Task<bool> ShowYesNoDialogAsync(
@@ -97,8 +100,7 @@ public sealed class DialogService(
             DefaultButton = ContentDialogButton.Primary
         };
 
-        var result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary;
+        return await ShowWhenPossibleAsync(dialog) == ContentDialogResult.Primary;
     }
 
     public Task ShowAboutDialogAsync() => ShowDialogInternalAsync<AboutDialog>();
@@ -149,7 +151,20 @@ public sealed class DialogService(
         };
 
         configure?.Invoke(dialog);
-        return await dialog.ShowAsync();
+        return await ShowWhenPossibleAsync(dialog);
+    }
+
+    private async Task<ContentDialogResult> ShowWhenPossibleAsync(ContentDialog dialog)
+    {
+        await _dialogGate.WaitAsync();
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            _dialogGate.Release();
+        }
     }
 
     private static object CreateTitleContent(string title, DialogIcon icon)

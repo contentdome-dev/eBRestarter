@@ -26,6 +26,7 @@ public class FirefoxBrowserTests
 
         paths.CacheDirs.ShouldBe([$@"{Profile}\cache2\entries", $@"{Profile}\startupCache"]);
         paths.CookiesDirs.ShouldBe([$@"{Profile}\storage\default"]);
+        paths.CookieFiles.ShouldBe([$@"{Profile}\cookies.sqlite", $@"{Profile}\cookies.sqlite-wal", $@"{Profile}\cookies.sqlite-shm"]);
         paths.ExtensionsDirs.ShouldBe([$@"{Profile}\extensions"]);
     }
 

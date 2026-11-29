@@ -25,6 +25,7 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
 {
 
     private const string Cache2EntriesSubPath = @"cache2\entries";
+    private const string CookieDatabaseFileName = "cookies.sqlite";
     private const string DefaultDisplayName = "Firefox";
     private const string DefaultIconPath = "ms-appx:///Resources/Visuals/Icons/Intersection/fa_firefox.png";
     private const string DefaultProcessName = "firefox";
@@ -42,6 +43,16 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
     private const string ProgramFilesX86EnvVar = "ProgramFiles(x86)";
     private const string StartupCacheFolderName = "startupCache";
     private const string StorageDefaultSubPath = @"storage\default";
+
+    /// <summary>
+    /// The cookie database and its -wal and -shm files, in which SQLite keeps the latest changes.
+    /// </summary>
+    private static readonly string[] CookieFileNames =
+    [
+        CookieDatabaseFileName,
+        $"{CookieDatabaseFileName}-wal",
+        $"{CookieDatabaseFileName}-shm"
+    ];
 
     public override string DisplayName => DefaultDisplayName;
     public override string DownloadUrl => WebLinks.FirefoxDownloadLink;
@@ -134,7 +145,10 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
         List<string> cookiesDirs = [_fileSystemPort.CombinePaths(profileDirectory, StorageDefaultSubPath)];
         List<string> extensionsDirs = [_fileSystemPort.CombinePaths(profileDirectory, ExtensionsFolderName)];
 
-        return new BrowserPaths(cacheDirs, cookiesDirs, extensionsDirs);
+        return new BrowserPaths(cacheDirs, cookiesDirs, extensionsDirs)
+        {
+            CookieFiles = [.. CookieFileNames.Select(fileName => _fileSystemPort.CombinePaths(profileDirectory, fileName))]
+        };
     }
 
     /// <summary>

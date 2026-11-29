@@ -1,0 +1,67 @@
+using NSubstitute;
+using Shouldly;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Browsers.UseCases;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
+
+namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
+
+[Trait("Category", "Unit")]
+public sealed class ViewModelTurnOffEdgeStartupBoostTests
+{
+    private readonly IOutboundPortBrowserFactory _browserFactory = Substitute.For<IOutboundPortBrowserFactory>();
+    private readonly IClipboardService _clipboard = Substitute.For<IClipboardService>();
+    private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
+
+    public ViewModelTurnOffEdgeStartupBoostTests()
+    {
+        _localization.RetrieveString("StartupBoostDialog_CopyMessage").Returns("Link copied!");
+        _localization.RetrieveString("Addon_BrowserNotInstalled").Returns("{0} is not installed");
+    }
+
+    private ViewModelTurnOffEdgeStartupBoost Create(bool isEdgeInstalled)
+    {
+        _browserFactory.Create(BrowserType.Edge).IsInstalled.Returns(isEdgeInstalled);
+
+        return new ViewModelTurnOffEdgeStartupBoost(
+            _clipboard,
+            _localization,
+            new ToggleEdgeStartupBoostUseCase(
+                _browserFactory,
+                Substitute.For<IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase>>(),
+                Substitute.For<IOutboundPortBrowserConfigRepository>(),
+                Substitute.For<IOutboundPortSystemInfoProvider>()));
+    }
+
+    [Fact]
+    public void CopyLink_ShouldCopyTheLinkAndConfirmItInTheOpenDialog()
+    {
+        var sut = Create(isEdgeInstalled: true);
+
+        sut.CopyLinkCommand.Execute(null);
+
+        _clipboard.Received(1).SetText("edge://settings/?search=Startup-Boost");
+        sut.IsInfoBarOpen.ShouldBeTrue();
+        sut.InfoBarSeverity.ShouldBe(NoticeSeverity.Success);
+        sut.InfoBarMessage.ShouldBe("Link copied!");
+    }
+
+    [Fact]
+    public void CopyLink_ShouldOnlyShowAnError_WhenEdgeIsNotInstalled()
+    {
+        var sut = Create(isEdgeInstalled: false);
+
+        sut.CopyLinkCommand.Execute(null);
+
+        _clipboard.DidNotReceiveWithAnyArgs().SetText(default!);
+        sut.IsInfoBarOpen.ShouldBeTrue();
+        sut.InfoBarSeverity.ShouldBe(NoticeSeverity.Error);
+        sut.InfoBarMessage.ShouldBe("Microsoft Edge is not installed");
+    }
+}

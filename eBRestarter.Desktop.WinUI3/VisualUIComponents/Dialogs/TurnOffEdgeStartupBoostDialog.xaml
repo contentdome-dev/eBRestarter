@@ -18,7 +18,11 @@
     <Grid MaxWidth="500">
         <StackPanel Spacing="20">
 
-            <StackPanel Orientation="Horizontal" Spacing="15">
+            <Grid ColumnSpacing="15">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
                 <Image
                     Width="48"
                     Height="48"
@@ -26,10 +30,11 @@
                     Source="ms-appx:///Resources/Visuals/Icons/Intersection/fa_edge.png" />
                 <TextBlock
                     x:Uid="StartupBoostDialog_InfoText"
+                    Grid.Column="1"
                     VerticalAlignment="Center"
                     Style="{StaticResource BodyTextBlockStyle}"
                     TextWrapping="Wrap" />
-            </StackPanel>
+            </Grid>
 
             <MenuFlyoutSeparator />
 
@@ -71,14 +76,6 @@
                     IsOpen="{x:Bind ViewModel.IsNotAdministrator, Mode=OneWay}"
                     Severity="Warning" />
 
-                <InfoBar
-                    Margin="0,10,0,0"
-                    IsClosable="True"
-                    IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=TwoWay}"
-                    Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
-                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay, Converter={StaticResource NoticeSeverityConverter}}"
-                    Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}" />
-
             </StackPanel>
 
             <StackPanel Padding="10" Spacing="10">
@@ -105,9 +102,18 @@
                 <Button
                     x:Uid="StartupBoostDialog_BtnCopy"
                     HorizontalAlignment="Stretch"
-                    Command="{x:Bind ViewModel.CopyAndOpenEdgeCommand}" />
+                    Command="{x:Bind ViewModel.CopyLinkCommand}" />
 
             </StackPanel>
+
+            <!--  Result of both options. A second dialog cannot open while this one is open.  -->
+            <InfoBar
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=TwoWay}"
+                Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
+                Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay, Converter={StaticResource NoticeSeverityConverter}}"
+                Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}" />
 
         </StackPanel>
     </Grid>

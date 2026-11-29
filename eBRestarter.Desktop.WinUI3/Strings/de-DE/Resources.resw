@@ -235,19 +235,19 @@
     <value>Englisch</value>
   </data>
   <data name="RestartOption_0" xml:space="preserve">
-    <value>Computer nicht neustarten</value>
+    <value>Computer nicht neu starten</value>
   </data>
   <data name="RestartOption_1" xml:space="preserve">
-    <value>Computer jeden Tag neustarten</value>
+    <value>Computer jeden Tag neu starten</value>
   </data>
   <data name="RestartOption_3" xml:space="preserve">
-    <value>Computer alle 3 Tage neustarten</value>
+    <value>Computer alle 3 Tage neu starten</value>
   </data>
   <data name="RestartOption_7" xml:space="preserve">
-    <value>Computer alle 7 Tage neustarten</value>
+    <value>Computer alle 7 Tage neu starten</value>
   </data>
   <data name="RestartOption_14" xml:space="preserve">
-    <value>Computer alle 14 Tage neustarten</value>
+    <value>Computer alle 14 Tage neu starten</value>
   </data>
   <data name="BrowserCacheOption_0" xml:space="preserve">
     <value>Cache und Cookies nicht löschen</value>
@@ -385,7 +385,7 @@
     <value>Bereinigung abgeschlossen.</value>
   </data>
   <data name="Cleanup_Failed" xml:space="preserve">
-    <value>Bereinigung fehlgeschlagen. Überprüfen Sie das Anwendungsprotokoll für Details.</value>
+    <value>Bereinigung fehlgeschlagen. Details stehen im Protokoll.</value>
   </data>
   <data name="Cleanup_FileError" xml:space="preserve">
     <value>Browser-Bereinigung aufgrund eines Dateizugriffsfehlers fehlgeschlagen.</value>
@@ -427,7 +427,7 @@
     <value>Ja, beenden &amp; löschen</value>
   </data>
   <data name="DeleteDialog.Title" xml:space="preserve">
-    <value>Browser Daten bereinigen</value>
+    <value>Browserdaten bereinigen</value>
   </data>
   <data name="DeleteDialog_BtnAbort.Content" xml:space="preserve">
     <value>Abbrechen</value>
@@ -463,7 +463,7 @@
     <value>Browser fehlt</value>
   </data>
   <data name="InstallAddOnDialog.Title" xml:space="preserve">
-    <value>Ebesucher Add-on verwalten</value>
+    <value>eBesucher-Add-on verwalten</value>
   </data>
   <data name="InstallAddOnDialog.CloseButtonText" xml:space="preserve">
     <value>Schließen</value>
@@ -493,25 +493,25 @@
     <value>Benutzername</value>
   </data>
   <data name="AutoLogon_InputUser.PlaceholderText" xml:space="preserve">
-    <value>Nutzername eingeben</value>
+    <value>Benutzername eingeben</value>
   </data>
   <data name="AutoLogon_InputDomain.Header" xml:space="preserve">
-    <value>Domäne (Optional)</value>
+    <value>Domäne (optional)</value>
   </data>
   <data name="AutoLogon_InputDomain.PlaceholderText" xml:space="preserve">
-    <value>Leer lassen für lokalen User</value>
+    <value>Bei einem lokalen Konto leer lassen</value>
   </data>
   <data name="AutoLogon_InputPassword.Header" xml:space="preserve">
     <value>Kennwort</value>
   </data>
   <data name="AutoLogon_InputPassword.PlaceholderText" xml:space="preserve">
-    <value>Windows Kennwort eingeben</value>
+    <value>Windows-Kennwort eingeben</value>
   </data>
   <data name="AutoLogon_AdminWarning.Title" xml:space="preserve">
     <value>Administratorrechte erforderlich</value>
   </data>
   <data name="AutoLogon_AdminWarning.Message" xml:space="preserve">
-    <value>Die kennwortlose Anmeldung (Windows Hello) ist aktiv. Um AutoLogon zu aktivieren, starten Sie die Anwendung bitte als Administrator.</value>
+    <value>Die kennwortlose Anmeldung (Windows Hello) ist aktiv. Um AutoLogon zu aktivieren, starte eBRestarter bitte als Administrator.</value>
   </data>
   <data name="AutoLogon_DisablePasswordless.Content" xml:space="preserve">
     <value>Kennwortlose Anmeldung (Windows Hello) deaktivieren, um AutoLogon zu erlauben</value>
@@ -538,25 +538,25 @@
     <value>Fehler: Die Datei hat ein falsches Format.</value>
   </data>
   <data name="ActivateApiDialog.Title" xml:space="preserve">
-    <value>API Zugang aktivieren</value>
+    <value>API-Zugang aktivieren</value>
   </data>
   <data name="ActivateApiDialog.CloseButtonText" xml:space="preserve">
     <value>Schließen</value>
   </data>
   <data name="ActivateApiDialog_Header.Text" xml:space="preserve">
-    <value>Eingabe der API Zugangsdaten</value>
+    <value>Eingabe der API-Zugangsdaten</value>
   </data>
   <data name="ActivateApiDialog_Username.Header" xml:space="preserve">
     <value>Nutzername</value>
   </data>
   <data name="ActivateApiDialog_Username.PlaceholderText" xml:space="preserve">
-    <value>eBesucher Nutzername</value>
+    <value>eBesucher-Nutzername</value>
   </data>
   <data name="ActivateApiDialog_ApiKey.Header" xml:space="preserve">
-    <value>API Schlüssel</value>
+    <value>API-Schlüssel</value>
   </data>
   <data name="ActivateApiDialog_ApiKey.PlaceholderText" xml:space="preserve">
-    <value>Ihr API Key</value>
+    <value>Dein API-Schlüssel</value>
   </data>
   <data name="ActivateApiDialog_SubmitBtn.Content" xml:space="preserve">
     <value>Aktivieren</value>
@@ -610,7 +610,7 @@
     <value>Credits</value>
   </data>
   <data name="AboutDialog_DevRole.Text" xml:space="preserve">
-    <value>Fullstack Entwicklung</value>
+    <value>Fullstack-Entwicklung</value>
   </data>
   <data name="AboutDialog_DevName.Text" xml:space="preserve">
     <value>contentdome-dev</value>
@@ -637,19 +637,19 @@
     <value>CC BY 4.0 öffnen</value>
   </data>
   <data name="Options_RestartStatus_None" xml:space="preserve">
-    <value>Computer wird nicht neugestartet</value>
+    <value>Computer wird nicht neu gestartet</value>
   </data>
   <data name="Options_RestartStatus_Scheduled" xml:space="preserve">
-    <value>Computer wird am {0} um {1} Uhr neugestartet</value>
+    <value>Computer wird am {0} um {1} Uhr neu gestartet</value>
   </data>
   <data name="Options_UpdateAvailable" xml:space="preserve">
     <value>Version {0} verfügbar!</value>
   </data>
   <data name="Options_RemoveCreds_Title" xml:space="preserve">
-    <value>API Zugang</value>
+    <value>API-Zugang</value>
   </data>
   <data name="Options_RemoveCreds_Message" xml:space="preserve">
-    <value>Deine API Zugangsdaten wurden entfernt.</value>
+    <value>Deine API-Zugangsdaten wurden entfernt.</value>
   </data>
   <data name="Options_AutoLogon_Deactivated" xml:space="preserve">
     <value>Die automatische Anmeldung wurde deaktiviert.</value>
@@ -694,19 +694,19 @@
     <value>Schließen</value>
   </data>
   <data name="AddOnInfo_HeaderMain.Text" xml:space="preserve">
-    <value>Info zum eBesucher Add-on</value>
+    <value>Info zum eBesucher-Add-on</value>
   </data>
   <data name="AddOnInfo_BodyMain.Text" xml:space="preserve">
-    <value>Du musst zwingend das eBesucher Add-on installieren, damit die Surfbar automatisch mit deinem Nutzernamen startet. Ohne die Installation startet die Surfbar nicht automatisch, wenn der Restarter aktiv ist.</value>
+    <value>Du musst zwingend das eBesucher-Add-on installieren, damit die Surfbar automatisch mit deinem Nutzernamen startet. Ohne die Installation startet die Surfbar nicht automatisch, wenn der Restarter aktiv ist.</value>
   </data>
   <data name="AddOnInfo_HeaderSettings.Text" xml:space="preserve">
-    <value>Add-on Einstellungen</value>
+    <value>Add-on-Einstellungen</value>
   </data>
   <data name="AddOnInfo_BodySettings.Text" xml:space="preserve">
     <value>Wenn du magst, setze ein Häkchen bei der Privatsphäre und gib im Add-on deinen Nutzernamen ein (keine Pflicht).</value>
   </data>
   <data name="StartupBoostDialog.Title" xml:space="preserve">
-    <value>Edge Startup-Boost deaktivieren</value>
+    <value>Startup-Boost von Edge deaktivieren</value>
   </data>
   <data name="StartupBoostDialog_BtnAuto" xml:space="preserve">
     <value>Jetzt deaktivieren</value>
@@ -715,7 +715,7 @@
     <value>edge://settings/?search=Startup-Boost</value>
   </data>
   <data name="StartupBoostDialog_BtnCopy.Content" xml:space="preserve">
-    <value>Link kopieren &amp; Edge öffnen</value>
+    <value>Link kopieren</value>
   </data>
   <data name="StartupBoostDialog_SuccessTitle" xml:space="preserve">
     <value>Erfolg</value>
@@ -727,7 +727,7 @@
     <value>Link kopiert! Füge ihn in Edge ein, um die Einstellung zu finden.</value>
   </data>
   <data name="StartupBoostDialog_SwitchStatus.Header" xml:space="preserve">
-    <value>Startup Boost Status</value>
+    <value>Status von Startup-Boost</value>
   </data>
   <data name="StartupBoostDialog_SwitchStatus.OnContent" xml:space="preserve">
     <value>Aktiviert</value>
@@ -763,7 +763,7 @@
     <value>Nutzername</value>
   </data>
   <data name="Task_NoUsernameFound" xml:space="preserve">
-    <value>Du hast keinen Nutzernamen eingetragen, bitte trage einen Nutzernamen, damit du den Restarter nutzen kannst.</value>
+    <value>Du hast keinen Nutzernamen eingetragen. Bitte trage einen Nutzernamen ein, damit du den Restarter nutzen kannst.</value>
   </data>
   <data name="Options_AutoLogon_Success" xml:space="preserve">
     <value>Autologin erfolgreich!</value>
@@ -785,7 +785,11 @@ Nutze anschließend für den AutoLogon dein echtes Microsoft-Passwort (nicht dei
     <value>Update verfügbar</value>
   </data>
   <data name="Options_UpdatePrompt_Message" xml:space="preserve">
-    <value>{0}\n\nMöchten Sie die neue Version jetzt herunterladen und installieren?\nDas Programm wird dafür automatisch neu gestartet.</value>
+    <value>{0}
+
+Möchtest du die neue Version jetzt herunterladen und installieren?
+
+Das Setup fordert dich auf, eBRestarter zu schließen. Starte die App nach der Installation wieder.</value>
   </data>
   <data name="Options_UpdateNoUpdate_Title" xml:space="preserve">
     <value>Kein Update</value>
@@ -842,7 +846,7 @@ Nutze anschließend für den AutoLogon dein echtes Microsoft-Passwort (nicht dei
     <value>Erweiterungs-Ordner öffnen</value>
   </data>
   <data name="BrowserExtension_ConfigTitle.Text" xml:space="preserve">
-    <value>Konfiguration (config.json)</value>
+    <value>Konfiguration</value>
   </data>
   <data name="BrowserExtension_BtnSave.Content" xml:space="preserve">
     <value>Konfiguration speichern</value>
@@ -868,7 +872,7 @@ Nutze anschließend für den AutoLogon dein echtes Microsoft-Passwort (nicht dei
   <data name="Options_LanguageChanged_Restart_Message" xml:space="preserve">
     <value>Die Sprache wurde geändert. Damit alle Texte aktualisiert werden, muss die Anwendung neu gestartet werden.
 
-Möchten Sie die Anwendung jetzt neu starten?</value>
+Möchtest du die Anwendung jetzt neu starten?</value>
   </data>
   <data name="Options_ExtensionFolderOpenError_Title" xml:space="preserve">
     <value>Ordner konnte nicht geöffnet werden</value>
@@ -880,13 +884,13 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Die Anfrage hat das Zeitlimit Überschritten</value>
   </data>
   <data name="StartupBoostDialog_AdminWarning.Title" xml:space="preserve">
-    <value>Administrator-Rechte erforderlich</value>
+    <value>Administratorrechte erforderlich</value>
   </data>
   <data name="StartupBoostDialog_AdminWarning.Message" xml:space="preserve">
-    <value>Bitte starte die eBRestarter Software als Administrator, um diese Einstellung (Registry) ändern zu können.</value>
+    <value>Bitte starte eBRestarter als Administrator, um diese Einstellung (Registry) ändern zu können.</value>
   </data>
   <data name="API_isNotEnabled" xml:space="preserve">
-    <value>Punkte Statistik nicht sichtbar, da API nicht aktiviert ist.</value>
+    <value>Die Punktestatistik ist nicht sichtbar, weil die API nicht aktiviert ist.</value>
   </data>
   <data name="AboutDialog_QARole.Text" xml:space="preserve">
     <value>Qualitätssicherung</value>
@@ -928,7 +932,7 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Die Einstellung konnte nicht geändert werden. Details stehen im Protokoll.</value>
   </data>
   <data name="Options_AdminRequired" xml:space="preserve">
-    <value>Für diese Aktion sind Administratorrechte erforderlich. Bitte starten Sie die Anwendung als Administrator.</value>
+    <value>Für diese Aktion sind Administratorrechte erforderlich. Bitte starte eBRestarter als Administrator.</value>
   </data>
   <data name="General_UnexpectedErrorSeeLog" xml:space="preserve">
     <value>Ein unerwarteter Fehler ist aufgetreten. Details stehen im Protokoll.</value>
@@ -1174,10 +1178,10 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
     <value>Geschlossenen Browser erkennen</value>
   </data>
   <data name="Automation_EdgeHint.Message" xml:space="preserve">
-    <value>Mit Microsoft Edge funktioniert das nur ohne Startboost.</value>
+    <value>Mit Microsoft Edge funktioniert das nur ohne Startup-Boost.</value>
   </data>
   <data name="Automation_EdgeHintAction.Content" xml:space="preserve">
-    <value>Startboost ausschalten</value>
+    <value>Startup-Boost ausschalten</value>
   </data>
   <data name="Dashlet_CleanupTitle.Text" xml:space="preserve">
     <value>Browserdaten bereinigen</value>
@@ -1253,5 +1257,11 @@ Möchten Sie die Anwendung jetzt neu starten?</value>
   </data>
   <data name="Infocenter_CreditsCard.Description" xml:space="preserve">
     <value>Entwicklung, Tests, Lizenz und die Quellen der Browserlogos</value>
+  </data>
+  <data name="Startup_SchedulerError_Title" xml:space="preserve">
+    <value>Fehler beim Start</value>
+  </data>
+  <data name="Startup_SchedulerError_Message" xml:space="preserve">
+    <value>Der geplante PC-Neustart ist nicht verfügbar, der PC wird nicht automatisch neu gestartet. Details stehen im Protokoll.</value>
   </data>
 </root>

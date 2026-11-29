@@ -41,6 +41,23 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
                 "Password123");
         }
 
+        [Theory]
+        [InlineData("")]
+        [InlineData("  ")]
+        public void ValidateCredentials_ShouldUseMachineContext_WhenDomainIsEmpty(string domain)
+        {
+            var mockAdService = Substitute.For<IOutboundPortActiveDirectoryProvider>();
+            mockAdService
+                .ValidateCredentials(DirectoryContextScope.Machine, domain, "TestUser", "Password123")
+                .Returns(true);
+
+            var useCase = new AdapterWindowsCredentialValidationProvider(
+                mockAdService,
+                new FakeLogger<AdapterWindowsCredentialValidationProvider>());
+
+            useCase.ValidateCredentials("TestUser", domain, "Password123").ShouldBeTrue();
+        }
+
         [Fact]
         public void ValidateCredentials_ShouldUseDomainContext_WhenDomainIsDifferentFromMachineName()
         {

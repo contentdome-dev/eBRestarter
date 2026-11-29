@@ -32,6 +32,7 @@ public class ConfigureAutoLogonUseCaseTests
         _mockValidator = Substitute.For<IOutboundPortApplicationValidator<ConfigureAutoLogonRequest>>();
 
         _mockValidator.Validate(Arg.Any<ConfigureAutoLogonRequest>()).Returns(ValidationResult.Success());
+        _mockSystemInfoPort.IsUserAdministrator().Returns(true);
 
         _sut = new ConfigureAutoLogonUseCase(
             _mockAutoLogonPort,
@@ -69,23 +70,25 @@ public class ConfigureAutoLogonUseCaseTests
         _mockAutoLogonPort.Received(1).DisableAutoLogon();
     }
 
-    [Fact]
-    public void Execute_ShouldReturnAdminRequired_WhenDeactivateRestorePasswordlessAndUserIsNotAdmin()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Execute_ShouldReturnAdminRequiredAndChangeNothing_WhenUserIsNotAdmin(bool isDeactivateAction)
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true, RestorePasswordlessMode: true);
+        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: isDeactivateAction, Username: "user", Password: "pass");
         _mockSystemInfoPort.IsUserAdministrator().Returns(false);
 
         var outcome = _sut.Execute(request);
 
         (outcome is AutoLogonAdminRequired).ShouldBeTrue();
-        _mockAutoLogonPort.DidNotReceive().DisableAutoLogon();
+        _mockAutoLogonPort.ReceivedCalls().ShouldBeEmpty();
+        _mockCredentialValidationPort.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
-    public void Execute_ShouldRestorePasswordlessAndDeactivate_WhenUserIsAdmin()
+    public void Execute_ShouldRestorePasswordlessAndDeactivate_WhenRequested()
     {
         var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true, RestorePasswordlessMode: true);
-        _mockSystemInfoPort.IsUserAdministrator().Returns(true);
 
         var outcome = _sut.Execute(request);
 
@@ -108,21 +111,6 @@ public class ConfigureAutoLogonUseCaseTests
 
         (outcome is AutoLogonWindowsHelloBlockActive).ShouldBeTrue();
         _mockCredentialValidationPort.DidNotReceive().ValidateCredentials(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
-    }
-
-    [Fact]
-    public void Execute_ShouldReturnAdminRequired_WhenActivationDisablesPasswordlessAndUserIsNotAdmin()
-    {
-        var request = new ConfigureAutoLogonRequest(
-            IsDeactivateAction: false,
-            DisablePasswordlessMode: true,
-            Username: "user",
-            Password: "pass");
-        _mockSystemInfoPort.IsUserAdministrator().Returns(false);
-
-        var outcome = _sut.Execute(request);
-
-        (outcome is AutoLogonAdminRequired).ShouldBeTrue();
     }
 
     [Fact]

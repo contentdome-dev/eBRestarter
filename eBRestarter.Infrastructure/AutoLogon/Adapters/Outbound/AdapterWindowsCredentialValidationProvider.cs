@@ -26,9 +26,10 @@ public sealed class AdapterWindowsCredentialValidationProvider(
         ArgumentNullException.ThrowIfNull(username);
         ArgumentNullException.ThrowIfNull(password);
 
-        var contextScope = !string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
-            ? DirectoryContextScope.Domain
-            : DirectoryContextScope.Machine;
+        // For a local account, the dialog says to leave the domain empty.
+        var contextScope = string.IsNullOrWhiteSpace(domain) || string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            ? DirectoryContextScope.Machine
+            : DirectoryContextScope.Domain;
 
         try
         {

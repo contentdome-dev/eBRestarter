@@ -148,7 +148,7 @@
     <value>Browser cleanup</value>
   </data>
   <data name="RegisterWitheVisitor.Content" xml:space="preserve">
-    <value>Register with eVisitor</value>
+    <value>Register with eBesucher</value>
   </data>
   <data name="Do_not_delete_cache_and_cookies.Text" xml:space="preserve">
     <value>Do not delete cache and cookies</value>
@@ -463,7 +463,7 @@
     <value>Browser missing</value>
   </data>
   <data name="InstallAddOnDialog.Title" xml:space="preserve">
-    <value>Manage eVisitor Add-on</value>
+    <value>Manage eBesucher Add-on</value>
   </data>
   <data name="InstallAddOnDialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
@@ -550,7 +550,7 @@
     <value>Username</value>
   </data>
   <data name="ActivateApiDialog_Username.PlaceholderText" xml:space="preserve">
-    <value>eVisitor Username</value>
+    <value>eBesucher Username</value>
   </data>
   <data name="ActivateApiDialog_ApiKey.Header" xml:space="preserve">
     <value>API Key</value>
@@ -694,10 +694,10 @@
     <value>Close</value>
   </data>
   <data name="AddOnInfo_HeaderMain.Text" xml:space="preserve">
-    <value>eVisitor Add-on Information</value>
+    <value>eBesucher Add-on Information</value>
   </data>
   <data name="AddOnInfo_BodyMain.Text" xml:space="preserve">
-    <value>You must install the eBesucher Add-on for the surfbar to start automatically with your username. Without it, the surfbar will not start automatically when the restarter is active.</value>
+    <value>You must install the eBesucher Add-on for the Surfbar to start automatically with your username. Without it, the Surfbar will not start automatically when the restarter is active.</value>
   </data>
   <data name="AddOnInfo_HeaderSettings.Text" xml:space="preserve">
     <value>Add-on Settings</value>
@@ -715,7 +715,7 @@
     <value>edge://settings/?search=Startup-Boost</value>
   </data>
   <data name="StartupBoostDialog_BtnCopy.Content" xml:space="preserve">
-    <value>Copy Link &amp; Open Edge</value>
+    <value>Copy Link</value>
   </data>
   <data name="StartupBoostDialog_SuccessTitle" xml:space="preserve">
     <value>Success</value>
@@ -785,7 +785,11 @@ Afterward, use your actual Microsoft account password (not your PIN) for AutoLog
     <value>Update available</value>
   </data>
   <data name="Options_UpdatePrompt_Message" xml:space="preserve">
-    <value>{0}\n\nWould you like to download and install the new version now?\nThe application will restart automatically for this process.</value>
+    <value>{0}
+
+Would you like to download and install the new version now?
+
+Setup will ask you to close eBRestarter. Start the app again after the installation.</value>
   </data>
   <data name="Options_UpdateNoUpdate_Title" xml:space="preserve">
     <value>No update</value>
@@ -842,7 +846,7 @@ Afterward, use your actual Microsoft account password (not your PIN) for AutoLog
     <value>Open extension folder</value>
   </data>
   <data name="BrowserExtension_ConfigTitle.Text" xml:space="preserve">
-    <value>Configuration (config.json)</value>
+    <value>Configuration</value>
   </data>
   <data name="BrowserExtension_BtnSave.Content" xml:space="preserve">
     <value>Save configuration</value>
@@ -883,7 +887,7 @@ Do you want to restart now?</value>
     <value>Administrator rights required</value>
   </data>
   <data name="StartupBoostDialog_AdminWarning.Message" xml:space="preserve">
-    <value>Please run the eBRestarter software as Administrator to change this (registry) setting.</value>
+    <value>Please run eBRestarter as administrator to change this (registry) setting.</value>
   </data>
   <data name="API_isNotEnabled" xml:space="preserve">
     <value>Points statistics are not visible because the API is not enabled.</value>
@@ -1033,7 +1037,7 @@ Do you want to restart now?</value>
     <value>Connection</value>
   </data>
   <data name="Options_ApiCard.Header" xml:space="preserve">
-    <value>eVisitor API</value>
+    <value>eBesucher API</value>
   </data>
   <data name="Options_ApiCard.Description" xml:space="preserve">
     <value>With the API, the overview shows your points and statistics.</value>
@@ -1057,7 +1061,7 @@ Do you want to restart now?</value>
     <value>Target URL</value>
   </data>
   <data name="BrowserExtension_TargetUrlCard.Description" xml:space="preserve">
-    <value>Your personal surfbar; it follows from your eVisitor user name.</value>
+    <value>Your personal Surfbar; it follows from your eBesucher user name.</value>
   </data>
   <data name="BrowserExtension_WaitTimeCard.Header" xml:space="preserve">
     <value>Waiting time until redirection</value>
@@ -1087,7 +1091,7 @@ Do you want to restart now?</value>
     <value>Cancel</value>
   </data>
   <data name="Dashlet_AddOnTitle.Text" xml:space="preserve">
-    <value>eVisitor add-on</value>
+    <value>eBesucher add-on</value>
   </data>
   <data name="Dashlet_AddOnDescription.Text" xml:space="preserve">
     <value>Sets up the add-on in your browsers.</value>
@@ -1096,10 +1100,10 @@ Do you want to restart now?</value>
     <value>Install add-on</value>
   </data>
   <data name="Dashlet_AccountTitle.Text" xml:space="preserve">
-    <value>eVisitor account</value>
+    <value>eBesucher account</value>
   </data>
   <data name="Dashlet_AccountSubtitle.Text" xml:space="preserve">
-    <value>Your user name for the surfbar</value>
+    <value>Your user name for the Surfbar</value>
   </data>
   <data name="Dashlet_AccountSaved.Text" xml:space="preserve">
     <value>Saved</value>
@@ -1253,5 +1257,11 @@ Do you want to restart now?</value>
   </data>
   <data name="Infocenter_CreditsCard.Description" xml:space="preserve">
     <value>Development, testing, license and the sources of the browser logos</value>
+  </data>
+  <data name="Startup_SchedulerError_Title" xml:space="preserve">
+    <value>Startup error</value>
+  </data>
+  <data name="Startup_SchedulerError_Message" xml:space="preserve">
+    <value>The scheduled PC restart is not available, so the PC will not restart automatically. See the log for details.</value>
   </data>
 </root>

@@ -93,6 +93,14 @@ public sealed class DeleteBrowserContentUseCase(
 
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (request.DeleteCookies)
+            {
+                foreach (string cookieFile in browserPaths.CookieFiles)
+                {
+                    _fileDeletionService.DeleteSingleFile(cookieFile);
+                }
+            }
+
             progress.Report(new DeleteBrowserContentProgress(CleanupStage.Finished, totalSteps, totalSteps));
 
             return new DeleteBrowserContentSuccess();

@@ -22,6 +22,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
     [Trait("Category", "Integration")]
     public class RestSharpClientAdapterTests : IDisposable
     {
+        // On a cold start, the first request can take more than 5 seconds. The timeout tests use their own values.
+        private const int RequestTimeoutSeconds = 30;
+
         private readonly FakeLogger<RestSharpClient> _loggerMock;
         private readonly RestSharpClient _sut;
         private readonly WireMockServer _server;
@@ -48,7 +51,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var requestModel = new ApiRequest
             {
                 Url = $"{_server.Urls[0]}/test",
-                TimeoutSeconds = 5
+                TimeoutSeconds = RequestTimeoutSeconds
             };
 
             var result = await _sut.ExecuteGetAsync(requestModel);
@@ -67,7 +70,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithHeader("X-Ratelimit-Remaining", "5")
                        .WithBody("OK"));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/ratelimit", TimeoutSeconds = 5 };
+            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/ratelimit", TimeoutSeconds = RequestTimeoutSeconds };
 
             var result = await _sut.ExecuteGetAsync(requestModel);
 
@@ -81,7 +84,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/unauthorized").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(401));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/unauthorized", TimeoutSeconds = 5 };
+            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/unauthorized", TimeoutSeconds = RequestTimeoutSeconds };
 
             var result = await _sut.ExecuteGetAsync(requestModel);
 
@@ -104,7 +107,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var requestModel = new ApiRequest
             {
                 Url = $"{_server.Urls[0]}/auth",
-                TimeoutSeconds = 5,
+                TimeoutSeconds = RequestTimeoutSeconds,
                 Username = "user",
                 Password = "pass"
             };
@@ -139,7 +142,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var requestModel = new ApiRequest
             {
                 Url = $"{_server.Urls[0]}/cancelled-test",
-                TimeoutSeconds = 5
+                TimeoutSeconds = RequestTimeoutSeconds
             };
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sut.ExecuteGetAsync(requestModel, cts.Token));
@@ -172,7 +175,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/sync-test").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(200).WithBody("Sync Content"));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/sync-test", TimeoutSeconds = 5 };
+            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/sync-test", TimeoutSeconds = RequestTimeoutSeconds };
 
             var result = _sut.ExecuteGet(requestModel);
 
@@ -200,7 +203,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             });
 
             using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
-            var request = new ApiRequest { Url = $"{_server.Urls[0]}/rate-test", TimeoutSeconds = 5 };
+            var request = new ApiRequest { Url = $"{_server.Urls[0]}/rate-test", TimeoutSeconds = RequestTimeoutSeconds };
 
             var firstResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
             var secondResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
@@ -237,7 +240,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             });
 
             using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
-            var request = new ApiRequest { Url = $"{_server.Urls[0]}/sync-rate-test", TimeoutSeconds = 5 };
+            var request = new ApiRequest { Url = $"{_server.Urls[0]}/sync-rate-test", TimeoutSeconds = RequestTimeoutSeconds };
 
             var firstResult = clientWithLimiter.ExecuteGet(request);
 
@@ -268,7 +271,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var requestModel = new ApiRequest
             {
                 Url = $"{_server.Urls[0]}/huge-payload",
-                TimeoutSeconds = 5
+                TimeoutSeconds = RequestTimeoutSeconds
             };
 
             var result = await clientWithStrictSize.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
@@ -327,7 +330,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var request = new ApiRequest
             {
                 Url = "http://localhost:5000/api/test",
-                TimeoutSeconds = 5
+                TimeoutSeconds = RequestTimeoutSeconds
             };
 
             var result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
@@ -348,7 +351,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var request = new ApiRequest
             {
                 Url = "http://localhost:5000/api/test",
-                TimeoutSeconds = 5
+                TimeoutSeconds = RequestTimeoutSeconds
             };
 
             var result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);

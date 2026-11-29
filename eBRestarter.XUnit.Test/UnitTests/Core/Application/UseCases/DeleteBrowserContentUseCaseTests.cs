@@ -108,6 +108,19 @@ public sealed class DeleteBrowserContentUseCaseTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExecuteAsync_ShouldDeleteCookieFiles_OnlyWhenCookiesAreSelected(bool cookies)
+    {
+        const string CookieFile = @"C:\Profile\cookies.sqlite";
+        _browser.ResolvePaths().Returns(new BrowserPaths([@"C:\Cache"], [@"C:\Cookies"], []) { CookieFiles = [CookieFile] });
+
+        await ExecuteAsync(Request(cookies: cookies, cache: true));
+
+        _fileDeletion.Received(cookies ? 1 : 0).DeleteSingleFile(CookieFile);
+    }
+
     [Fact]
     public async Task ExecuteAsync_ShouldReportFinished_AfterAllDirectories()
     {

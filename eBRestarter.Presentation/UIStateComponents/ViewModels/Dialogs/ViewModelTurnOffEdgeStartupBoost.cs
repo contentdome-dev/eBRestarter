@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using eBRestarter.Core.Application.Browsers.UseCases;
@@ -12,7 +13,8 @@ namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 /// </summary>
 public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
 {
-    private const string BrowserNotInstalledKey = "Browser_NotInstalled";
+    private const string BrowserNotInstalledKey = "Addon_BrowserNotInstalled";
+    private const string EdgeDisplayName = "Microsoft Edge";
     private const string EdgeStartupBoostSettingsUrl = "edge://settings/?search=Startup-Boost";
     private const string CopyMessageKey = "StartupBoostDialog_CopyMessage";
     private const string ErrorMessageKey = "StartupBoostDialog_ErrorMessage";
@@ -20,10 +22,8 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
     private const string SuccessMessageKey = "StartupBoostDialog_SuccessMessage";
     private const string SuccessStatusActivatedKey = "StartupBoostDialog_SuccessStatus_Activated";
     private const string SuccessTitleKey = "StartupBoostDialog_SuccessTitle";
-    private const string TitleKey = "StartupBoostDialog.Title";
 
     private readonly IClipboardService _clipboard;
-    private readonly IDialogService _dialogService;
     private readonly ILocalizationProvider _localization;
     private readonly ToggleEdgeStartupBoostUseCase _toggleEdgeStartupBoostUseCase;
 
@@ -31,12 +31,10 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
 
     public ViewModelTurnOffEdgeStartupBoost(
         IClipboardService clipboard,
-        IDialogService dialogService,
         ILocalizationProvider localization,
         ToggleEdgeStartupBoostUseCase toggleEdgeStartupBoostUseCase)
     {
         _clipboard = clipboard;
-        _dialogService = dialogService;
         _localization = localization;
         _toggleEdgeStartupBoostUseCase = toggleEdgeStartupBoostUseCase;
 
@@ -72,9 +70,8 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
 
         if (response.Success)
         {
-            InfoBarTitle = _localization.RetrieveString(SuccessTitleKey);
-            InfoBarMessage = _localization.RetrieveString(response.NewState ? SuccessStatusActivatedKey : SuccessMessageKey);
-            InfoBarSeverity = NoticeSeverity.Success;
+            string messageKey = response.NewState ? SuccessStatusActivatedKey : SuccessMessageKey;
+            ShowInfoBar(NoticeSeverity.Success, SuccessTitleKey, _localization.RetrieveString(messageKey));
         }
         else
         {
@@ -82,27 +79,30 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
             IsStartupBoostEnabled = response.NewState;
             _isRevertingState = false;
 
-            InfoBarTitle = _localization.RetrieveString(ErrorTitleKey);
-            InfoBarMessage = _localization.RetrieveString(ErrorMessageKey);
-            InfoBarSeverity = NoticeSeverity.Error;
+            ShowInfoBar(NoticeSeverity.Error, ErrorTitleKey, _localization.RetrieveString(ErrorMessageKey));
         }
-
-        IsInfoBarOpen = true;
     }
 
     [RelayCommand]
-    private async Task CopyAndOpenEdgeAsync()
+    private void CopyLink()
     {
-        string dialogTitle = _localization.RetrieveString(TitleKey);
-
         if (_toggleEdgeStartupBoostUseCase.IsEdgeInstalled())
         {
             _clipboard.SetText(EdgeStartupBoostSettingsUrl);
-            await _dialogService.ShowMessageAsync(dialogTitle, _localization.RetrieveString(CopyMessageKey), DialogIcon.Information);
+            ShowInfoBar(NoticeSeverity.Success, SuccessTitleKey, _localization.RetrieveString(CopyMessageKey));
         }
         else
         {
-            await _dialogService.ShowMessageAsync(dialogTitle, _localization.RetrieveString(BrowserNotInstalledKey), DialogIcon.Error);
+            string message = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(BrowserNotInstalledKey), EdgeDisplayName);
+            ShowInfoBar(NoticeSeverity.Error, ErrorTitleKey, message);
         }
+    }
+
+    private void ShowInfoBar(NoticeSeverity severity, string titleKey, string message)
+    {
+        InfoBarTitle = _localization.RetrieveString(titleKey);
+        InfoBarMessage = message;
+        InfoBarSeverity = severity;
+        IsInfoBarOpen = true;
     }
 }

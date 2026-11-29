@@ -14,8 +14,7 @@ public sealed class ConfigureAutoLogonUseCase(
     IOutboundPortSystemInfoProvider systemInfoPort,
     IOutboundPortApplicationValidator<ConfigureAutoLogonRequest> validator)
 {
-    private const string ErrorMessageAdminRequiredActivation = "Administrator rights required to disable passwordless mode.";
-    private const string ErrorMessageAdminRequiredDeactivation = "Administrator rights required to restore passwordless mode.";
+    private const string ErrorMessageAdminRequired = "Administrator rights required to change AutoLogon.";
     private const string ErrorMessageCredentialsMissing = "Credentials missing.";
     private const string ErrorMessageDomainError = "Domain error.";
     private const string ErrorMessageInvalidCredentials = "Invalid credentials.";
@@ -49,6 +48,12 @@ public sealed class ConfigureAutoLogonUseCase(
 
         try
         {
+            // Both actions write to HKEY_LOCAL_MACHINE.
+            if (!_systemInfoPort.IsUserAdministrator())
+            {
+                return new AutoLogonAdminRequired(ErrorMessageAdminRequired);
+            }
+
             return request.IsDeactivateAction
                 ? HandleDeactivation(request)
                 : HandleActivation(request);
@@ -77,9 +82,6 @@ public sealed class ConfigureAutoLogonUseCase(
     {
         if (request.RestorePasswordlessMode)
         {
-            if (!_systemInfoPort.IsUserAdministrator())
-                return new AutoLogonAdminRequired(ErrorMessageAdminRequiredDeactivation);
-
             _autoLogonPort.SetPasswordlessAuth(true);
         }
 
@@ -89,9 +91,6 @@ public sealed class ConfigureAutoLogonUseCase(
 
     private ConfigureAutoLogonResult HandleActivation(ConfigureAutoLogonRequest request)
     {
-        if (request.DisablePasswordlessMode && !_systemInfoPort.IsUserAdministrator())
-            return new AutoLogonAdminRequired(ErrorMessageAdminRequiredActivation);
-
         if (!request.DisablePasswordlessMode && _autoLogonPort.IsPasswordlessAuthEnabled())
             return new AutoLogonWindowsHelloBlockActive();
 
