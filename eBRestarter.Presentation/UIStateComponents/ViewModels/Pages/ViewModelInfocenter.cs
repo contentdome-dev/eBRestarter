@@ -12,6 +12,9 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
+/// <summary>
+/// Info center: hardware and Windows details of this PC, copyable for support requests, plus download pages and credits.
+/// </summary>
 public sealed partial class ViewModelInfocenter : ObservableObject
 {
     private const string InfocenterBrowserPrefixResourceKey = "Infocenter_BrowserPrefix";
@@ -24,6 +27,7 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     private const string InfocenterRamPrefixResourceKey = "Infocenter_RamPrefix";
     private const string InfocenterVersionPrefixResourceKey = "Infocenter_VersionPrefix";
 
+    private readonly IClipboardService _clipboardService;
     private readonly IDialogService _dialogService;
     private readonly ILogger<ViewModelInfocenter> _logger;
     private readonly ILocalizationProvider _localizationService;
@@ -39,12 +43,14 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     [ObservableProperty] public partial string RamText { get; set; } = string.Empty;
 
     public ViewModelInfocenter(
+        IClipboardService clipboardService,
         IDialogService dialogService,
         ILocalizationProvider localizationService,
         ILogger<ViewModelInfocenter> logger,
         IInboundPortSystemInformationProvider systemInformationProvider,
         IUrlLauncher urlLauncher)
     {
+        _clipboardService = clipboardService;
         _urlLauncher = urlLauncher;
         _logger = logger;
         _dialogService = dialogService;
@@ -52,7 +58,6 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         _systemInformationProvider = systemInformationProvider;
 
         string loadingPlaceholder = _localizationService.RetrieveString(InfocenterLoadingResourceKey);
-
         BrowserText = loadingPlaceholder;
         GraphicsText = loadingPlaceholder;
         OsBuildText = loadingPlaceholder;
@@ -63,6 +68,19 @@ public sealed partial class ViewModelInfocenter : ObservableObject
 
         _ = LoadDataAsync();
     }
+
+    [RelayCommand]
+    private void CopyHardware() => _clipboardService.SetText(FormatLines(
+        (InfocenterProcessorPrefixResourceKey, ProcessorText),
+        (InfocenterGraphicsPrefixResourceKey, GraphicsText),
+        (InfocenterRamPrefixResourceKey, RamText)));
+
+    [RelayCommand]
+    private void CopyWindows() => _clipboardService.SetText(FormatLines(
+        (InfocenterEditionPrefixResourceKey, OsEditionText),
+        (InfocenterVersionPrefixResourceKey, OsVersionText),
+        (InfocenterBuildPrefixResourceKey, OsBuildText),
+        (InfocenterBrowserPrefixResourceKey, BrowserText)));
 
     [RelayCommand]
     public void OpenSupportWebsite(string? url)
@@ -76,6 +94,12 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     [RelayCommand]
     private Task ShowAboutInfoAsync() => _dialogService.ShowAboutDialogAsync();
 
+    /// <summary>
+    /// One "Label: value" line per row, as pasted into a support request.
+    /// </summary>
+    private string FormatLines(params (string LabelKey, string Value)[] rows) =>
+        string.Join(Environment.NewLine, rows.Select(row => $"{_localizationService.RetrieveString(row.LabelKey)} {row.Value}"));
+
     [ExceptionBoundary(ExceptionBoundaryKind.DegradationBoundary, Justification = "Degradation boundary for hardware and OS info loading with localized error message fallbacks.")]
     private async Task LoadDataAsync()
     {
@@ -83,13 +107,13 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         {
             var systemInformation = await _systemInformationProvider.RetrieveAsync();
 
-            ProcessorText = $"{_localizationService.RetrieveString(InfocenterProcessorPrefixResourceKey)} {systemInformation.ProcessorName}";
-            GraphicsText = $"{_localizationService.RetrieveString(InfocenterGraphicsPrefixResourceKey)} {systemInformation.GraphicsCardName}";
-            RamText = $"{_localizationService.RetrieveString(InfocenterRamPrefixResourceKey)} {systemInformation.InstalledRam}";
-            OsEditionText = $"{_localizationService.RetrieveString(InfocenterEditionPrefixResourceKey)} {systemInformation.OsEdition}";
-            OsVersionText = $"{_localizationService.RetrieveString(InfocenterVersionPrefixResourceKey)} {systemInformation.OsDisplayVersion}";
-            OsBuildText = $"{_localizationService.RetrieveString(InfocenterBuildPrefixResourceKey)} {systemInformation.OsBuildVersion}";
-            BrowserText = $"{_localizationService.RetrieveString(InfocenterBrowserPrefixResourceKey)} {systemInformation.StandardBrowserName}";
+            ProcessorText = systemInformation.ProcessorName;
+            GraphicsText = systemInformation.GraphicsCardName;
+            RamText = systemInformation.InstalledRam;
+            OsEditionText = systemInformation.OsEdition;
+            OsVersionText = systemInformation.OsDisplayVersion;
+            OsBuildText = systemInformation.OsBuildVersion;
+            BrowserText = systemInformation.StandardBrowserName;
         }
         catch (Exception exception)
         {
@@ -99,7 +123,6 @@ public sealed partial class ViewModelInfocenter : ObservableObject
                 "Loading hardware and operating system information failed.");
 
             string failureMessage = _localizationService.RetrieveString(InfocenterLoadFailedResourceKey);
-
             BrowserText = failureMessage;
             GraphicsText = failureMessage;
             OsBuildText = failureMessage;

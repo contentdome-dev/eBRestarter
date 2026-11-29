@@ -11,8 +11,6 @@ using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Settings.Ports.Outbound;
 using eBRestarter.Core.Application.Settings.UseCases;
 using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
-using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
@@ -53,7 +51,6 @@ public sealed class ViewModelOptionsGeneralTests
             Substitute.For<ILanguageHandler>(),
             Substitute.For<ILocalizationProvider>(),
             NullLogger<ViewModelOptionsGeneral>.Instance,
-            new ManageApplicationUpdatesUseCase(Substitute.For<IOutboundPortUpdate>(), Substitute.For<IOutboundPortAppVersionInfoProvider>()),
             new OpenSettingsFolderUseCase(Substitute.For<IOutboundPortOsAppPathProvider>(), Substitute.For<IOutboundPortOsProcessControl>()),
             new ScheduleComputerRestartUseCase(store, new FakeTimeProvider()),
             store,

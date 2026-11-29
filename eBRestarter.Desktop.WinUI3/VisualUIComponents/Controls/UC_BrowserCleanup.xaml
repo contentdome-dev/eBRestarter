@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls.UC_BrowserCleanup"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Border Padding="20" Style="{StaticResource CardBorderStyle}">
+
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Border Style="{StaticResource DashletIconBadgeStyle}">
+                    <FontIcon Glyph="&#xEA99;" Style="{StaticResource DashletIconStyle}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock
+                        x:Uid="Dashlet_CleanupTitle"
+                        d:Text="Browserdaten bereinigen"
+                        Style="{StaticResource DashletTitleTextBlockStyle}" />
+                    <TextBlock
+                        x:Uid="Dashlet_CleanupSubtitle"
+                        d:Text="Cache und Cookies automatisch löschen"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+                <local:UC_StatusPill
+                    Grid.Column="2"
+                    VerticalAlignment="Top"
+                    Severity="{x:Bind ViewModelRestartTask.CleanupSeverity, Mode=OneWay}"
+                    Text="{x:Bind ViewModelRestartTask.DeleteIsActivatedMessage, Mode=OneWay}" />
+            </Grid>
+
+            <StackPanel
+                Grid.Row="1"
+                Spacing="2"
+                Visibility="{x:Bind ViewModelRestartTask.DeleteBrowserContentIsActive, Mode=OneWay}">
+                <TextBlock
+                    d:Text="Nächster Löschvorgang:"
+                    Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModelRestartTask.NextDeletionProcessMessage, Mode=OneWay}" />
+                <TextBlock
+                    d:Text="am 05.12.2026 um 0 Uhr."
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="{x:Bind ViewModelRestartTask.NextDeletionProcessDateMessage, Mode=OneWay}" />
+            </StackPanel>
+
+            <TextBlock
+                x:Uid="BrowserCleanup_NotScheduled"
+                Grid.Row="1"
+                d:Text="Keine Bereinigung geplant."
+                Style="{StaticResource SecondaryBodyTextBlockStyle}"
+                Visibility="{x:Bind converters:BindingFunctions.CollapsedWhen(ViewModelRestartTask.DeleteBrowserContentIsActive), Mode=OneWay}" />
+
+            <Grid
+                Grid.Row="3"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="8">
+                <ComboBox
+                    x:Uid="Dashlet_CleanupInterval"
+                    HorizontalAlignment="Stretch"
+                    DisplayMemberPath="DisplayText"
+                    IsEnabled="{x:Bind ViewModelRestarterProperties.DeleteBrowserContentCommandIsEnabled, Mode=OneWay}"
+                    ItemsSource="{x:Bind ViewModelRestarterProperties.BrowserDeleteCacheOptionList}"
+                    SelectedItem="{x:Bind ViewModelRestarterProperties.SelectedDeleteBrowserCacheOption, Mode=TwoWay}" />
+                <Button
+                    x:Uid="Dashlet_CleanupNow"
+                    Grid.Column="1"
+                    d:Content="Jetzt bereinigen …"
+                    Command="{x:Bind ViewModelRestarterProperties.ShowBrowserDeleteContentCommand}"
+                    IsEnabled="{x:Bind ViewModelRestarterProperties.DeleteBrowserContentCommandIsEnabled, Mode=OneWay}" />
+            </Grid>
+
+        </Grid>
+
+    </Border>
+
+</UserControl>

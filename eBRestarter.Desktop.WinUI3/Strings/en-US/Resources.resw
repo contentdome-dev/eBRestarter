@@ -147,35 +147,8 @@
   <data name="BrowserCleanup.Text" xml:space="preserve">
     <value>Browser cleanup</value>
   </data>
-  <data name="eVisitorUsername.Text" xml:space="preserve">
-    <value>eVisitor Username</value>
-  </data>
   <data name="RegisterWitheVisitor.Content" xml:space="preserve">
     <value>Register with eVisitor</value>
-  </data>
-  <data name="Please_Enter_Your_Username_Here.Text" xml:space="preserve">
-    <value>Please enter your username here:</value>
-  </data>
-  <data name="Add.Content" xml:space="preserve">
-    <value>Add</value>
-  </data>
-  <data name="Restart_And_Runtime_Options.Text" xml:space="preserve">
-    <value>Restart and runtime options</value>
-  </data>
-  <data name="Waiting_time_until_the_browser_restarts.Text" xml:space="preserve">
-    <value>Waiting time until the browser restarts</value>
-  </data>
-  <data name="Determine_your_browser_runtime_here.Text" xml:space="preserve">
-    <value>Determine your browser runtime here</value>
-  </data>
-  <data name="AutomatedTasks.Text" xml:space="preserve">
-    <value>Automated tasks</value>
-  </data>
-  <data name="TSStartBrowserWithProgrammStart.OffContent" xml:space="preserve">
-    <value>When the program starts, start Restarter</value>
-  </data>
-  <data name="StartupEdgeBoost_Info.Text" xml:space="preserve">
-    <value>Disable Startup Boost in Edge to use this feature. (Click on the text for more information)</value>
   </data>
   <data name="Do_not_delete_cache_and_cookies.Text" xml:space="preserve">
     <value>Do not delete cache and cookies</value>
@@ -192,17 +165,8 @@
   <data name="Delete_cache_and_cookies_every_14_days.Text" xml:space="preserve">
     <value>Delete cache and cookies every 14 days</value>
   </data>
-  <data name="AdditionalOptions.Text" xml:space="preserve">
-    <value>Additional options</value>
-  </data>
-  <data name="No_Browsers_Installed.Text" xml:space="preserve">
-    <value>No browsers installed.</value>
-  </data>
-  <data name="Delete_browser_content.Content" xml:space="preserve">
-    <value>Delete browser content</value>
-  </data>
-  <data name="Install_eVisitor_add_on.Content" xml:space="preserve">
-    <value>Install eVisitor add-on</value>
+  <data name="No_Browsers_Installed.Message" xml:space="preserve">
+    <value>No supported browser is installed. Download one below.</value>
   </data>
   <data name="Important_information_about_the_add_on.Content" xml:space="preserve">
     <value>Important information about the add-on</value>
@@ -234,18 +198,6 @@
   <data name="Export_API_access_file.Content" xml:space="preserve">
     <value>Export API access file</value>
   </data>
-  <data name="TSStartBrowserWithProgrammStart.OnContent" xml:space="preserve">
-    <value>When the program starts, start Restarter</value>
-  </data>
-  <data name="TSCheckBrowserIsAlive.OnContent" xml:space="preserve">
-    <value>Check if browser closed</value>
-  </data>
-  <data name="TSCheckBrowserIsAlive.OffContent" xml:space="preserve">
-    <value>Check if browser closed</value>
-  </data>
-  <data name="Installed_browser.Text" xml:space="preserve">
-    <value>Installed browser</value>
-  </data>
   <data name="OptionsNavigation.Content" xml:space="preserve">
     <value>Options</value>
   </data>
@@ -269,24 +221,6 @@
   </data>
   <data name="Show.Content" xml:space="preserve">
     <value>Show</value>
-  </data>
-  <data name="Browser_download_links.Text" xml:space="preserve">
-    <value>Browser download links</value>
-  </data>
-  <data name="BrowserDownload_Brave.Content" xml:space="preserve">
-    <value>Brave Download</value>
-  </data>
-  <data name="BrowserDownload_Chrome.Content" xml:space="preserve">
-    <value>Chrome Download</value>
-  </data>
-  <data name="BrowserDownload_Edge.Content" xml:space="preserve">
-    <value>Edge Download</value>
-  </data>
-  <data name="BrowserDownload_Firefox.Content" xml:space="preserve">
-    <value>Firefox Download</value>
-  </data>
-  <data name="BrowserDownload_Vivaldi.Content" xml:space="preserve">
-    <value>Vivaldi Download</value>
   </data>
   <data name="About_eV_Restarter.Text" xml:space="preserve">
     <value>About eVRestarter</value>
@@ -404,12 +338,6 @@
   </data>
   <data name="Browser_VersionPrefix" xml:space="preserve">
     <value>Version:</value>
-  </data>
-  <data name="General_Cancel" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
-  <data name="General_Download" xml:space="preserve">
-    <value>Download</value>
   </data>
   <data name="Install_DialogTitle" xml:space="preserve">
     <value>Installation</value>
@@ -663,15 +591,6 @@
   <data name="Infocenter_Title.Text" xml:space="preserve">
     <value>Info Center</value>
   </data>
-  <data name="Infocenter_CardHardware.HeaderTitle" xml:space="preserve">
-    <value>Hardware Specification</value>
-  </data>
-  <data name="Infocenter_CardWindows.HeaderTitle" xml:space="preserve">
-    <value>Windows Specification</value>
-  </data>
-  <data name="Infocenter_BtnAbout.Text" xml:space="preserve">
-    <value>About eVRestarter</value>
-  </data>
   <data name="About_Loading" xml:space="preserve">
     <value>Loading...</value>
   </data>
@@ -751,7 +670,7 @@
     <value>Next deletion process:</value>
   </data>
   <data name="Browser_NextDeleteDate_Format" xml:space="preserve">
-    <value>on {0:MM/dd/yyyy} at 0 AM.</value>
+    <value>on {0:MM/dd/yyyy} at 12:00 AM.</value>
   </data>
   <data name="AddOnInfoDialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
@@ -1130,5 +1049,191 @@ Do you want to restart now?</value>
   </data>
   <data name="BrowserExtension_LanguageCard.Header" xml:space="preserve">
     <value>Language of the extension menu</value>
+  </data>
+  <data name="Properties_Subtitle.Text" xml:space="preserve">
+    <value>Browser, account, runtime and automation of the restarter</value>
+  </data>
+  <data name="Dashlet_BrowserTitle.Text" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="Dashlet_BrowserSubtitle.Text" xml:space="preserve">
+    <value>The restarter starts and watches the selected browser.</value>
+  </data>
+  <data name="Browser_InUse.Text" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="Browser_Download.Text" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Browser_CancelDownload.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Dashlet_AddOnTitle.Text" xml:space="preserve">
+    <value>eVisitor add-on</value>
+  </data>
+  <data name="Dashlet_AddOnDescription.Text" xml:space="preserve">
+    <value>Sets up the add-on in your browsers.</value>
+  </data>
+  <data name="Dashlet_AddOnInstall.Content" xml:space="preserve">
+    <value>Install add-on</value>
+  </data>
+  <data name="Dashlet_AccountTitle.Text" xml:space="preserve">
+    <value>eVisitor account</value>
+  </data>
+  <data name="Dashlet_AccountSubtitle.Text" xml:space="preserve">
+    <value>Your user name for the surfbar</value>
+  </data>
+  <data name="Dashlet_AccountSaved.Text" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="Dashlet_AccountMissing.Text" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="Dashlet_AccountNoUsername.Text" xml:space="preserve">
+    <value>No user name saved yet</value>
+  </data>
+  <data name="Dashlet_AccountNewUsername.PlaceholderText" xml:space="preserve">
+    <value>New user name</value>
+  </data>
+  <data name="Dashlet_AccountNewUsername.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>New user name</value>
+  </data>
+  <data name="Dashlet_AccountSave.Content" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Dashlet_RuntimeTitle.Text" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="Dashlet_RuntimeSubtitle.Text" xml:space="preserve">
+    <value>How long the browser runs and pauses</value>
+  </data>
+  <data name="Dashlet_RuntimeLabel.Text" xml:space="preserve">
+    <value>Browser runtime</value>
+  </data>
+  <data name="Dashlet_PauseLabel.Text" xml:space="preserve">
+    <value>Pause before the restart</value>
+  </data>
+  <data name="Unit_Hours.Text" xml:space="preserve">
+    <value>h</value>
+  </data>
+  <data name="Unit_Seconds.Text" xml:space="preserve">
+    <value>s</value>
+  </data>
+  <data name="Cycle_Runtime.Text" xml:space="preserve">
+    <value>runtime</value>
+  </data>
+  <data name="Cycle_Pause.Text" xml:space="preserve">
+    <value>pause</value>
+  </data>
+  <data name="Cycle_Restart.Text" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Dashlet_AutomationTitle.Text" xml:space="preserve">
+    <value>Automation</value>
+  </data>
+  <data name="Dashlet_AutomationSubtitle.Text" xml:space="preserve">
+    <value>What the restarter does on its own</value>
+  </data>
+  <data name="Dashlet_AutomationActiveSuffix.Text" xml:space="preserve">
+    <value>of 2 active</value>
+  </data>
+  <data name="Automation_StartWithProgram.Text" xml:space="preserve">
+    <value>Start with the program</value>
+  </data>
+  <data name="Automation_StartWithProgramHint.Text" xml:space="preserve">
+    <value>Starts the cycle as soon as eBRestarter opens.</value>
+  </data>
+  <data name="Automation_StartWithProgramSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Start with the program</value>
+  </data>
+  <data name="Automation_DetectClosed.Text" xml:space="preserve">
+    <value>Detect a closed browser</value>
+  </data>
+  <data name="Automation_DetectClosedHint.Text" xml:space="preserve">
+    <value>Restarts the browser when it was closed outside eBRestarter.</value>
+  </data>
+  <data name="Automation_DetectClosedSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Detect a closed browser</value>
+  </data>
+  <data name="Automation_EdgeHint.Message" xml:space="preserve">
+    <value>With Microsoft Edge this only works without startup boost.</value>
+  </data>
+  <data name="Automation_EdgeHintAction.Content" xml:space="preserve">
+    <value>Turn off startup boost</value>
+  </data>
+  <data name="Dashlet_CleanupTitle.Text" xml:space="preserve">
+    <value>Clean up browser data</value>
+  </data>
+  <data name="Dashlet_CleanupSubtitle.Text" xml:space="preserve">
+    <value>Delete cache and cookies automatically</value>
+  </data>
+  <data name="Dashlet_CleanupInterval.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cleanup interval</value>
+  </data>
+  <data name="Dashlet_CleanupNow.Content" xml:space="preserve">
+    <value>Clean up now …</value>
+  </data>
+  <data name="Infocenter_AppTagline.Text" xml:space="preserve">
+    <value>Keeps your eVisitor surfing running without interruption.</value>
+  </data>
+  <data name="Infocenter_CheckUpdates.Text" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Infocenter_SectionDevice.Text" xml:space="preserve">
+    <value>Device</value>
+  </data>
+  <data name="Infocenter_HardwareCard.Header" xml:space="preserve">
+    <value>Hardware</value>
+  </data>
+  <data name="Infocenter_HardwareCard.Description" xml:space="preserve">
+    <value>Processor, graphics card and memory of this PC</value>
+  </data>
+  <data name="Infocenter_Copy.Text" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Infocenter_ProcessorRow.Header" xml:space="preserve">
+    <value>Processor</value>
+  </data>
+  <data name="Infocenter_GraphicsRow.Header" xml:space="preserve">
+    <value>Graphics card</value>
+  </data>
+  <data name="Infocenter_RamRow.Header" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="Infocenter_WindowsCard.Header" xml:space="preserve">
+    <value>Windows</value>
+  </data>
+  <data name="Infocenter_WindowsCard.Description" xml:space="preserve">
+    <value>Edition, version, build and default browser</value>
+  </data>
+  <data name="Infocenter_EditionRow.Header" xml:space="preserve">
+    <value>Edition</value>
+  </data>
+  <data name="Infocenter_VersionRow.Header" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Infocenter_BuildRow.Header" xml:space="preserve">
+    <value>OS build</value>
+  </data>
+  <data name="Infocenter_DefaultBrowserRow.Header" xml:space="preserve">
+    <value>Default browser</value>
+  </data>
+  <data name="Infocenter_SectionDownloads.Text" xml:space="preserve">
+    <value>Download browsers</value>
+  </data>
+  <data name="Infocenter_DownloadsCard.Header" xml:space="preserve">
+    <value>Official download pages</value>
+  </data>
+  <data name="Infocenter_DownloadsCard.Description" xml:space="preserve">
+    <value>Opens the vendor's page in your browser.</value>
+  </data>
+  <data name="Infocenter_SectionAbout.Text" xml:space="preserve">
+    <value>About this app</value>
+  </data>
+  <data name="Infocenter_CreditsCard.Header" xml:space="preserve">
+    <value>Contributors and licenses</value>
+  </data>
+  <data name="Infocenter_CreditsCard.Description" xml:space="preserve">
+    <value>Development, testing and the sources of the icons used</value>
   </data>
 </root>

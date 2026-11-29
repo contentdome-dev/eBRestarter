@@ -68,6 +68,8 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
                 $"{nameof(ViewModelRestarterProperties)} requires at least one entry from {nameof(IUIOptionsProvider.GetBrowserCacheOptions)}.");
         }
 
+        SavedUsername = _settingsStore.Current.Username;
+
         var browser = _settingsStore.Current.Browser;
         RuntimePauseSeconds = browser.RuntimePauseSeconds;
         RuntimeHours = browser.RuntimeHours;
@@ -78,6 +80,8 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
             ?? BrowserDeleteCacheOptionList[0];
 
         _isInitializing = false;
+
+        _settingsStore.Changed += OnSettingsChanged;
 
         _browserCheckTimer = _uiDispatcher.CreateTimer(BrowserInstallCheckInterval);
         _browserCheckTimer.Tick += OnBrowserCheckTimerTick;
@@ -93,14 +97,34 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
 
     public ReadOnlyCollection<BrowserCacheDeleteOption> BrowserDeleteCacheOptionList { get; }
 
-    [ObservableProperty] public partial bool CheckBrowserIsAliveIsOn { get; set; }
+    /// <summary>
+    /// How many of the two automations (start with the program, detect a closed browser) are on.
+    /// </summary>
+    public int ActiveAutomationCount => (StartBrowserWithProgramStart ? 1 : 0) + (CheckBrowserIsAliveIsOn ? 1 : 0);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveAutomationCount))]
+    public partial bool CheckBrowserIsAliveIsOn { get; set; }
+
     [ObservableProperty] public partial bool DeleteBrowserContentCommandIsEnabled { get; set; } = true;
     [ObservableProperty] public partial bool InstallEVisitorAddOnCommandIsEnabled { get; set; } = true;
     [ObservableProperty] public partial bool IsNoBrowserInstalledSectionVisible { get; set; }
     [ObservableProperty] public partial int RuntimeHours { get; set; }
     [ObservableProperty] public partial int RuntimePauseSeconds { get; set; }
+    public bool HasSavedUsername => !string.IsNullOrWhiteSpace(SavedUsername);
+
+    /// <summary>
+    /// The eBesucher username stored in the settings; <see cref="Username"/> is the input for a new one.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSavedUsername))]
+    public partial string SavedUsername { get; set; } = string.Empty;
+
     [ObservableProperty] public partial BrowserCacheDeleteOption SelectedDeleteBrowserCacheOption { get; set; }
-    [ObservableProperty] public partial bool StartBrowserWithProgramStart { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveAutomationCount))]
+    public partial bool StartBrowserWithProgramStart { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddEVisitorUsernameCommand))]
@@ -151,6 +175,7 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
     {
         string username = Username;
         _settingsStore.Update(config => config with { Username = username });
+        SavedUsername = username;
         Username = string.Empty;
     }
 
@@ -179,9 +204,21 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
         _disposed = true;
         _browserCheckTimer.Stop();
         _browserCheckTimer.Tick -= OnBrowserCheckTimerTick;
+        _settingsStore.Changed -= OnSettingsChanged;
     }
 
     private bool CanAddUsername() => EVisitorUsernamePolicy.IsValid(Username);
+
+    private void OnSettingsChanged(object? sender, AppConfig config)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        string username = config.Username;
+        _uiDispatcher.TryEnqueue(() => SavedUsername = username);
+    }
 
     private void UpdateBrowserSettings(Func<BrowserSettings, BrowserSettings> change)
     {

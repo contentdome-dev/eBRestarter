@@ -6,6 +6,8 @@ using eBRestarter.Core.Application.Browsers.Ports.Inbound;
 using eBRestarter.Core.Application.Browsers.UseCases;
 using eBRestarter.Core.Application.Common.Attributes;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -13,7 +15,7 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
 /// <summary>
-/// List of the supported browsers with install, download and selection actions.
+/// List of the supported browsers with install, download and selection actions; marks the browser the restarter uses.
 /// </summary>
 public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisposable
 {
@@ -25,6 +27,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
     private readonly ILocalizationProvider _localization;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ViewModelInstalledBrowsers> _logger;
+    private readonly IInboundPortSettingsStore _settingsStore;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IUiTimer _refreshTimer;
 
@@ -37,6 +40,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         DownloadBrowserUseCase downloadBrowserUseCase,
         ILocalizationProvider localization,
         ILoggerFactory loggerFactory,
+        IInboundPortSettingsStore settingsStore,
         IUiDispatcher uiDispatcher)
     {
         _browserCatalog = browserCatalog;
@@ -45,16 +49,27 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         _localization = localization;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<ViewModelInstalledBrowsers>();
+        _settingsStore = settingsStore;
         _uiDispatcher = uiDispatcher;
 
         _refreshTimer = _uiDispatcher.CreateTimer(RefreshInterval);
         _refreshTimer.Tick += OnRefreshTimerTick;
+        _settingsStore.Changed += OnSettingsChanged;
 
         LoadBrowsersSmartAsync().Forget(_logger, nameof(LoadBrowsersSmartAsync));
         _refreshTimer.Start();
     }
 
     public ObservableCollection<ViewModelBrowserItem> Browsers { get; } = [];
+
+    /// <summary>
+    /// Name of the installed browser the restarter uses; empty while none is chosen.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBrowserInUse))]
+    public partial string BrowserInUseName { get; set; } = string.Empty;
+
+    public bool HasBrowserInUse => !string.IsNullOrEmpty(BrowserInUseName);
 
     public void Dispose()
     {
@@ -66,6 +81,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         _disposed = true;
         _refreshTimer.Stop();
         _refreshTimer.Tick -= OnRefreshTimerTick;
+        _settingsStore.Changed -= OnSettingsChanged;
     }
 
     /// <summary>Updates existing entries in place so that running downloads keep their state.</summary>
@@ -91,6 +107,32 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
                 _localization,
                 _loggerFactory.CreateLogger<ViewModelBrowserItem>()));
         }
+
+        MarkSelectedBrowser(_settingsStore.Current.Browser.Selected);
+    }
+
+    /// <summary>
+    /// Marks the entry whose type name matches the stored selection, for example "Chrome".
+    /// </summary>
+    private void MarkSelectedBrowser(string selectedBrowser)
+    {
+        foreach (var browser in Browsers)
+        {
+            browser.IsSelected = string.Equals(browser.BrowserType.ToString(), selectedBrowser, StringComparison.OrdinalIgnoreCase);
+        }
+
+        BrowserInUseName = Browsers.FirstOrDefault(browser => browser.IsInUse)?.HeaderTitleBrowser ?? string.Empty;
+    }
+
+    private void OnSettingsChanged(object? sender, AppConfig config)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        string selectedBrowser = config.Browser.Selected;
+        _uiDispatcher.TryEnqueue(() => MarkSelectedBrowser(selectedBrowser));
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "Async void timer tick boundary for refreshing installed browsers.")]

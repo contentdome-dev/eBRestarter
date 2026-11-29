@@ -123,18 +123,18 @@
                     <TextBlock x:Uid="Options_UpdateCardHint" TextWrapping="Wrap" />
                     <TextBlock
                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Text="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}"
+                        Text="{x:Bind UpdateCheck.UpdateMessage, Mode=OneWay}"
                         TextWrapping="Wrap"
-                        Visibility="{x:Bind ViewModel.IsUpdateAvailable, Mode=OneWay}" />
+                        Visibility="{x:Bind UpdateCheck.IsUpdateAvailable, Mode=OneWay}" />
                 </StackPanel>
             </toolkit:SettingsCard.Description>
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <ProgressRing
                     Width="20"
                     Height="20"
-                    IsActive="{x:Bind ViewModel.IsCheckingForUpdates, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.IsCheckingForUpdates, Mode=OneWay}" />
-                <Button x:Uid="Check_for_updates" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />
+                    IsActive="{x:Bind UpdateCheck.IsCheckingForUpdates, Mode=OneWay}"
+                    Visibility="{x:Bind UpdateCheck.IsCheckingForUpdates, Mode=OneWay}" />
+                <Button x:Uid="Check_for_updates" Command="{x:Bind UpdateCheck.CheckForUpdatesCommand}" />
             </StackPanel>
         </toolkit:SettingsCard>
 

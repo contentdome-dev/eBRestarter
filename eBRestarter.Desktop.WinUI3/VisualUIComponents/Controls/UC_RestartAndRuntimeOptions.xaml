@@ -9,116 +9,146 @@
     d:DataContext="{d:DesignInstance Type=VM:ViewModelRestarterProperties}"
     mc:Ignorable="d">
 
-    <Border
-        Padding="16"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+    <Border Padding="20" Style="{StaticResource CardBorderStyle}">
 
-        <!--  Haupt-StackPanel, das alle Sektionen mit sauberen Abständen (Spacing) trennt  -->
-        <StackPanel Spacing="20">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
 
-            <!--  HEADER  -->
-            <StackPanel Orientation="Horizontal" Spacing="8">
-
-                <Image
-                    Width="24"
-                    Height="24"
-                    VerticalAlignment="Center"
-                    Source="{ThemeResource ClockRotateIcon}" />
-
-                <TextBlock
-                    x:Uid="Restart_And_Runtime_Options"
-                    VerticalAlignment="Center"
-                    d:Text="Neustart- und Laufzeitoptionen"
-                    FontSize="17"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-            </StackPanel>
-
-            <!--  BEREICH 1: WARTEZEIT  -->
-            <StackPanel Spacing="8">
-
-                <TextBlock
-                    x:Uid="Waiting_time_until_the_browser_restarts"
-                    d:Text="Wartezeit bis der Browser wieder startet"
-                    FontSize="15"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-                <!--  Ein sauberes Grid ordnet Slider, TextBox und Einheit ("s") nebeneinander an  -->
-                <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="16">
-
-                    <Slider
-                        Grid.Column="0"
-                        Padding="2,0,0,0"
-                        VerticalAlignment="Center"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Minimum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}"
-                        Maximum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}"
-                        Value="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=TwoWay}" />
-
-                    <NumberBox
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Minimum="20"
-                        Maximum="60"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border Style="{StaticResource DashletIconBadgeStyle}">
+                    <FontIcon Glyph="&#xE916;" Style="{StaticResource DashletIconStyle}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                        Text="s" />
+                        x:Uid="Dashlet_RuntimeTitle"
+                        d:Text="Laufzeit"
+                        Style="{StaticResource DashletTitleTextBlockStyle}" />
+                    <TextBlock
+                        x:Uid="Dashlet_RuntimeSubtitle"
+                        d:Text="Wie lange der Browser läuft und pausiert"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+            </Grid>
 
-                </Grid>
+            <Grid
+                Grid.Row="1"
+                ColumnDefinitions="*,*"
+                ColumnSpacing="20">
 
-            </StackPanel>
-
-            <!--  BEREICH 2: BROWSERLAUFZEIT  -->
-            <StackPanel Spacing="8">
-
-                <TextBlock
-                    x:Uid="Determine_your_browser_runtime_here"
-                    d:Text="Bestimme hier deine Browserlaufzeit"
-                    FontSize="15"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-                <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="16">
-
+                <StackPanel Spacing="2">
+                    <TextBlock
+                        x:Uid="Dashlet_RuntimeLabel"
+                        d:Text="Browserlaufzeit"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource DashletValueTextBlockStyle}" Typography.NumeralAlignment="Tabular">
+                        <Run Text="{x:Bind ViewModelRestarterProperties.RuntimeHours, Mode=OneWay}" />
+                        <Run
+                            x:Uid="Unit_Hours"
+                            FontSize="{StaticResource BodyTextBlockFontSize}"
+                            FontWeight="Normal"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </TextBlock>
                     <Slider
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Minimum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}"
                         Maximum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMax, Mode=OneTime}"
+                        Minimum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}"
+                        StepFrequency="1"
                         Value="{x:Bind ViewModelRestarterProperties.RuntimeHours, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="*,*">
+                        <TextBlock Style="{StaticResource SecondaryCaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}" />
+                            <Run x:Uid="Unit_Hours" />
+                        </TextBlock>
+                        <TextBlock
+                            Grid.Column="1"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMax, Mode=OneTime}" />
+                            <Run x:Uid="Unit_Hours" />
+                        </TextBlock>
+                    </Grid>
+                </StackPanel>
 
-                    <NumberBox
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Minimum="1"
-                        Maximum="12"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModelRestarterProperties.RuntimeHours, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
+                <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                        Text="h" />
+                        x:Uid="Dashlet_PauseLabel"
+                        d:Text="Pause vor dem Neustart"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource DashletValueTextBlockStyle}" Typography.NumeralAlignment="Tabular">
+                        <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=OneWay}" />
+                        <Run
+                            x:Uid="Unit_Seconds"
+                            FontSize="{StaticResource BodyTextBlockFontSize}"
+                            FontWeight="Normal"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </TextBlock>
+                    <Slider
+                        Maximum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}"
+                        Minimum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}"
+                        StepFrequency="1"
+                        Value="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="*,*">
+                        <TextBlock Style="{StaticResource SecondaryCaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}" />
+                            <Run x:Uid="Unit_Seconds" />
+                        </TextBlock>
+                        <TextBlock
+                            Grid.Column="1"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}" />
+                            <Run x:Uid="Unit_Seconds" />
+                        </TextBlock>
+                    </Grid>
+                </StackPanel>
 
-                </Grid>
+            </Grid>
 
-            </StackPanel>
+            <!--  One restart cycle at a glance: the browser runs, pauses, then restarts.  -->
+            <Border
+                Grid.Row="3"
+                Padding="12,10"
+                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                CornerRadius="6">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse
+                            Width="8"
+                            Height="8"
+                            VerticalAlignment="Center"
+                            Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimeHours, Mode=OneWay}" />
+                            <Run x:Uid="Unit_Hours" />
+                            <Run x:Uid="Cycle_Runtime" />
+                        </TextBlock>
+                    </StackPanel>
+                    <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE72A;" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse
+                            Width="8"
+                            Height="8"
+                            VerticalAlignment="Center"
+                            Fill="{ThemeResource ControlStrongFillColorDefaultBrush}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=OneWay}" />
+                            <Run x:Uid="Unit_Seconds" />
+                            <Run x:Uid="Cycle_Pause" />
+                        </TextBlock>
+                    </StackPanel>
+                    <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE72A;" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE72C;" />
+                        <TextBlock x:Uid="Cycle_Restart" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
-        </StackPanel>
+        </Grid>
 
     </Border>
 

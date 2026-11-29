@@ -9,75 +9,92 @@
     d:DataContext="{d:DesignInstance Type=VM:ViewModelRestarterProperties}"
     mc:Ignorable="d">
 
-    <Border
-        Padding="10"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
+    <Border Padding="20" Style="{StaticResource CardBorderStyle}">
 
-        <Grid RowDefinitions="Auto,Auto,Auto">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="16">
 
-            <StackPanel
-                Grid.Row="0"
-                Margin="0,0,0,8"
-                Orientation="Horizontal">
-
-                <Image
-                    Width="28"
-                    Height="28"
-                    Margin="0,0,8,0"
-                    VerticalAlignment="Center"
-                    Source="{ThemeResource GearIcon}" />
-
-                <TextBlock
-                    x:Uid="AutomatedTasks"
-                    VerticalAlignment="Center"
-                    FontSize="17"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    TextWrapping="Wrap" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="1" Spacing="2">
-
-                <ToggleSwitch
-                    x:Uid="TSStartBrowserWithProgrammStart"
-                    HorizontalAlignment="Stretch"
-                    IsOn="{x:Bind ViewModelRestarterProperties.StartBrowserWithProgramStart, Mode=TwoWay}" />
-
-                <ToggleSwitch
-                    x:Uid="TSCheckBrowserIsAlive"
-                    HorizontalAlignment="Stretch"
-                    IsOn="{x:Bind ViewModelRestarterProperties.CheckBrowserIsAliveIsOn, Mode=TwoWay}" />
-
-                <HyperlinkButton
-                    Padding="0"
-                    HorizontalContentAlignment="Left"
-                    Command="{x:Bind ViewModelRestarterProperties.OpenStartupBoostDialogCommand}">
-
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Border Style="{StaticResource DashletIconBadgeStyle}">
+                    <FontIcon Glyph="&#xE945;" Style="{StaticResource DashletIconStyle}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock
-                        x:Uid="StartupEdgeBoost_Info"
-                        FontSize="10"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        TextWrapping="Wrap" />
+                        x:Uid="Dashlet_AutomationTitle"
+                        d:Text="Automatisierung"
+                        Style="{StaticResource DashletTitleTextBlockStyle}" />
+                    <TextBlock
+                        x:Uid="Dashlet_AutomationSubtitle"
+                        d:Text="Was der Restarter selbstständig erledigt"
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+                <Border
+                    Grid.Column="2"
+                    Padding="10,2,10,3"
+                    VerticalAlignment="Top"
+                    Background="{ThemeResource SystemFillColorNeutralBackgroundBrush}"
+                    CornerRadius="10">
+                    <TextBlock FontWeight="SemiBold" Style="{StaticResource CaptionTextBlockStyle}">
+                        <Run Text="{x:Bind ViewModelRestarterProperties.ActiveAutomationCount, Mode=OneWay}" />
+                        <Run x:Uid="Dashlet_AutomationActiveSuffix" />
+                    </TextBlock>
+                </Border>
+            </Grid>
 
-                </HyperlinkButton>
+            <Grid
+                Grid.Row="1"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="Automation_StartWithProgram" d:Text="Mit dem Programmstart starten" />
+                    <TextBlock
+                        x:Uid="Automation_StartWithProgramHint"
+                        d:Text="Startet den Zyklus, sobald eBRestarter geöffnet wird."
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+                <ToggleSwitch
+                    x:Uid="Automation_StartWithProgramSwitch"
+                    Grid.Column="1"
+                    MinWidth="0"
+                    IsOn="{x:Bind ViewModelRestarterProperties.StartBrowserWithProgramStart, Mode=TwoWay}"
+                    OffContent=""
+                    OnContent="" />
+            </Grid>
 
-            </StackPanel>
-
-            <ComboBox
+            <Border
                 Grid.Row="2"
-                Height="40"
-                Margin="0,8,0,0"
-                HorizontalAlignment="Stretch"
-                DisplayMemberPath="DisplayText"
-                FontSize="14"
-                d:PlaceholderText="Browser delete cache options"
-                SelectedIndex="0"
-                IsEnabled="{x:Bind ViewModelRestarterProperties.DeleteBrowserContentCommandIsEnabled, Mode=OneWay}"
-                ItemsSource="{x:Bind ViewModelRestarterProperties.BrowserDeleteCacheOptionList, Mode=OneWay}"
-                SelectedItem="{x:Bind ViewModelRestarterProperties.SelectedDeleteBrowserCacheOption, Mode=TwoWay}" />
+                Height="1"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <Grid
+                Grid.Row="3"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Uid="Automation_DetectClosed" d:Text="Geschlossenen Browser erkennen" />
+                    <TextBlock
+                        x:Uid="Automation_DetectClosedHint"
+                        d:Text="Startet den Browser neu, wenn er außerhalb von eBRestarter beendet wurde."
+                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+                <ToggleSwitch
+                    x:Uid="Automation_DetectClosedSwitch"
+                    Grid.Column="1"
+                    MinWidth="0"
+                    IsOn="{x:Bind ViewModelRestarterProperties.CheckBrowserIsAliveIsOn, Mode=TwoWay}"
+                    OffContent=""
+                    OnContent="" />
+            </Grid>
+
+            <InfoBar
+                x:Uid="Automation_EdgeHint"
+                Grid.Row="5"
+                IsClosable="False"
+                IsOpen="True"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <HyperlinkButton x:Uid="Automation_EdgeHintAction" Command="{x:Bind ViewModelRestarterProperties.OpenStartupBoostDialogCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
 
         </Grid>
 

@@ -5,12 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.ComputerRestart.UseCases;
 using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
@@ -22,7 +19,7 @@ using eBRestarter.Presentation.ObjectArchetypes.Enums;
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 /// <summary>
-/// General options: computer restart schedule, language, theme, autostart, auto-logon and updates.
+/// General options: computer restart schedule, language, theme, autostart and auto-logon.
 /// </summary>
 public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposable
 {
@@ -46,15 +43,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     private const string KeyRestartStatusNone = "Options_RestartStatus_None";
     private const string KeyRestartStatusScheduled = "Options_RestartStatus_Scheduled";
     private const string KeyUnexpectedErrorSeeLog = "General_UnexpectedErrorSeeLog";
-    private const string KeyUpdateAvailable = "Options_UpdateAvailable";
-    private const string KeyUpdateAvailablePromptMessage = "Options_UpdatePrompt_Message";
-    private const string KeyUpdateAvailableTitle = "Options_UpdateAvailable_Title";
-    private const string KeyUpdateCheckErrorMessage = "Options_UpdateCheckError_Message";
-    private const string KeyUpdateErrorTitle = "Options_UpdateError_Title";
-    private const string KeyUpdateFailedMessage = "Options_UpdateFailed_Message";
-    private const string KeyUpdateFailedTitle = "Options_UpdateFailed_Title";
-    private const string KeyUpdateNoUpdateMessage = "Options_UpdateNoUpdate_Message";
-    private const string KeyUpdateNoUpdateTitle = "Options_UpdateNoUpdate_Title";
 
     private readonly IAppRestarter _appRestarter;
     private readonly ConfigureAutoLogonUseCase _configureAutoLogonUseCase;
@@ -62,7 +50,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     private readonly ILanguageHandler _languageHandler;
     private readonly ILocalizationProvider _localization;
     private readonly ILogger<ViewModelOptionsGeneral> _logger;
-    private readonly ManageApplicationUpdatesUseCase _manageApplicationUpdatesUseCase;
     private readonly OpenSettingsFolderUseCase _openSettingsFolderUseCase;
     private readonly ScheduleComputerRestartUseCase _scheduleComputerRestartUseCase;
     private readonly IInboundPortSettingsStore _settingsStore;
@@ -80,7 +67,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         ILanguageHandler languageHandler,
         ILocalizationProvider localization,
         ILogger<ViewModelOptionsGeneral> logger,
-        ManageApplicationUpdatesUseCase manageApplicationUpdatesUseCase,
         OpenSettingsFolderUseCase openSettingsFolderUseCase,
         ScheduleComputerRestartUseCase scheduleComputerRestartUseCase,
         IInboundPortSettingsStore settingsStore,
@@ -95,7 +81,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         _languageHandler = languageHandler;
         _localization = localization;
         _logger = logger;
-        _manageApplicationUpdatesUseCase = manageApplicationUpdatesUseCase;
         _openSettingsFolderUseCase = openSettingsFolderUseCase;
         _scheduleComputerRestartUseCase = scheduleComputerRestartUseCase;
         _settingsStore = settingsStore;
@@ -130,18 +115,12 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     [ObservableProperty] public partial int ComputerRestartClockTime { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
-    public partial bool IsCheckingForUpdates { get; set; }
-
     [ObservableProperty] public partial bool IsRestartSliderVisible { get; set; }
-    [ObservableProperty] public partial bool IsUpdateAvailable { get; set; }
     [ObservableProperty] public partial string RestartStatusText { get; set; } = string.Empty;
     [ObservableProperty] public partial ComputerRestartOption SelectedComputerRestartOption { get; set; }
     [ObservableProperty] public partial LanguageOption SelectedLanguageOption { get; set; }
     [ObservableProperty] public partial ThemeOption SelectedThemeOption { get; set; }
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
-    [ObservableProperty] public partial string UpdateMessage { get; set; } = string.Empty;
 
     partial void OnComputerRestartClockTimeChanged(int value)
     {
@@ -185,55 +164,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         ApplyTheme(value.Theme);
     }
 
-    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
-    [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for manual application update check.")]
-    private async Task CheckForUpdatesAsync()
-    {
-        IsCheckingForUpdates = true;
-
-        try
-        {
-            var response = await _manageApplicationUpdatesUseCase.CheckForUpdatesAsync();
-
-            if (response.IsUpdateAvailable)
-            {
-                IsUpdateAvailable = true;
-                UpdateMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyUpdateAvailable), response.LatestVersion);
-
-                string dialogMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyUpdateAvailablePromptMessage), UpdateMessage);
-                bool userWantsUpdate = await _dialogService.ShowConfirmationAsync(_localization.RetrieveString(KeyUpdateAvailableTitle), dialogMessage);
-
-                if (userWantsUpdate)
-                {
-                    await PerformUpdateCoreAsync();
-                }
-            }
-            else
-            {
-                IsUpdateAvailable = false;
-                UpdateMessage = string.Empty;
-
-                await _dialogService.ShowMessageAsync(
-                    _localization.RetrieveString(KeyUpdateNoUpdateTitle),
-                    _localization.RetrieveString(KeyUpdateNoUpdateMessage),
-                    DialogIcon.Information);
-            }
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(LogEventIds.Update.UpdateCheckFailed, exception, "Checking for application updates failed.");
-
-            await _dialogService.ShowMessageAsync(
-                _localization.RetrieveString(KeyUpdateErrorTitle),
-                _localization.RetrieveString(KeyUpdateCheckErrorMessage),
-                DialogIcon.Error);
-        }
-        finally
-        {
-            IsCheckingForUpdates = false;
-        }
-    }
-
     [RelayCommand]
     private async Task ConfigureAutoLogonAsync()
     {
@@ -275,9 +205,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     [RelayCommand]
     private void OpenSettingsDataFolder() => _openSettingsFolderUseCase.Execute();
 
-    [RelayCommand]
-    private Task PerformUpdateAsync() => PerformUpdateCoreAsync();
-
     public void Dispose()
     {
         if (_disposed)
@@ -288,8 +215,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         _disposed = true;
         _settingsStore.Changed -= OnSettingsChanged;
     }
-
-    private bool CanCheckForUpdates() => !IsCheckingForUpdates;
 
     private static AppTheme ToAppTheme(string? themeName) =>
         string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
@@ -342,30 +267,6 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         if (!_disposed)
         {
             _uiDispatcher.TryEnqueue(() => UpdateRestartUiState(config.Computer));
-        }
-    }
-
-    [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI execution boundary for application update installation.")]
-    private async Task PerformUpdateCoreAsync()
-    {
-        IsCheckingForUpdates = true;
-
-        try
-        {
-            await _manageApplicationUpdatesUseCase.PerformUpdateAsync();
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(LogEventIds.Update.UpdateDownloaded, exception, "Performing the application update failed.");
-
-            await _dialogService.ShowMessageAsync(
-                _localization.RetrieveString(KeyUpdateFailedTitle),
-                _localization.RetrieveString(KeyUpdateFailedMessage),
-                DialogIcon.Error);
-        }
-        finally
-        {
-            IsCheckingForUpdates = false;
         }
     }
 

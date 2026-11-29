@@ -21,24 +21,17 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
+/// <summary>
+/// One supported browser: install state, version, download with progress and whether the restarter uses it.
+/// </summary>
 public sealed partial class ViewModelBrowserItem : ObservableObject
 {
-    private const string DownloadBrowserToggleButtonRedStyleKey = "DownloadBrowserToggleButtonRed";
-    private const string DownloadBrowserToggleButtonStyleKey = "DownloadBrowserToggleButton";
-    private const double ImageSizeHeightBrowserValue = 32.0;
-    private const double ImageSizeWidthBrowserValue = 32.0;
-    private const string InstalledIndicatorForegroundColorHex = "#7ED422";
-    private const string InstallStateGlyphInstalledCharacter = "\uE73E";
-    private const string InstallStateGlyphNotInstalledCharacter = "\uE711";
     private const string KeyBrowserNotInstalled = "Browser_NotInstalled";
     private const string KeyBrowserVersionPrefix = "Browser_VersionPrefix";
-    private const string KeyGeneralCancel = "General_Cancel";
-    private const string KeyGeneralDownload = "General_Download";
     private const string KeyInstallDialogQuestion = "Install_DialogQuestion";
     private const string KeyInstallDialogTitle = "Install_DialogTitle";
     private const string KeyInstallFinishedMessage = "Install_FinishedMessage";
     private const string KeyInstallFinishedTitle = "Install_FinishedTitle";
-    private const string NotInstalledIndicatorForegroundColorHex = "#E40E87";
 
     private readonly IDialogService _dialogService;
     private readonly ILogger<ViewModelBrowserItem> _logger;
@@ -77,14 +70,6 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     [ObservableProperty]
     public partial string BrowserVersionText { get; set; }
 
-    public string DownloadButtonContent => IsDownloadActive
-        ? _localizationService.RetrieveString(KeyGeneralCancel)
-        : _localizationService.RetrieveString(KeyGeneralDownload);
-
-    public string DownloadButtonStyleKey => IsDownloadActive
-        ? DownloadBrowserToggleButtonRedStyleKey
-        : DownloadBrowserToggleButtonStyleKey;
-
     [ObservableProperty]
     public partial double DownloadProgressValue { get; set; }
 
@@ -95,39 +80,31 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
 
     public string HeaderTitleBrowser => _browserInfo.Name;
 
-    public double ImageSizeHeightBrowser => ImageSizeHeightBrowserValue;
-
-    public double ImageSizeWidthBrowser => ImageSizeWidthBrowserValue;
-
-    public string InstallStateGlyph => _browserInfo.IsInstalled
-        ? InstallStateGlyphInstalledCharacter
-        : InstallStateGlyphNotInstalledCharacter;
-
-    /// <summary>Hex color of the install state glyph (green when installed, magenta otherwise).</summary>
-    public string InstallStateGlyphForeground => _browserInfo.IsInstalled ? InstalledIndicatorForegroundColorHex : NotInstalledIndicatorForegroundColorHex;
-
-    public bool IsChooseButtonVisible => _browserInfo.IsInstalled;
+    public bool IsChooseButtonVisible => _browserInfo.IsInstalled && !IsSelected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DownloadButtonContent))]
-    [NotifyPropertyChangedFor(nameof(DownloadButtonStyleKey))]
     [NotifyPropertyChangedFor(nameof(IsDownloading))]
-    [NotifyPropertyChangedFor(nameof(IsNotDownloading))]
+    [NotifyPropertyChangedFor(nameof(IsDownloadOfferVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDownloadProgressVisible))]
     public partial bool IsDownloadActive { get; set; }
 
-    public bool IsDownloadButtonVisible => !_browserInfo.IsInstalled;
+    public bool IsDownloadOfferVisible => !_browserInfo.IsInstalled && !IsDownloadActive;
+
+    public bool IsDownloadProgressVisible => !_browserInfo.IsInstalled && IsDownloadActive;
 
     public bool IsDownloading => IsDownloadActive;
 
-    public bool IsDownloadSizeTextVisible => !_browserInfo.IsInstalled;
+    /// <summary>
+    /// The restarter starts this browser: it is installed and chosen in the settings.
+    /// </summary>
+    public bool IsInUse => _browserInfo.IsInstalled && IsSelected;
+
+    public bool IsNotInstalled => !_browserInfo.IsInstalled;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNotInstalling))]
-    public partial bool IsInstalling { get; set; }
-
-    public bool IsNotDownloading => !IsDownloadActive;
-
-    public bool IsNotInstalling => !IsInstalling;
+    [NotifyPropertyChangedFor(nameof(IsChooseButtonVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInUse))]
+    public partial bool IsSelected { get; set; }
 
 
     private async Task AskToInstallAsync(string installerFilePath)
@@ -161,13 +138,12 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
 
     private void NotifyBrowserInstallSnapshotChanged()
     {
-        OnPropertyChanged(nameof(InstallStateGlyph));
-        OnPropertyChanged(nameof(InstallStateGlyphForeground));
         RefreshBrowserVersionText();
         OnPropertyChanged(nameof(IsChooseButtonVisible));
-        OnPropertyChanged(nameof(IsDownloadButtonVisible));
-        OnPropertyChanged(nameof(IsDownloadSizeTextVisible));
-        OnPropertyChanged(nameof(DownloadButtonContent));
+        OnPropertyChanged(nameof(IsDownloadOfferVisible));
+        OnPropertyChanged(nameof(IsDownloadProgressVisible));
+        OnPropertyChanged(nameof(IsInUse));
+        OnPropertyChanged(nameof(IsNotInstalled));
     }
 
     private void RefreshBrowserVersionText()

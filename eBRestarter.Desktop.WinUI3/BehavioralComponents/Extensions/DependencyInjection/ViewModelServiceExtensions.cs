@@ -20,6 +20,7 @@ public static class ViewModelServiceExtensions
         services.AddSingleton<ViewModelOptionsApi>();
         services.AddSingleton<ViewModelOptionsExtension>();
         services.AddSingleton<ViewModelInfocenter>();
+        services.AddSingleton<ViewModelUpdateCheck>();
 
         services.AddTransient<ViewModelAbout>();
         services.AddTransient<ViewModelDeleteBrowserContent>();

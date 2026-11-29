@@ -5,6 +5,7 @@ using Shouldly;
 using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Core.Application.Browsers.Ports.Inbound;
 using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -26,7 +27,7 @@ public sealed class ViewModelRestarterPropertiesTests
         _options.GetBrowserCacheOptions().Returns(new List<BrowserCacheDeleteOption> { new("-", 0), new("7", 7) });
     }
 
-    private (ViewModelRestarterProperties Sut, InMemoryAppConfigRepository Repository) Create(AppConfig config)
+    private (ViewModelRestarterProperties Sut, InMemoryAppConfigRepository Repository, IInboundPortSettingsStore Store) Create(AppConfig config)
     {
         var (store, repository) = InMemoryAppConfigRepository.CreateStore(config);
 
@@ -40,13 +41,13 @@ public sealed class ViewModelRestarterPropertiesTests
             new ImmediateUiDispatcher(),
             Substitute.For<IUrlLauncher>());
 
-        return (sut, repository);
+        return (sut, repository, store);
     }
 
     [Fact]
     public void Constructor_ShouldNotWriteTheSettings()
     {
-        var (_, repository) = Create(new AppConfig { Browser = new BrowserSettings { RuntimeHours = 3, DeleteBrowserCacheIntervalDays = 7 } });
+        var (_, repository, _) = Create(new AppConfig { Browser = new BrowserSettings { RuntimeHours = 3, DeleteBrowserCacheIntervalDays = 7 } });
 
         repository.SaveCount.ShouldBe(0);
     }
@@ -54,7 +55,7 @@ public sealed class ViewModelRestarterPropertiesTests
     [Fact]
     public void ChangingTheRuntime_ShouldOnlyChangeThatSetting()
     {
-        var (sut, repository) = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { RuntimeHours = 3, RuntimePauseSeconds = 30 } });
+        var (sut, repository, _) = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { RuntimeHours = 3, RuntimePauseSeconds = 30 } });
 
         sut.RuntimeHours = 5;
 
@@ -66,7 +67,7 @@ public sealed class ViewModelRestarterPropertiesTests
     [Fact]
     public void Runtime_ShouldBeClampedToTheAllowedRange()
     {
-        var (sut, repository) = Create(new AppConfig());
+        var (sut, repository, _) = Create(new AppConfig());
 
         sut.RuntimeHours = 99;
 
@@ -77,9 +78,62 @@ public sealed class ViewModelRestarterPropertiesTests
     [Fact]
     public void NoInstalledBrowser_ShouldShowTheHintAndDisableTheBrowserActions()
     {
-        var (sut, _) = Create(new AppConfig());
+        var (sut, _, _) = Create(new AppConfig());
 
         sut.IsNoBrowserInstalledSectionVisible.ShouldBeTrue();
         sut.DeleteBrowserContentCommandIsEnabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Constructor_ShouldShowTheSavedUsername()
+    {
+        var (sut, _, _) = Create(new AppConfig { Username = "SurfUser" });
+
+        sut.SavedUsername.ShouldBe("SurfUser");
+        sut.HasSavedUsername.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void WithoutUsername_ShouldReportTheAccountAsMissing()
+    {
+        var (sut, _, _) = Create(new AppConfig());
+
+        sut.HasSavedUsername.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SavingAUsername_ShouldStoreAndShowItAndClearTheInput()
+    {
+        var (sut, repository, _) = Create(new AppConfig());
+        sut.Username = "SurfUser";
+
+        sut.AddEVisitorUsernameCommand.Execute(null);
+
+        repository.Stored.Username.ShouldBe("SurfUser");
+        sut.SavedUsername.ShouldBe("SurfUser");
+        sut.Username.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void UsernameChangedElsewhere_ShouldRefreshTheSavedUsername()
+    {
+        var (sut, _, store) = Create(new AppConfig { Username = "OldUser" });
+
+        store.Update(config => config with { Username = "NewUser" });
+
+        sut.SavedUsername.ShouldBe("NewUser");
+    }
+
+    [Fact]
+    public void ActiveAutomationCount_ShouldCountBothSwitchesAndNotifyTheView()
+    {
+        var (sut, _, _) = Create(new AppConfig { Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
+        var changedProperties = new List<string?>();
+        sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
+
+        sut.CheckBrowserIsAliveIsOn = true;
+
+        sut.ActiveAutomationCount.ShouldBe(2);
+        changedProperties.ShouldContain(nameof(ViewModelRestarterProperties.ActiveAutomationCount));
     }
 }
