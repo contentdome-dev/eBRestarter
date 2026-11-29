@@ -27,6 +27,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
     private const double CompletePhaseProgress = 100;
     private const string FallbackPlaceholder = "-";
     private const string KeyActivated = "Activate";
+    private const string KeyCleanupDue = "Browser_CleanupDue";
     private const string KeyDisabled = "Disabled";
     private const string KeyNextDeleteDateFormat = "Browser_NextDeleteDate_Format";
     private const string KeyNextDeletionProcess = "NextDeletionProcess";
@@ -194,7 +195,9 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         {
             DeleteIsActivatedMessage = _localization.RetrieveString(KeyActivated);
             NextDeletionProcessMessage = _localization.RetrieveString(KeyNextDeletionProcess);
-            NextDeletionProcessDateMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyNextDeleteDateFormat), nextCleanupDate);
+            NextDeletionProcessDateMessage = state.IsCleanupDue
+                ? _localization.RetrieveString(KeyCleanupDue)
+                : string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyNextDeleteDateFormat), nextCleanupDate);
         }
         else
         {

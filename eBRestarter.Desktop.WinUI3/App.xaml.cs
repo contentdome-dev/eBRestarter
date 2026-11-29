@@ -8,7 +8,6 @@ using System;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Cleanup.UseCases;
 using eBRestarter.Core.Application.Common.Attributes;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
@@ -65,7 +64,6 @@ public sealed partial class App : Application
         try
         {
             launchConfig = AppHost!.Services.GetRequiredService<IInboundPortStartupConfigProvider>().RetrieveStartupPreferences();
-            AppHost!.Services.GetRequiredService<InitializeBrowserCleanupUseCase>().Execute();
             string languageCode = launchConfig.LanguageCode;
 
             ApplicationLanguages.PrimaryLanguageOverride = languageCode;

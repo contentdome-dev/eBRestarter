@@ -114,6 +114,23 @@ public sealed class RestarterCycleServiceTests
         (await _waitingInRunPhase.WaitAsync(TimeSpan.FromSeconds(5))).ShouldBeTrue("the cycle did not reach the run phase");
     }
 
+    /// <summary>
+    /// Uses the real date rules. The current time in the tests is 2026-11-28 at 12:00.
+    /// </summary>
+    private void ScheduleCleanupWithRealRules(DateTime nextCleanup, int intervalDays = 1)
+    {
+        var schedule = new BrowserCleanupScheduleService(_timeProvider);
+        _cleanupSchedule.ShouldRunCleanupNow(Arg.Any<int>(), Arg.Any<DateTime>())
+            .Returns(call => schedule.ShouldRunCleanupNow(call.ArgAt<int>(0), call.ArgAt<DateTime>(1)));
+        _cleanupSchedule.CalculateNextCleanupDateAfterRun(Arg.Any<DateTime>(), Arg.Any<int>())
+            .Returns(call => schedule.CalculateNextCleanupDateAfterRun(call.ArgAt<DateTime>(0), call.ArgAt<int>(1)));
+
+        _settings.Update(config => config with
+        {
+            Browser = config.Browser with { DeleteBrowserCacheIntervalDays = intervalDays, NextBrowserDeleteCacheDate = nextCleanup },
+        });
+    }
+
     private async Task<Task> StartAndWaitForRunPhaseAsync()
     {
         var cycle = _sut.StartAsync();
@@ -218,15 +235,11 @@ public sealed class RestarterCycleServiceTests
     }
 
     [Fact(Timeout = TestTimeoutMilliseconds)]
-    public async Task Cycle_ShouldCleanTheProfileAndScheduleTheNextCleanup_WhenACleanupIsDue()
+    public async Task Cycle_ShouldCleanTheProfileAndScheduleTheNextCleanup_WhenACleanupBecomesDueWhileTheBrowserRuns()
     {
-        var nextCleanup = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Local);
-        _settings.Update(config => config with
-        {
-            Browser = config.Browser with { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = DateTime.MinValue },
-        });
-        _cleanupSchedule.ShouldRunCleanupNow(7, DateTime.MinValue).Returns(true);
-        _cleanupSchedule.CalculateNextCleanupDateAfterRun(Arg.Any<DateTime>(), 7).Returns(nextCleanup);
+        var midnight = new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero);
+        ScheduleCleanupWithRealRules(midnight.DateTime, intervalDays: 7);
+        _browser.When(browser => browser.Start(Arg.Any<string>())).Do(_ => _timeProvider.SetUtcNow(midnight));
         _runResults.Enqueue(BrowserPhaseResult.CleanupDue);
 
         var cycle = await StartAndWaitForRunPhaseAsync();
@@ -235,8 +248,65 @@ public sealed class RestarterCycleServiceTests
             Arg.Is<IReadOnlyList<string>>(dirs => dirs.Contains(@"C:\Profile\Cache") && dirs.Contains(@"C:\Profile\Cookies")),
             Arg.Any<IProgress<int>>(),
             Arg.Any<CancellationToken>());
-        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(nextCleanup);
+        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(new DateTime(2026, 12, 6));
         _progress.ShouldContain(progress => progress.State == RestartTaskState.Cleaning);
+        Received.InOrder(() =>
+        {
+            _browser.Start(Arg.Any<string>());
+            _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>());
+            _browser.Start(Arg.Any<string>());
+        });
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Theory(Timeout = TestTimeoutMilliseconds)]
+    [InlineData(28)]
+    [InlineData(20)]
+    public async Task Cycle_ShouldMakeUpForAMissedCleanup_BeforeItStartsTheBrowser(int dueDayInNovember)
+    {
+        ScheduleCleanupWithRealRules(new DateTime(2026, 11, dueDayInNovember));
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        Received.InOrder(() =>
+        {
+            _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>());
+            _browser.Start(Arg.Any<string>());
+        });
+        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(new DateTime(2026, 11, 29));
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldNotClean_WhenTheCleanupIsNotDueYet()
+    {
+        var tomorrow = new DateTime(2026, 11, 29);
+        ScheduleCleanupWithRealRules(tomorrow);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
+        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(tomorrow);
+
+        await _sut.StopAsync();
+        await cycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldShowANoticeAndStartTheBrowser_WhenAMissedCleanupFails()
+    {
+        ScheduleCleanupWithRealRules(new DateTime(2026, 11, 28));
+        _browser.IsRunning.Returns(true);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
+        _progress.ShouldContain(progress => progress.State == RestartTaskState.Cooldown && progress.Notice == CycleNotice.CleanupFailed);
+        _browser.Received(1).Start(Arg.Any<string>());
 
         await _sut.StopAsync();
         await cycle;

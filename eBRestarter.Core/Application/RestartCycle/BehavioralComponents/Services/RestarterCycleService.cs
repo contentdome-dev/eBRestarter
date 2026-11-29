@@ -164,6 +164,15 @@ public sealed class RestarterCycleService(
                 return CycleNotice.InvalidSettings;
             }
 
+            // A cleanup can already be due here, for example because the PC was off at midnight. It runs before the
+            // browser starts, because a browser that has only just started cannot be closed reliably.
+            var missedCleanupNotice = await RunScheduledCleanupAsync(request.BrowserType, cancellationToken).ConfigureAwait(false);
+
+            if (missedCleanupNotice != CycleNotice.None)
+            {
+                await _delayPhaseHandler.ExecuteAsync(RestartTaskState.Cooldown, EmergencyCooldownSeconds, Reporter(missedCleanupNotice), cancellationToken).ConfigureAwait(false);
+            }
+
             var browser = _browserFactory.Create(request.BrowserType);
 
             if (!browser.Start(EVisitorLinks.SurfbarFor(request.Username)))

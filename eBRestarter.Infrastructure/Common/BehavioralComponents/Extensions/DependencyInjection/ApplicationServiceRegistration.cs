@@ -45,7 +45,6 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<ScheduleComputerRestartUseCase>();
 
         services.AddSingleton<DeleteBrowserContentUseCase>();
-        services.AddTransient<InitializeBrowserCleanupUseCase>();
         services.AddSingleton<IInboundPortRestarterCycleService, RestarterCycleService>();
         services.AddSingleton<IInboundPortComputerRestartService, ComputerRestartService>();
         services.AddSingleton<ConfigureAutoLogonUseCase>();

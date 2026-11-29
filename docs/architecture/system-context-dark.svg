@@ -29,7 +29,7 @@
 <rect x="415" y="161" width="240" height="160" rx="14" fill="#3987e5"/>
 <text x="535" y="219" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">eBRestarter</text>
 <text x="535" y="241" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">[Software system]</text>
-<text x="535" y="267" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">20 use cases</text>
+<text x="535" y="267" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">19 use cases</text>
 </g>
 <g data-node="sc-system:config:e-besucher" aria-label="eBesucher">
 <rect x="846" y="96" width="230" height="62" rx="10" fill="#1e1e1c" stroke="#77756e" stroke-width="1.5"/>

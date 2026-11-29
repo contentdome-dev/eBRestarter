@@ -687,6 +687,9 @@
   <data name="NextDeletionProcess" xml:space="preserve">
     <value>Next deletion process:</value>
   </data>
+  <data name="Browser_CleanupDue" xml:space="preserve">
+    <value>as soon as the agent is running.</value>
+  </data>
   <data name="Browser_NextDeleteDate_Format" xml:space="preserve">
     <value>on {0:MM/dd/yyyy} at 12:00 AM.</value>
   </data>

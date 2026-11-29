@@ -20,4 +20,7 @@ public sealed record RestartTaskDisplayState
 
     /// <summary>Date of the next scheduled cleanup; <see langword="null"/> when the cleanup is disabled.</summary>
     public DateTime? NextCleanupDate { get; init; }
+
+    /// <summary>The next cleanup is due and runs as soon as the restarter cycle is running.</summary>
+    public bool IsCleanupDue { get; init; }
 }

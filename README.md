@@ -106,7 +106,7 @@ Unterstützt werden Brave, Chrome, Edge, Firefox und Vivaldi.
 ## Bereinigung
 Gelöscht werden Cache und Cookies im eBRestarter-Profil des ausgewählten Browsers. Zusammen mit den Cookies löscht die App dort auch andere Daten, die Websites gespeichert haben. Danach sind Sie in diesem Profil in der Regel von allen Websites abgemeldet.
 
-* **Nach Zeitplan:** täglich oder alle 3, 7 oder 14 Tage, anfangs ausgeschaltet. Die Bereinigung ist am geplanten Tag ab 0 Uhr fällig. Läuft der Agent, beendet er den Browser dafür auch vor Ablauf der Laufzeit. Läuft er nicht, folgt sie bei seinem nächsten Start. Wird eBRestarter erst an dem geplanten Tag gestartet, verschiebt sich die Bereinigung um ein ganzes Intervall.
+* **Nach Zeitplan:** täglich oder alle 3, 7 oder 14 Tage, anfangs ausgeschaltet. Die Bereinigung ist am geplanten Tag ab 0 Uhr fällig. Läuft der Agent, beendet er den Browser dafür auch vor Ablauf der Laufzeit. Läuft er nicht oder ist der PC aus, holt der Agent die Bereinigung bei seinem nächsten Start nach, bevor er den Browser startet. Dabei schließt er auch Browserfenster, die mit dem eBRestarter-Profil schon geöffnet sind.
 * **Per Knopfdruck:** Mit „Jetzt bereinigen …“ löschen Sie Cookies, Cache oder beides sofort. Läuft der Browser noch, fragt eBRestarter, ob er vorher beendet werden soll.
 
 <img src="assets/bereinigung.png" width="420" alt="Dialog zum Löschen von Cookies und Cache">

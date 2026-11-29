@@ -167,6 +167,24 @@ public sealed class ViewModelRestartTaskTests
         sut.CleanupSeverity.ShouldBe(NoticeSeverity.Success);
     }
 
+    [Theory]
+    [InlineData(false, "Browser_NextDeleteDate_Format ")]
+    [InlineData(true, "Browser_CleanupDue ")]
+    public void NextCleanup_ShouldShowTheDate_UnlessTheCleanupIsDue(bool isDue, string expectedText)
+    {
+        _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState
+        {
+            Username = "SurfUser",
+            IsCleanupActive = true,
+            IsCleanupDue = isDue,
+            NextCleanupDate = new DateTime(2026, 12, 1),
+        });
+
+        var sut = Create();
+
+        sut.NextDeletionProcessDateMessage.ShouldNotBeNull().ShouldStartWith(expectedText);
+    }
+
     private void RaiseProgress(RestarterCycleProgress progress) =>
         _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(_cycle, progress);
 }
