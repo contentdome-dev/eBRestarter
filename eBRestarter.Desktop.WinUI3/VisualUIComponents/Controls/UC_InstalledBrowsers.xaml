@@ -11,91 +11,95 @@
 
     <Border Padding="20" Style="{StaticResource CardBorderStyle}">
 
-        <StackPanel Spacing="16">
+        <!--  The add-on section sits at the bottom, also when the dashlet is taller than its content.  -->
+        <Grid RowDefinitions="*,Auto" RowSpacing="16">
 
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <Border Style="{StaticResource DashletIconBadgeStyle}">
-                    <FontIcon Glyph="&#xE774;" Style="{StaticResource DashletIconStyle}" />
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock
-                        x:Uid="Dashlet_BrowserTitle"
-                        d:Text="Browser"
-                        Style="{StaticResource DashletTitleTextBlockStyle}" />
-                    <TextBlock
-                        x:Uid="Dashlet_BrowserSubtitle"
-                        d:Text="Der Restarter startet und überwacht den ausgewählten Browser."
-                        Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                </StackPanel>
-                <local:UC_StatusPill
-                    Grid.Column="2"
-                    VerticalAlignment="Top"
-                    Severity="Success"
-                    Text="{x:Bind ViewModelInstalledBrowsers.BrowserInUseName, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModelInstalledBrowsers.HasBrowserInUse, Mode=OneWay}" />
-            </Grid>
+            <StackPanel Spacing="16">
 
-            <InfoBar
-                x:Uid="No_Browsers_Installed"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModelRestarterProperties.IsNoBrowserInstalledSectionVisible, Mode=OneWay}"
-                Severity="Warning" />
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Style="{StaticResource DashletIconBadgeStyle}">
+                        <FontIcon Glyph="&#xE774;" Style="{StaticResource DashletIconStyle}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Uid="Dashlet_BrowserTitle"
+                            d:Text="Browser"
+                            Style="{StaticResource DashletTitleTextBlockStyle}" />
+                        <TextBlock
+                            x:Uid="Dashlet_BrowserSubtitle"
+                            d:Text="Der Restarter startet und überwacht den ausgewählten Browser."
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <local:UC_StatusPill
+                        Grid.Column="2"
+                        VerticalAlignment="Top"
+                        Severity="Success"
+                        Text="{x:Bind ViewModelInstalledBrowsers.BrowserInUseName, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModelInstalledBrowsers.HasBrowserInUse, Mode=OneWay}" />
+                </Grid>
 
-            <ItemsRepeater ItemsSource="{x:Bind ViewModelInstalledBrowsers.Browsers}">
-                <ItemsRepeater.Layout>
-                    <!--  Five supported browsers: one row that fills the card, wrapping only in narrow windows.  -->
-                    <UniformGridLayout
-                        ItemsStretch="Fill"
-                        MaximumRowsOrColumns="5"
-                        MinColumnSpacing="12"
-                        MinItemWidth="150"
-                        MinRowSpacing="12" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate x:DataType="VM:ViewModelBrowserItem">
-                        <local:UC_Browser ViewModel="{x:Bind}" />
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+                <InfoBar
+                    x:Uid="No_Browsers_Installed"
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModelRestarterProperties.IsNoBrowserInstalledSectionVisible, Mode=OneWay}"
+                    Severity="Warning" />
+
+                <ItemsRepeater ItemsSource="{x:Bind ViewModelInstalledBrowsers.Browsers}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="VM:ViewModelBrowserItem">
+                            <local:UC_Browser ViewModel="{x:Bind}" />
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+            </StackPanel>
 
             <!--  The add-on belongs to the browsers, so it closes the browser dashlet.  -->
             <Border
+                Grid.Row="1"
                 Padding="0,16,0,0"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,0">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                     <FontIcon
+                        Margin="0,2,0,0"
+                        VerticalAlignment="Top"
                         FontSize="20"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Glyph="&#xEA86;" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock
-                            x:Uid="Dashlet_AddOnTitle"
-                            d:Text="eBesucher-Add-on"
-                            Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            x:Uid="Dashlet_AddOnDescription"
-                            d:Text="Richtet das Add-on in deinen Browsern ein."
-                            Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                    <StackPanel Grid.Column="1" Spacing="12">
+                        <StackPanel>
+                            <TextBlock
+                                x:Uid="Dashlet_AddOnTitle"
+                                d:Text="eBesucher-Add-on"
+                                Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock
+                                x:Uid="Dashlet_AddOnDescription"
+                                d:Text="Richtet das Add-on in deinen Browsern ein."
+                                Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <!--  Stacked so that both fit the narrow browser column in any language.  -->
+                        <StackPanel HorizontalAlignment="Left" Spacing="4">
+                            <Button
+                                x:Uid="Dashlet_AddOnInstall"
+                                d:Content="Add-on installieren"
+                                Command="{x:Bind ViewModelRestarterProperties.ShowInstallAddOnDialogCommand}"
+                                IsEnabled="{x:Bind ViewModelRestarterProperties.InstallEVisitorAddOnCommandIsEnabled, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                            <HyperlinkButton
+                                x:Uid="Important_information_about_the_add_on"
+                                Padding="0,5"
+                                Command="{x:Bind ViewModelRestarterProperties.ShowInstallAddOnInfoDialogCommand}"
+                                IsEnabled="{x:Bind ViewModelRestarterProperties.InstallEVisitorAddOnCommandIsEnabled, Mode=OneWay}" />
+                        </StackPanel>
                     </StackPanel>
-                    <HyperlinkButton
-                        x:Uid="Important_information_about_the_add_on"
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        Command="{x:Bind ViewModelRestarterProperties.ShowInstallAddOnInfoDialogCommand}"
-                        IsEnabled="{x:Bind ViewModelRestarterProperties.InstallEVisitorAddOnCommandIsEnabled, Mode=OneWay}" />
-                    <Button
-                        x:Uid="Dashlet_AddOnInstall"
-                        Grid.Column="3"
-                        VerticalAlignment="Center"
-                        d:Content="Add-on installieren"
-                        Command="{x:Bind ViewModelRestarterProperties.ShowInstallAddOnDialogCommand}"
-                        IsEnabled="{x:Bind ViewModelRestarterProperties.InstallEVisitorAddOnCommandIsEnabled, Mode=OneWay}"
-                        Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
             </Border>
 
-        </StackPanel>
+        </Grid>
 
     </Border>
 

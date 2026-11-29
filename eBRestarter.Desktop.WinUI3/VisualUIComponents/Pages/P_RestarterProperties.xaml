@@ -13,10 +13,28 @@
 
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="LayoutStates">
+                <!--  Wide windows: the four dashlets in two columns, the browser list in a column on the right.  -->
                 <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1500" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <!--  Medium windows: the browser list moves above the four dashlets.  -->
+                <VisualState x:Name="MediumLayout">
                     <VisualState.StateTriggers>
                         <AdaptiveTrigger MinWindowWidth="1100" />
                     </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="BrowserGapColumn.Width" Value="0" />
+                        <Setter Target="BrowserColumn.Width" Value="0" />
+                        <Setter Target="BrowserDashlet.(Grid.Column)" Value="0" />
+                        <Setter Target="BrowserDashlet.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="BrowserDashlet.(Grid.RowSpan)" Value="1" />
+                        <Setter Target="AccountDashlet.(Grid.Row)" Value="2" />
+                        <Setter Target="RuntimeDashlet.(Grid.Row)" Value="2" />
+                        <Setter Target="AutomationDashlet.(Grid.Row)" Value="3" />
+                        <Setter Target="CleanupDashlet.(Grid.Row)" Value="3" />
+                    </VisualState.Setters>
                 </VisualState>
                 <!--  Narrow windows: one dashlet per row, in reading order.  -->
                 <VisualState x:Name="NarrowLayout">
@@ -24,15 +42,21 @@
                         <AdaptiveTrigger MinWindowWidth="0" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="AccountDashlet.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="BrowserGapColumn.Width" Value="0" />
+                        <Setter Target="BrowserColumn.Width" Value="0" />
+                        <Setter Target="BrowserDashlet.(Grid.Column)" Value="0" />
+                        <Setter Target="BrowserDashlet.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="BrowserDashlet.(Grid.RowSpan)" Value="1" />
+                        <Setter Target="AccountDashlet.(Grid.Row)" Value="2" />
+                        <Setter Target="AccountDashlet.(Grid.ColumnSpan)" Value="3" />
                         <Setter Target="RuntimeDashlet.(Grid.Row)" Value="3" />
                         <Setter Target="RuntimeDashlet.(Grid.Column)" Value="0" />
-                        <Setter Target="RuntimeDashlet.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="RuntimeDashlet.(Grid.ColumnSpan)" Value="3" />
                         <Setter Target="AutomationDashlet.(Grid.Row)" Value="4" />
-                        <Setter Target="AutomationDashlet.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="AutomationDashlet.(Grid.ColumnSpan)" Value="3" />
                         <Setter Target="CleanupDashlet.(Grid.Row)" Value="5" />
                         <Setter Target="CleanupDashlet.(Grid.Column)" Value="0" />
-                        <Setter Target="CleanupDashlet.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="CleanupDashlet.(Grid.ColumnSpan)" Value="3" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -44,11 +68,15 @@
                 <ColumnDefinition Width="*" MaxWidth="{StaticResource DashboardContentMaxWidth}" />
             </Grid.ColumnDefinitions>
 
-            <Grid ColumnSpacing="16" RowSpacing="16">
+            <!--  The gaps are columns of their own, so that the narrower layouts can drop them with the browser column.  -->
+            <Grid RowSpacing="16">
 
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="BrowserGapColumn" Width="16" />
+                    <ColumnDefinition x:Name="BrowserColumn" Width="400" />
                 </Grid.ColumnDefinitions>
 
                 <Grid.RowDefinitions>
@@ -60,7 +88,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.ColumnSpan="2" Spacing="4">
+                <StackPanel Grid.ColumnSpan="5" Spacing="4">
                     <TextBlock
                         x:Uid="Properties"
                         d:Text="Einstellungen"
@@ -71,21 +99,25 @@
                         Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                 </StackPanel>
 
-                <userControls:UC_InstalledBrowsers Grid.Row="1" Grid.ColumnSpan="2" />
-
-                <userControls:UC_eVisitorUsername x:Name="AccountDashlet" Grid.Row="2" />
+                <userControls:UC_eVisitorUsername x:Name="AccountDashlet" Grid.Row="1" />
 
                 <userControls:UC_RestartAndRuntimeOptions
                     x:Name="RuntimeDashlet"
-                    Grid.Row="2"
-                    Grid.Column="1" />
+                    Grid.Row="1"
+                    Grid.Column="2" />
 
-                <userControls:UC_AutomatedTasks x:Name="AutomationDashlet" Grid.Row="3" />
+                <userControls:UC_AutomatedTasks x:Name="AutomationDashlet" Grid.Row="2" />
 
                 <userControls:UC_BrowserCleanup
                     x:Name="CleanupDashlet"
-                    Grid.Row="3"
-                    Grid.Column="1" />
+                    Grid.Row="2"
+                    Grid.Column="2" />
+
+                <userControls:UC_InstalledBrowsers
+                    x:Name="BrowserDashlet"
+                    Grid.Row="1"
+                    Grid.RowSpan="2"
+                    Grid.Column="4" />
 
             </Grid>
 

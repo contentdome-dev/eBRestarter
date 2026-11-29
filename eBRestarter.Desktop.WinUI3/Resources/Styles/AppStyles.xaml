@@ -23,7 +23,7 @@
     </Style>
 
     <!--  Dashlets: cards of a dashboard page with a tinted icon badge, a title and a status in the header.  -->
-    <x:Double x:Key="DashboardContentMaxWidth">1200</x:Double>
+    <x:Double x:Key="DashboardContentMaxWidth">1640</x:Double>
     <SolidColorBrush
         x:Key="AccentTintBrush"
         Opacity="0.12"
