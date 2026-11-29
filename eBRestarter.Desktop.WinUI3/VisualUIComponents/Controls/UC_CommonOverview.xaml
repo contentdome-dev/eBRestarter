@@ -30,8 +30,8 @@
                         <Setter Target="CleanupCard.(Grid.Row)" Value="2" />
                         <Setter Target="CleanupCard.(Grid.Column)" Value="0" />
                         <Setter Target="CleanupCard.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="ChartCard.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="SidePanel.(Grid.Row)" Value="5" />
+                        <Setter Target="EarningsPanel.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="SidePanel.(Grid.Row)" Value="4" />
                         <Setter Target="SidePanel.(Grid.Column)" Value="0" />
                         <Setter Target="SidePanel.(Grid.ColumnSpan)" Value="3" />
                     </VisualState.Setters>
@@ -45,7 +45,7 @@
                 <ColumnDefinition Width="*" MaxWidth="{StaticResource PageContentMaxWidth}" />
             </Grid.ColumnDefinitions>
 
-            <!--  Three equal columns, so the cards of all rows share the same edges.  -->
+            <!--  Three equal columns: the agent and the earnings with their chart take two, the side cards one.  -->
             <Grid ColumnSpacing="16">
 
                 <Grid.ColumnDefinitions>
@@ -55,7 +55,6 @@
                 </Grid.ColumnDefinitions>
 
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -93,36 +92,40 @@
                     Grid.Column="2"
                     Margin="0,16,0,0" />
 
-                <local:UC_EarningsAmount
+                <!--  The earnings of today, this month and this year stand above the chart they belong to; the chart takes the remaining height.  -->
+                <Grid
+                    x:Name="EarningsPanel"
                     Grid.Row="3"
-                    Grid.Column="0"
-                    Margin="0,16,0,0"
-                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisDaySum, Mode=OneWay}"
-                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentDay, Mode=OneWay}" />
-
-                <local:UC_EarningsAmount
-                    Grid.Row="3"
-                    Grid.Column="1"
-                    Margin="0,16,0,0"
-                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisMonthSum, Mode=OneWay}"
-                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentMonth, Mode=OneWay}" />
-
-                <local:UC_EarningsAmount
-                    Grid.Row="3"
-                    Grid.Column="2"
-                    Margin="0,16,0,0"
-                    EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisYearSum, Mode=OneWay}"
-                    HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentYear, Mode=OneWay}" />
-
-                <local:UC_PointsOutput
-                    x:Name="ChartCard"
-                    Grid.Row="4"
                     Grid.ColumnSpan="2"
-                    Margin="0,16,0,0" />
+                    Margin="0,16,0,0"
+                    RowDefinitions="Auto,*"
+                    RowSpacing="16">
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+
+                        <local:UC_EarningsAmount
+                            EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisDaySum, Mode=OneWay}"
+                            HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentDay, Mode=OneWay}" />
+
+                        <local:UC_EarningsAmount
+                            Grid.Column="1"
+                            EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisMonthSum, Mode=OneWay}"
+                            HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentMonth, Mode=OneWay}" />
+
+                        <local:UC_EarningsAmount
+                            Grid.Column="2"
+                            EarningsAmount="{x:Bind ViewModelGeneralOverView.EarningsThisYearSum, Mode=OneWay}"
+                            HeaderTitleEarnings="{x:Bind ViewModelGeneralOverView.CurrentYear, Mode=OneWay}" />
+
+                    </Grid>
+
+                    <local:UC_PointsOutput Grid.Row="1" />
+
+                </Grid>
 
                 <StackPanel
                     x:Name="SidePanel"
-                    Grid.Row="4"
+                    Grid.Row="3"
                     Grid.Column="2"
                     Margin="0,16,0,0"
                     Spacing="16">

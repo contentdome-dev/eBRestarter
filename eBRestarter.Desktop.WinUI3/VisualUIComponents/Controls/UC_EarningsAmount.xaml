@@ -16,18 +16,24 @@
                 Style="{StaticResource SecondaryCaptionTextBlockStyle}"
                 Text="{x:Bind HeaderTitleEarnings, Mode=OneWay}" />
 
-            <!--  One TextBlock with two runs keeps the value and its unit on the same baseline.  -->
-            <TextBlock
-                Style="{StaticResource TitleTextBlockStyle}"
-                TextWrapping="NoWrap"
-                Typography.NumeralAlignment="Tabular">
-                <Run d:Text="16.450" Text="{x:Bind EarningsAmount, Mode=OneWay}" />
-                <Run
-                    FontSize="{StaticResource BodyTextBlockFontSize}"
-                    FontWeight="Normal"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text=" BTP" />
-            </TextBlock>
+            <!--  In a narrow tile, large values shrink instead of being cut off.  -->
+            <Viewbox
+                HorizontalAlignment="Left"
+                Stretch="Uniform"
+                StretchDirection="DownOnly">
+                <!--  One TextBlock with two runs keeps the value and its unit on the same baseline.  -->
+                <TextBlock
+                    Style="{StaticResource TitleTextBlockStyle}"
+                    TextWrapping="NoWrap"
+                    Typography.NumeralAlignment="Tabular">
+                    <Run d:Text="16.450" Text="{x:Bind EarningsAmount, Mode=OneWay}" />
+                    <Run
+                        FontSize="{StaticResource BodyTextBlockFontSize}"
+                        FontWeight="Normal"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text=" BTP" />
+                </TextBlock>
+            </Viewbox>
 
         </StackPanel>
 
