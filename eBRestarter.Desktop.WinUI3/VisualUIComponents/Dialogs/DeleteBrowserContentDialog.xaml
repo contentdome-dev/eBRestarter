@@ -149,7 +149,7 @@
                     Glyph="&#xE7BA;" />
 
                 <TextBlock
-                    x:Uid="ConflictDialog_Title"
+                    x:Uid="DeleteDialog_ConflictTitle"
                     HorizontalAlignment="Center"
                     FontSize="18"
                     FontWeight="Bold" />
