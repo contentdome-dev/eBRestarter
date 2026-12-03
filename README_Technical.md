@@ -147,7 +147,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | Browsers | [`DownloadBrowserUseCase`](eBRestarter.Core/Application/Browsers/UseCases/DownloadBrowserUseCase.cs#L12) | `IOutboundPortApplicationLogger`, `IOutboundPortExecutableSignatureVerifier`, `IOutboundPortFileSystem`, `IOutboundPortHttpDownload` +2 more | `ViewModelBrowserItem`, `ViewModelInstalledBrowsers` |
 | Browsers | [`TabRestarterExtensionService`](eBRestarter.Core/Application/Browsers/BehavioralComponents/Services/TabRestarterExtensionService.cs#L11) | `IOutboundPortBrowserExtensionDeployment`, `IOutboundPortBrowserExtensionPathProvider`, `IOutboundPortFileSystem`, `IOutboundPortOsProcessControl` +1 more | `ViewModelOptionsExtension` |
 | Browsers | [`ToggleEdgeStartupBoostUseCase`](eBRestarter.Core/Application/Browsers/UseCases/ToggleEdgeStartupBoostUseCase.cs#L11) | `IOutboundPortApplicationLogger`, `IOutboundPortBrowserConfigRepository`, `IOutboundPortBrowserFactory`, `IOutboundPortSystemInfoProvider` | `ViewModelTurnOffEdgeStartupBoost` |
-| Cleanup | [`DeleteBrowserContentUseCase`](eBRestarter.Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs#L14) | `IOutboundPortApplicationLogger`, `IOutboundPortApplicationValidator`, `IOutboundPortBrowserFactory`, `IOutboundPortFileDeletion` | `ViewModelDeleteBrowserContent` |
+| Cleanup | [`DeleteBrowserContentUseCase`](eBRestarter.Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs#L15) | `IOutboundPortApplicationLogger`, `IOutboundPortApplicationValidator`, `IOutboundPortBrowserFactory`, `IOutboundPortFileDeletion` | `ViewModelDeleteBrowserContent` |
 | Cleanup | [`ScheduleBrowserCleanupUseCase`](eBRestarter.Core/Application/Cleanup/UseCases/ScheduleBrowserCleanupUseCase.cs#L9) | – | `ViewModelRestarterProperties` |
 | ComputerRestart | [`ComputerRestartService`](eBRestarter.Core/Application/ComputerRestart/BehavioralComponents/Services/ComputerRestartService.cs#L13) | `IOutboundPortApplicationLifetime`, `IOutboundPortApplicationLogger`, `IOutboundPortOsProcessControl` | `App` |
 | ComputerRestart | [`ScheduleComputerRestartUseCase`](eBRestarter.Core/Application/ComputerRestart/UseCases/ScheduleComputerRestartUseCase.cs#L9) | – | `ViewModelOptionsGeneral` |
@@ -270,10 +270,10 @@ flowchart LR
 | Project | Layer | Framework | Types |
 |---|---|---|---|
 | [eBRestarter.Domain](eBRestarter.Core/Domain/eBRestarter.Domain.csproj) | Domain | net11.0 | 9 |
-| [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 131 |
+| [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 133 |
 | [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 61 |
-| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 46 |
-| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 66 |
+| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 43 |
+| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 65 |
 | [eBRestarter.XUnit.Test](eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj) | Tests | net11.0-windows10.0.26100.0 | 0 |
 | [eBRestarter.Benchmarks](eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj) | Tooling | net11.0-windows10.0.26100.0 | 0 |
 
@@ -288,10 +288,10 @@ All 388 checked dependencies between layers point inwards.
 
 | | Inbound adapters | Application | Domain | Outbound adapters |
 |---|---:|---:|---:|---:|
-| **Inbound adapters** | 232 | 133 | 9 | · |
-| **Application** | · | 199 | 8 | · |
+| **Inbound adapters** | 230 | 133 | 9 | · |
+| **Application** | · | 200 | 8 | · |
 | **Domain** | · | · | 5 | · |
-| **Outbound adapters** | · | 227 | 11 | 105 |
+| **Outbound adapters** | · | 227 | 11 | 104 |
 
 </details>
 
@@ -300,17 +300,17 @@ All 388 checked dependencies between layers point inwards.
 
 Instability by layer: Inbound adapters 0.61 · Outbound adapters 1.00 · Application 0.08 · Domain 0.00 – it decreases from the outside in, as the dependency rule expects.
 
-Use cases with a test file: 12 of 19.
+Use cases with a test file: 18 of 19.
 
-Since 2026-11-28: Use Cases 20 → 19, Adapters 52 → 53, use cases without a test file 8 → 7, open entry points 17 → 18.
+Since 2026-11-28: Use Cases 20 → 19, Adapters 52 → 53, use cases without a test file 8 → 1, open entry points 17 → 18.
 
 | Project | Layer | Types | Ca | Ce | Instability | Abstractness |
 |---|---|---:|---:|---:|---:|---:|
 | eBRestarter.Domain | Domain | 9 | 16 | 0 | 0.00 | 0.22 |
-| eBRestarter.Application | Application | 120 | 70 | 6 | 0.08 | 0.38 |
+| eBRestarter.Application | Application | 122 | 70 | 6 | 0.08 | 0.37 |
 | eBRestarter.Desktop.WinUI3 | Inbound adapters | 61 | 0 | 39 | 1.00 | 0.07 |
-| eBRestarter.Presentation | Inbound adapters | 43 | 37 | 19 | 0.34 | 0.28 |
-| eBRestarter.Infrastructure | Outbound adapters | 64 | 0 | 47 | 1.00 | 0.09 |
+| eBRestarter.Presentation | Inbound adapters | 40 | 37 | 19 | 0.34 | 0.30 |
+| eBRestarter.Infrastructure | Outbound adapters | 63 | 0 | 47 | 1.00 | 0.10 |
 
 After Robert C. Martin, counted by types: Ca are the types of other projects using a type of the project, Ce the types of the project using a type of another project. Instability is Ce / (Ca + Ce), from 0 (only used) to 1 (only uses); abstractness the share of interfaces and abstract classes. A domain of entities is stable and concrete – intended in a hexagonal architecture.
 
