@@ -45,6 +45,7 @@ public sealed class EVisitorUsernamePolicyMutationTests
     [InlineData("Müller")]
     [InlineData("user/../admin")]
     [InlineData("user?x=1")]
+    [InlineData("user\n")]
     public void IsValid_ShouldReturnFalse_WhenTheUsernameContainsOtherCharacters(string username)
     {
         EVisitorUsernamePolicy.IsValid(username).ShouldBeFalse();

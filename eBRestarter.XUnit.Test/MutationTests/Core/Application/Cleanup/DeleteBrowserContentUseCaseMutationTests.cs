@@ -84,6 +84,41 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ShouldPassOnEveryDeletedDirectory_BeforeFinished()
+    {
+        _fileDeletion
+            .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
+            .Do(call =>
+            {
+                var directoryProgress = call.Arg<IProgress<int>>();
+                directoryProgress.Report(1);
+                directoryProgress.Report(2);
+            });
+        var previousContext = SynchronizationContext.Current;
+        Task<DeleteBrowserContentResult> cleanup;
+
+        SynchronizationContext.SetSynchronizationContext(new BusySynchronizationContext());
+        try
+        {
+            cleanup = ExecuteAsync(Request(cookies: true, cache: true));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        await cleanup;
+
+        _updates.ShouldBe(
+        [
+            new DeleteBrowserContentProgress(CleanupStage.Analyzing, 0, 2),
+            new DeleteBrowserContentProgress(CleanupStage.Deleting, 1, 2),
+            new DeleteBrowserContentProgress(CleanupStage.Deleting, 2, 2),
+            new DeleteBrowserContentProgress(CleanupStage.Finished, 2, 2),
+        ]);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ShouldStopAfterTheDirectories_WhenCancelledMeanwhile()
     {
         using var cancellation = new CancellationTokenSource();
@@ -95,5 +130,16 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
 
         _fileDeletion.DidNotReceive().DeleteSingleFile(Arg.Any<string>());
         _updates.ShouldNotContain(update => update.Stage == CleanupStage.Finished);
+    }
+
+    /// <summary>
+    /// Stands in for a busy UI thread: callbacks posted to it do not run during the test, so a report that is
+    /// posted instead of passed on directly never arrives.
+    /// </summary>
+    private sealed class BusySynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
     }
 }

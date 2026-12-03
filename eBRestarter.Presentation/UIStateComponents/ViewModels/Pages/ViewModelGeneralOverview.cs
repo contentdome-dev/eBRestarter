@@ -421,7 +421,12 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         CurrentMonth = now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture);
         CurrentYear = now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture);
 
-        var nextRefresh = now.AddMinutes(60 - now.Minute + EarningsRefreshTriggerMinute);
+        // The timer reloads at minute 5 of every hour, so before that minute the next reload is in the current hour.
+        var nextRefresh = now.Date.AddHours(now.Hour).AddMinutes(EarningsRefreshTriggerMinute).AddSeconds(EarningsRefreshTriggerSecond);
+        if (nextRefresh <= now)
+        {
+            nextRefresh = nextRefresh.AddHours(1);
+        }
         var nextRefreshTimeFormat = _localization.RetrieveString(KeyGeneralNextRefresh);
         ClockNextEarningsRefresh = _isApiConfigured
             ? string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, nextRefresh.ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture))

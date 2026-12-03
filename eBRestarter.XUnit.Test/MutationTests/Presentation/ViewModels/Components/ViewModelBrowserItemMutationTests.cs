@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
@@ -52,7 +54,7 @@ public sealed class ViewModelBrowserItemMutationTests
         DownloadUrl = downloadUrl,
     };
 
-    private ViewModelBrowserItem Create(BrowserInfo browserInfo) => new(
+    private ViewModelBrowserItem Create(BrowserInfo browserInfo, ILogger<ViewModelBrowserItem>? logger = null) => new(
         browserInfo,
         new DownloadBrowserUseCase(
             _download,
@@ -64,7 +66,7 @@ public sealed class ViewModelBrowserItemMutationTests
         _browserCatalog,
         _dialogService,
         _localization,
-        NullLogger<ViewModelBrowserItem>.Instance);
+        logger ?? NullLogger<ViewModelBrowserItem>.Instance);
 
     private TaskCompletionSource PendingDownload()
     {
@@ -261,6 +263,50 @@ public sealed class ViewModelBrowserItemMutationTests
         _fileSystem.Received(1).DeleteFile(InstallerPath);
         sut.IsDownloadActive.ShouldBeFalse();
         sut.BrowserVersionText.ShouldBe("Browser_NotInstalled");
+    }
+
+    [Fact]
+    public async Task ToggleDownload_ShouldNotLogACancelByTheUserAsAnError()
+    {
+        var logger = new FakeLogger<ViewModelBrowserItem>();
+        _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
+        var sut = Create(Chrome(isInstalled: false), logger);
+        var running = sut.ToggleDownloadCommand.ExecuteAsync(null);
+
+        await sut.ToggleDownloadCommand.ExecuteAsync(null);
+        await running.WaitAsync(TimeSpan.FromSeconds(5));
+
+        logger.Collector.GetSnapshot().ShouldNotContain(entry => entry.Level >= LogLevel.Error);
+        _fileSystem.Received(1).DeleteFile(InstallerPath);
+    }
+
+    [Fact]
+    public async Task ToggleDownload_ShouldKeepANewDownloadRunning_WhenTheCancelledDownloadEndsLater()
+    {
+        var cancelledDownload = new TaskCompletionSource();
+        CancellationToken newDownloadToken = default;
+        _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                _ => cancelledDownload.Task,
+                call =>
+                {
+                    newDownloadToken = call.Arg<CancellationToken>();
+                    return Task.Delay(Timeout.Infinite, newDownloadToken);
+                });
+        var sut = Create(Chrome(isInstalled: false));
+        var firstDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        await sut.ToggleDownloadCommand.ExecuteAsync(null);
+        var secondDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
+
+        cancelledDownload.SetCanceled();
+        await firstDownload.WaitAsync(TimeSpan.FromSeconds(5));
+
+        sut.IsDownloadActive.ShouldBeTrue();
+        await sut.ToggleDownloadCommand.ExecuteAsync(null);
+        await secondDownload.WaitAsync(TimeSpan.FromSeconds(5));
+        newDownloadToken.IsCancellationRequested.ShouldBeTrue();
+        sut.IsDownloadActive.ShouldBeFalse();
     }
 
     [Fact]

@@ -175,7 +175,7 @@ public static partial class EVisitorApiResponseUtility
                 break;
             }
 
-            hourly[index] = element.TryGetDouble(out var value) ? Math.Round(value, 2) : 0.0;
+            hourly[index] = ReadHourlyValue(element);
             index++;
         }
     }
@@ -186,10 +186,16 @@ public static partial class EVisitorApiResponseUtility
         {
             if (int.TryParse(property.Name, out var hour) && hour is >= 1 and <= HoursInDayCount)
             {
-                hourly[hour - 1] = property.Value.TryGetDouble(out var value) ? Math.Round(value, 2) : 0.0;
+                hourly[hour - 1] = ReadHourlyValue(property.Value);
             }
         }
     }
+
+    // TryGetDouble throws for strings and null, which stopped the parsing and left all later hours at 0.
+    private static double ReadHourlyValue(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Number && element.TryGetDouble(out var value) && double.IsFinite(value)
+            ? Math.Round(value, 2)
+            : 0.0;
 
     private static string RetrieveStringSafe(JsonElement element, string propertyName)
     {

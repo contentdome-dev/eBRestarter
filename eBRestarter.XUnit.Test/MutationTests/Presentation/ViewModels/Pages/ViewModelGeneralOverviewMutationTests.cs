@@ -181,6 +181,22 @@ public sealed class ViewModelGeneralOverviewMutationTests
         sut.ClockNextEarningsRefresh.ShouldBe("General_NextRefresh 11:05");
     }
 
+    [Theory]
+    [InlineData(11, 3, 0, "11:05")]
+    [InlineData(11, 4, 59, "11:05")]
+    [InlineData(11, 5, 0, "12:05")]
+    [InlineData(11, 30, 0, "12:05")]
+    [InlineData(23, 30, 0, "00:05")]
+    public async Task Loading_ShouldShowTheNextReloadAtMinuteFive(int hour, int minute, int second, string expected)
+    {
+        using var culture = CultureScope.Invariant();
+        _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, hour, minute, second, TimeSpan.Zero));
+
+        var sut = await CreateLoadedAsync();
+
+        sut.ClockNextEarningsRefresh.ShouldBe($"General_NextRefresh {expected}");
+    }
+
     [Fact]
     public async Task Loading_ShouldKeepThePlaceholders_WhenTheApiAnswersNothing()
     {

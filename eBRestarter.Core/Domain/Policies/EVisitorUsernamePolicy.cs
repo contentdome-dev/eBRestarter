@@ -21,7 +21,8 @@ public static partial class EVisitorUsernamePolicy
         return AllowedUsernameRegex().IsMatch(username);
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9._-]+$", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 100)]
+    // \z instead of $: $ also matches before a trailing line break, so "user\n" would be valid.
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+\z", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 100)]
     private static partial Regex AllowedUsernameRegex();
 }
 

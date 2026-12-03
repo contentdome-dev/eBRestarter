@@ -175,6 +175,21 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     }
 
     [Theory]
+    [InlineData("""[1.5, "n/a", 2.5]""")]
+    [InlineData("""[1.5, null, 2.5]""")]
+    [InlineData("""[1.5, 1e400, 2.5]""")]
+    [InlineData("""{ "1": 1.5, "2": "n/a", "3": 2.5 }""")]
+    [InlineData("""{ "1": 1.5, "2": null, "3": 2.5 }""")]
+    public void ParseHourlyEarnings_ShouldCountAnUnreadableHourAsZero_AndKeepReadingTheOthers(string json)
+    {
+        var result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
+
+        result[0].ShouldBe(1.5);
+        result[1].ShouldBe(0.0);
+        result[2].ShouldBe(2.5);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]

@@ -175,9 +175,6 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI background download boundary for downloading and installing browser packages.")]
     private async Task StartDownloadAsync()
     {
-        _downloadCancellationTokenSource?.Dispose();
-        _downloadCancellationTokenSource = new CancellationTokenSource();
-
         if (string.IsNullOrWhiteSpace(_browserInfo.DownloadUrl))
         {
             _logger.LogWarning(
@@ -185,11 +182,13 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
                 "No download URL is configured for {BrowserName}; the download was not started.",
                 _browserInfo.Name);
 
-            _downloadCancellationTokenSource.Dispose();
-            _downloadCancellationTokenSource = null;
-
             return;
         }
+
+        // Each download keeps its own source: a cancel resets the field right away, and a download started
+        // afterwards replaces it, so the field cannot tell whether this download was cancelled.
+        var cancellationSource = new CancellationTokenSource();
+        _downloadCancellationTokenSource = cancellationSource;
 
         IsDownloadActive = true;
         RefreshBrowserVersionText();
@@ -206,11 +205,11 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
                 _browserInfo.Name,
                 _browserInfo.DownloadUrl,
                 progressHandler,
-                _downloadCancellationTokenSource.Token);
+                cancellationSource.Token);
 
             await AskToInstallAsync(downloadPath);
         }
-        catch (OperationCanceledException) when (_downloadCancellationTokenSource?.IsCancellationRequested == true)
+        catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
         {
             _logger.LogDebug(
                 LogEventIds.Update.BrowserInstallerCleanupFailed,
@@ -230,9 +229,13 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         }
         finally
         {
-            ResetDownloadState();
-            _downloadCancellationTokenSource?.Dispose();
-            _downloadCancellationTokenSource = null;
+            // After a cancel the entry is already reset, and it may belong to a newer download by now.
+            if (ReferenceEquals(_downloadCancellationTokenSource, cancellationSource))
+            {
+                ResetDownloadState();
+            }
+
+            cancellationSource.Dispose();
         }
     }
 

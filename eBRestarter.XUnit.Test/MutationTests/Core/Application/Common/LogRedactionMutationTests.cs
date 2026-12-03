@@ -84,13 +84,34 @@ public sealed class LogRedactionMutationTests
     }
 
     [Theory]
-    [InlineData("https://www.ebesucher.de/surfbar/", "https://www.ebesucher.de/surfbar/")]
-    [InlineData("\"https://www.ebesucher.de/surfbar/\"", "https://www.ebesucher.de/surfbar/")]
-    [InlineData("https://www.ebesucher.de", "https://www.ebesucher.de/")]
-    [InlineData("https://www.ebesucher.de/", "https://www.ebesucher.de/")]
-    [InlineData("https://www.ebesucher.de/?user=x", "https://www.ebesucher.de/")]
-    public void MaskUrlUserSegment_ShouldKeepThePath_WhenItEndsWithASeparator(string url, string expected)
+    [InlineData("https://www.ebesucher.de/surfbar/Max.Mustermann/", "https://www.ebesucher.de/surfbar/***")]
+    [InlineData("https://www.ebesucher.de/surfbar/Max.Mustermann//", "https://www.ebesucher.de/surfbar/***")]
+    [InlineData("\"https://www.ebesucher.de/surfbar/Max.Mustermann/\"", "https://www.ebesucher.de/surfbar/***")]
+    [InlineData("https://www.ebesucher.de/surfbar/", "https://www.ebesucher.de/***")]
+    public void MaskUrlUserSegment_ShouldHideTheLastSegment_WhenThePathEndsWithASeparator(string url, string expected)
     {
-        LogRedaction.MaskUrlUserSegment(url).ShouldBe(expected);
+        var masked = LogRedaction.MaskUrlUserSegment(url);
+
+        masked.ShouldBe(expected);
+        masked.ShouldNotContain(Username);
+    }
+
+    [Theory]
+    [InlineData("https://www.ebesucher.de")]
+    [InlineData("https://www.ebesucher.de/")]
+    [InlineData("https://www.ebesucher.de/?user=x")]
+    public void MaskUrlUserSegment_ShouldReturnOnlyTheServer_WhenThePathIsEmpty(string url)
+    {
+        LogRedaction.MaskUrlUserSegment(url).ShouldBe("https://www.ebesucher.de/");
+    }
+
+    [Fact]
+    public void MaskUrlUserSegment_ShouldDropTheUserInformation_BeforeTheHost()
+    {
+        var masked = LogRedaction.MaskUrlUserSegment("https://Max.Mustermann:secret@www.ebesucher.de/surfbar/Max.Mustermann");
+
+        masked.ShouldBe("https://www.ebesucher.de/surfbar/***");
+        masked.ShouldNotContain(Username);
+        masked.ShouldNotContain("secret");
     }
 }

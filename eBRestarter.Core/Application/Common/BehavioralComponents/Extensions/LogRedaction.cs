@@ -30,16 +30,20 @@ public static class LogRedaction
             return RedactedSegmentMarker;
         }
 
-        var path = parsedUrl.AbsolutePath;
+        // Scheme, host and port only: user information before the host is dropped, the query is never logged.
+        var schemeAndServer = parsedUrl.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
+
+        // The user segment is the last segment that is not empty, also when the path ends with a separator.
+        var path = parsedUrl.AbsolutePath.TrimEnd('/');
         var lastSeparatorIndex = path.LastIndexOf('/');
 
-        if (lastSeparatorIndex < 0 || lastSeparatorIndex == path.Length - 1)
+        if (lastSeparatorIndex < 0)
         {
-            return $"{parsedUrl.GetLeftPart(UriPartial.Authority)}{path}";
+            return $"{schemeAndServer}/";
         }
 
         var pathWithoutLastSegment = path[..(lastSeparatorIndex + 1)];
 
-        return $"{parsedUrl.GetLeftPart(UriPartial.Authority)}{pathWithoutLastSegment}{RedactedSegmentMarker}";
+        return $"{schemeAndServer}{pathWithoutLastSegment}{RedactedSegmentMarker}";
     }
 }
