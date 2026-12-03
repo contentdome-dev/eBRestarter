@@ -193,13 +193,15 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             var httpClientFactory = Substitute.For<IHttpClientFactory>();
             httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
 
+            // No timer refills the bucket between the requests, so the third request is limited however long the first
+            // requests take on a cold start. The test refills the bucket itself after the replenishment period.
             using var strictLimiter = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
             {
                 TokenLimit = 2,
                 TokensPerPeriod = 2,
                 ReplenishmentPeriod = TimeSpan.FromMilliseconds(400),
                 QueueLimit = 0,
-                AutoReplenishment = true
+                AutoReplenishment = false
             });
 
             using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
@@ -216,6 +218,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             rateLimitedResult.StatusCode.ShouldBe(ResponseCode.RequestLimit);
 
             await Task.Delay(450, TestContext.Current.CancellationToken);
+            strictLimiter.TryReplenish().ShouldBeTrue();
             var recoveredResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             recoveredResult.IsSuccess.ShouldBeTrue();
@@ -236,7 +239,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                 TokensPerPeriod = 1,
                 ReplenishmentPeriod = TimeSpan.FromMilliseconds(500),
                 QueueLimit = 0,
-                AutoReplenishment = true
+                AutoReplenishment = false
             });
 
             using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
