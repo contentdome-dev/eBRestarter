@@ -28,8 +28,7 @@
 <text x="651.6" y="144" font-size="11.5" fill="#c3c2b7">WindowsAutoLogonRepository</text>
 <text x="651.6" y="161" font-size="11.5" fill="#c3c2b7">WindowsCredentialValidation</text>
 <text x="661.6" y="178" font-size="11.5" fill="#c3c2b7">Provider</text>
-<text x="840.5" y="110" font-size="12" fill="#c3c2b7">Windows Registry</text>
-<text x="840.5" y="127" font-size="12" fill="#c3c2b7">Operating system</text>
+<text x="840.5" y="110" font-size="12" fill="#9b998f">–</text>
 <rect x="16" y="193" width="948" height="105" rx="6" fill="#1e1e1c"/>
 <text x="24" y="215" font-size="13" fill="#f0efec" font-weight="650">Browsers</text>
 <text x="24" y="232" font-size="12" fill="#9b998f">4 use cases</text>

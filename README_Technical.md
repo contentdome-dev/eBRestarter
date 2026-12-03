@@ -202,7 +202,7 @@ Detected from field names (`Email`, `PhoneNumber`, `UserId` …) and base types 
 | [`IInboundPortSystemInformationProvider`](eBRestarter.Core/Application/SystemInfo/Ports/Inbound/IInboundPortSystemInformationProvider.cs#L6) | Inbound | SystemInfo | `SystemInformationProvider` | – |
 | [`IOutboundPortActiveDirectoryProvider`](eBRestarter.Core/Application/AutoLogon/Ports/Outbound/IOutboundPortActiveDirectoryProvider.cs#L5) | Outbound | AutoLogon | `AdapterWindowsActiveDirectoryProvider` | – |
 | [`IOutboundPortCredentialValidationProvider`](eBRestarter.Core/Application/AutoLogon/Ports/Outbound/IOutboundPortCredentialValidationProvider.cs#L3) | Outbound | AutoLogon | `AdapterWindowsCredentialValidationProvider` | – |
-| [`IOutboundPortOsAutoLogonRepository`](eBRestarter.Core/Application/AutoLogon/Ports/Outbound/IOutboundPortOsAutoLogonRepository.cs#L3) | Outbound | AutoLogon | `AdapterWindowsAutoLogonRepository` | Windows Registry, Operating system |
+| [`IOutboundPortOsAutoLogonRepository`](eBRestarter.Core/Application/AutoLogon/Ports/Outbound/IOutboundPortOsAutoLogonRepository.cs#L3) | Outbound | AutoLogon | `AdapterWindowsAutoLogonRepository` | – |
 | [`IOutboundPortBrowserConfigRepository`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserConfigRepository.cs#L3) | Outbound | Browsers | `AdapterWindowsStartupRepository` | – |
 | [`IOutboundPortBrowserDiscoveryProvider`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserDiscoveryProvider.cs#L5) | Outbound | Browsers | `AdapterWindowsBrowserDiscoveryProvider` | – |
 | [`IOutboundPortBrowserExtensionDeployment`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserExtensionDeployment.cs#L3) | Outbound | Browsers | `AdapterWindowsBrowserExtensionDeploymentProvider` | File system |
@@ -273,7 +273,7 @@ flowchart LR
 | [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 133 |
 | [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 61 |
 | [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 43 |
-| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 65 |
+| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 67 |
 | [eBRestarter.XUnit.Test](eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj) | Tests | net11.0-windows10.0.26100.0 | 0 |
 | [eBRestarter.Benchmarks](eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj) | Tooling | net11.0-windows10.0.26100.0 | 0 |
 
@@ -291,7 +291,7 @@ All 388 checked dependencies between layers point inwards.
 | **Inbound adapters** | 230 | 133 | 9 | · |
 | **Application** | · | 200 | 8 | · |
 | **Domain** | · | · | 5 | · |
-| **Outbound adapters** | · | 227 | 11 | 104 |
+| **Outbound adapters** | · | 227 | 11 | 108 |
 
 </details>
 
@@ -310,7 +310,7 @@ Since 2026-11-28: Use Cases 20 → 19, Adapters 52 → 53, use cases without a t
 | eBRestarter.Application | Application | 122 | 70 | 6 | 0.08 | 0.37 |
 | eBRestarter.Desktop.WinUI3 | Inbound adapters | 61 | 0 | 39 | 1.00 | 0.07 |
 | eBRestarter.Presentation | Inbound adapters | 40 | 37 | 19 | 0.34 | 0.30 |
-| eBRestarter.Infrastructure | Outbound adapters | 63 | 0 | 47 | 1.00 | 0.10 |
+| eBRestarter.Infrastructure | Outbound adapters | 65 | 0 | 47 | 1.00 | 0.11 |
 
 After Robert C. Martin, counted by types: Ca are the types of other projects using a type of the project, Ce the types of the project using a type of another project. Instability is Ce / (Ca + Ce), from 0 (only used) to 1 (only uses); abstractness the share of interfaces and abstract classes. A domain of entities is stable and concrete – intended in a hexagonal architecture.
 
