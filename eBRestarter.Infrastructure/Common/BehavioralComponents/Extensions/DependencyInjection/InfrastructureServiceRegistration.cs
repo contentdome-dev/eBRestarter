@@ -19,6 +19,7 @@ using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Validators;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
@@ -110,6 +111,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IOutboundPortSystemConfigurationRepository, AdapterWindowsRegistryRepository>();
         services.AddSingleton<IOutboundPortAutoStartRepository, AdapterWindowsStartupRepository>();
         services.AddSingleton<IOutboundPortBrowserConfigRepository, AdapterWindowsStartupRepository>();
+        services.AddSingleton<IWindowsLogonSettingsWrapper, WindowsLogonSettingsWrapper>();
         services.AddSingleton<IOutboundPortOsAutoLogonRepository, AdapterWindowsAutoLogonRepository>();
         services.AddSingleton<AdapterEVRestarterConfigRepository>();
 

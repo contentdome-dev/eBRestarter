@@ -1,8 +1,11 @@
 using System.Diagnostics;
+using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
@@ -141,6 +144,28 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     }
 
     [Fact]
+    public void RunInstaller_ShouldLogTheErrorOutputAsWarning_AndTheOutputAsDebug()
+    {
+        StartInstallerWithOutput(output: "Installation finished.", error: "Error 1603.");
+
+        CreateSut().RunInstaller(@"C:\Setup\setup.msi");
+
+        InstallerOutputEntries().Select(entry => entry.Level).ShouldBe(new[] { LogLevel.Warning, LogLevel.Debug });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RunInstaller_ShouldNotLogEmptyOutput(string emptyOutput)
+    {
+        StartInstallerWithOutput(output: emptyOutput, error: emptyOutput);
+
+        CreateSut().RunInstaller(@"C:\Setup\setup.msi");
+
+        InstallerOutputEntries().ShouldBeEmpty();
+    }
+
+    [Fact]
     public void RunInstaller_ShouldReturn_WhenMsiexecDoesNotStart()
     {
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns((IProcess?)null);
@@ -259,4 +284,15 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     }
 
     private AdapterWindowsProcessControlWrapper CreateSut() => new(_logger, _processWrapper);
+
+    private void StartInstallerWithOutput(string output, string error)
+    {
+        var process = CreateProcess("msiexec");
+        process.StandardOutput.Returns(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(output))));
+        process.StandardError.Returns(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(error))));
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(process);
+    }
+
+    private IEnumerable<FakeLogRecord> InstallerOutputEntries() =>
+        _logger.Collector.GetSnapshot().Where(entry => entry.Id.Id == LogEventIds.OperatingSystem.InstallerOutputReceived);
 }

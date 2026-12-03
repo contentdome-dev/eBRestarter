@@ -21,6 +21,7 @@ using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Validators;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
@@ -79,6 +80,7 @@ public sealed class InfrastructureServiceRegistrationMutationTests
         { typeof(IOutboundPortAutoStartRepository), typeof(AdapterWindowsStartupRepository), ServiceLifetime.Singleton },
         { typeof(IOutboundPortBrowserConfigRepository), typeof(AdapterWindowsStartupRepository), ServiceLifetime.Singleton },
         { typeof(IOutboundPortOsAutoLogonRepository), typeof(AdapterWindowsAutoLogonRepository), ServiceLifetime.Singleton },
+        { typeof(IWindowsLogonSettingsWrapper), typeof(WindowsLogonSettingsWrapper), ServiceLifetime.Singleton },
         { typeof(AdapterEVRestarterConfigRepository), typeof(AdapterEVRestarterConfigRepository), ServiceLifetime.Singleton },
         { typeof(IValidator<ConfigureAutoLogonRequest>), typeof(ConfigureAutoLogonValidator), ServiceLifetime.Singleton },
         { typeof(IValidator<DeleteBrowserContentRequest>), typeof(DeleteBrowserContentValidator), ServiceLifetime.Singleton },

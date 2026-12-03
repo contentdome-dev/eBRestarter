@@ -105,7 +105,7 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
             return DefaultBrowserFallbackText;
         }
 
-        if (!string.Equals(progIdHttp, progIdHttps, StringComparison.OrdinalIgnoreCase) && _logger.IsEnabled(LogLevel.Information))
+        if (!string.Equals(progIdHttp, progIdHttps, StringComparison.OrdinalIgnoreCase) && _logger.IsEnabled(LogLevel.Debug))
         {
             _logger.LogDebug(LogEventIds.OperatingSystem.DefaultBrowserMismatch, DifferentBrowsersDetectedLogMessage, progIdHttp, progIdHttps);
         }

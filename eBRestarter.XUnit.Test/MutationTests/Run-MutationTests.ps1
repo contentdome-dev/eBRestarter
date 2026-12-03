@@ -8,9 +8,9 @@
     notices points to a gap in the tests. The tests that close these gaps carry the trait
     Category=Mutation and live in this folder.
 
-    The settings are in stryker-config.json next to this script. Calls to logging methods and
-    ConfigureAwait are not mutated, and the architecture tests are skipped because they cannot detect
-    a changed behavior.
+    The settings are in stryker-config.json next to this script. Calls to logging methods, checks of
+    the log level (IsEnabled) and ConfigureAwait are not mutated, and the architecture tests are
+    skipped because they cannot detect a changed behavior.
 
     The HTML reports are written to TestResults\Mutation\<project>\reports\mutation-report.html in the
     test project. At the end, the test project is built again, because Stryker replaces assemblies in
