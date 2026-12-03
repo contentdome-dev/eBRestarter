@@ -1,0 +1,99 @@
+using NSubstitute;
+using Shouldly;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
+
+namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Cleanup;
+
+/// <summary>
+/// Browser and file deletion are substitutes, so no browser is closed and no file is deleted.
+/// </summary>
+[Trait("Category", "Mutation")]
+public sealed class DeleteBrowserContentUseCaseMutationTests
+{
+    private const string CacheDirectory = @"C:\Profile\Cache";
+    private const string CookiesDirectory = @"C:\Profile\Cookies";
+    private const string CookieFile = @"C:\Profile\cookies.sqlite";
+
+    private readonly IOutboundPortBrowser _browser = Substitute.For<IOutboundPortBrowser>();
+    private readonly IOutboundPortBrowserFactory _browserFactory = Substitute.For<IOutboundPortBrowserFactory>();
+    private readonly IOutboundPortFileDeletion _fileDeletion = Substitute.For<IOutboundPortFileDeletion>();
+    private readonly IOutboundPortApplicationValidator<DeleteBrowserContentRequest> _validator =
+        Substitute.For<IOutboundPortApplicationValidator<DeleteBrowserContentRequest>>();
+    private readonly List<DeleteBrowserContentProgress> _updates = [];
+    private readonly DeleteBrowserContentUseCase _sut;
+
+    public DeleteBrowserContentUseCaseMutationTests()
+    {
+        _browserFactory.Create(Arg.Any<BrowserType>()).Returns(_browser);
+        _browser.ResolvePaths().Returns(new BrowserPaths([CacheDirectory], [CookiesDirectory], []) { CookieFiles = [CookieFile] });
+        _validator.Validate(Arg.Any<DeleteBrowserContentRequest>()).Returns(ValidationResult.Success());
+
+        _sut = new DeleteBrowserContentUseCase(
+            _browserFactory,
+            _fileDeletion,
+            _validator,
+            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
+    }
+
+    private static DeleteBrowserContentRequest Request(bool cookies, bool cache) =>
+        new(BrowserType.Chrome, DeleteCookies: cookies, DeleteCache: cache, ForceCloseProcess: false);
+
+    private Task<DeleteBrowserContentResult> ExecuteAsync(DeleteBrowserContentRequest request, CancellationToken cancellationToken = default) =>
+        _sut.ExecuteAsync(request, new SynchronousProgress<DeleteBrowserContentProgress>(_updates.Add), cancellationToken);
+
+    [Fact]
+    public void ExecuteAsync_ShouldThrowImmediately_WhenTheRequestIsMissing()
+    {
+        Should.Throw<ArgumentNullException>(() => _sut.ExecuteAsync(null!, new SynchronousProgress<DeleteBrowserContentProgress>(_updates.Add), CancellationToken.None));
+
+        _browserFactory.DidNotReceive().Create(Arg.Any<BrowserType>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldDeleteOnlyTheCookies_WhenTheCacheIsNotSelected()
+    {
+        var result = await ExecuteAsync(Request(cookies: true, cache: false));
+
+        (result is DeleteBrowserContentSuccess).ShouldBeTrue();
+        await _fileDeletion.Received(1).DeleteFilesAsync(
+            Arg.Is<IReadOnlyList<string>>(directories => directories.Count == 1 && directories[0] == CookiesDirectory),
+            Arg.Any<IProgress<int>>(),
+            Arg.Any<CancellationToken>());
+        _fileDeletion.Received(1).DeleteSingleFile(CookieFile);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldReportAnalyzingWithTheNumberOfDirectoriesAndThenFinished()
+    {
+        await ExecuteAsync(Request(cookies: true, cache: true));
+
+        _updates.ShouldBe(
+        [
+            new DeleteBrowserContentProgress(CleanupStage.Analyzing, 0, 2),
+            new DeleteBrowserContentProgress(CleanupStage.Finished, 2, 2),
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldStopAfterTheDirectories_WhenCancelledMeanwhile()
+    {
+        using var cancellation = new CancellationTokenSource();
+        _fileDeletion
+            .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
+            .Do(_ => cancellation.Cancel());
+
+        await Should.ThrowAsync<OperationCanceledException>(() => ExecuteAsync(Request(cookies: true, cache: true), cancellation.Token));
+
+        _fileDeletion.DidNotReceive().DeleteSingleFile(Arg.Any<string>());
+        _updates.ShouldNotContain(update => update.Stage == CleanupStage.Finished);
+    }
+}

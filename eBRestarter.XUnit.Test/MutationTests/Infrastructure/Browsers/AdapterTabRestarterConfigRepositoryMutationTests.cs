@@ -1,0 +1,147 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Shouldly;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+
+namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
+
+/// <summary>
+/// The file system is a substitute; no file is read or written.
+/// </summary>
+[Trait("Category", "Mutation")]
+public sealed class AdapterTabRestarterConfigRepositoryMutationTests
+{
+    private const string ConfigPath = @"C:\Extension\tab_restarter_config.json";
+    private const string ExtensionFolder = @"C:\Extension";
+    private const string ValidJson = """{ "LANGUAGE": "EN", "ZIEL_URL": "https://www.ebesucher.de/surfbar/surfer", "WARTEZEIT_MS": 90000 }""";
+
+    private readonly IOutboundPortFileSystem _fileSystem = Substitute.For<IOutboundPortFileSystem>();
+    private readonly IOutboundPortBrowserExtensionPathProvider _pathProvider = Substitute.For<IOutboundPortBrowserExtensionPathProvider>();
+
+    public AdapterTabRestarterConfigRepositoryMutationTests()
+    {
+        _pathProvider.RetrieveExtensionFolderPath().Returns(ExtensionFolder);
+        _fileSystem.CombinePaths(Arg.Any<string[]>()).Returns(call => string.Join('\\', call.Arg<string[]>()));
+    }
+
+    [Fact]
+    public void Load_ShouldReturnNull_WhenTheFileDoesNotExist()
+    {
+        _fileSystem.ReadAllText(ConfigPath).Returns(ValidJson);
+
+        CreateSut().Load().ShouldBeNull();
+    }
+
+    [Fact]
+    public void Load_ShouldReadTheSettingsOfTheExtension()
+    {
+        GivenConfigFile(ValidJson);
+
+        var settings = CreateSut().Load();
+
+        settings.ShouldBe(new TabRestarterSettings(TabRestarterLanguage.English, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromSeconds(90)));
+    }
+
+    [Theory]
+    [InlineData("EN", TabRestarterLanguage.English)]
+    [InlineData("en", TabRestarterLanguage.English)]
+    [InlineData("DE", TabRestarterLanguage.German)]
+    [InlineData("FR", TabRestarterLanguage.German)]
+    public void Load_ShouldMapTheLanguageCode(string code, TabRestarterLanguage expected)
+    {
+        GivenConfigFile($$"""{ "LANGUAGE": "{{code}}" }""");
+
+        CreateSut().Load()!.Language.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Load_ShouldReturnNull_WhenTheFileContainsNull()
+    {
+        GivenConfigFile("null");
+
+        CreateSut().Load().ShouldBeNull();
+    }
+
+    [Fact]
+    public void Load_ShouldReturnNull_WhenTheFileIsNoJson()
+    {
+        GivenConfigFile("{ not json");
+
+        CreateSut().Load().ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void Load_ShouldReturnNull_WhenTheFileCannotBeRead(Type exceptionType)
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Throws((Exception)Activator.CreateInstance(exceptionType)!);
+
+        CreateSut().Load().ShouldBeNull();
+    }
+
+    [Fact]
+    public void Load_ShouldNotSwallowUnexpectedExceptions()
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Throws(new InvalidOperationException("unexpected"));
+
+        Should.Throw<InvalidOperationException>(() => CreateSut().Load());
+    }
+
+    [Fact]
+    public void Save_ShouldThrowArgumentNullException_WhenTheSettingsAreNull()
+    {
+        Should.Throw<ArgumentNullException>(() => CreateSut().Save(null!));
+        _fileSystem.DidNotReceiveWithAnyArgs().WriteAllText(default!, default!);
+    }
+
+    [Theory]
+    [InlineData(TabRestarterLanguage.English, "EN")]
+    [InlineData(TabRestarterLanguage.German, "DE")]
+    public void Save_ShouldWriteTheSettingsInTheFormatOfTheExtension(TabRestarterLanguage language, string expectedCode)
+    {
+        _fileSystem.DirectoryExists(ExtensionFolder).Returns(true);
+
+        CreateSut().Save(new TabRestarterSettings(language, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromSeconds(45)));
+
+        using var written = JsonDocument.Parse(WrittenJson());
+        written.RootElement.GetProperty("LANGUAGE").GetString().ShouldBe(expectedCode);
+        written.RootElement.GetProperty("ZIEL_URL").GetString().ShouldBe("https://www.ebesucher.de/surfbar/surfer");
+        written.RootElement.GetProperty("WARTEZEIT_MS").GetInt32().ShouldBe(45000);
+        _fileSystem.DidNotReceiveWithAnyArgs().CreateDirectory(default!);
+    }
+
+    [Fact]
+    public void Save_ShouldCreateTheExtensionFolder_WhenItIsMissing()
+    {
+        CreateSut().Save(new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromMinutes(3)));
+
+        _fileSystem.Received(1).CreateDirectory(ExtensionFolder);
+        _fileSystem.Received(1).WriteAllText(ConfigPath, Arg.Any<string>());
+    }
+
+    private AdapterTabRestarterConfigRepository CreateSut() =>
+        new(_pathProvider, _fileSystem, new FakeLogger<AdapterTabRestarterConfigRepository>());
+
+    private void GivenConfigFile(string json)
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Returns(json);
+    }
+
+    private string WrittenJson()
+    {
+        var call = _fileSystem.ReceivedCalls().Single(received => received.GetMethodInfo().Name == nameof(IOutboundPortFileSystem.WriteAllText));
+        call.GetArguments()[0].ShouldBe(ConfigPath);
+
+        return (string)call.GetArguments()[1]!;
+    }
+}

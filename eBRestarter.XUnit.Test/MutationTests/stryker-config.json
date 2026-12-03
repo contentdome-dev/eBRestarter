@@ -1,0 +1,35 @@
+{
+  "stryker-config": {
+    "test-runner": "mtp",
+    "coverage-analysis": "perTest",
+    "mutation-level": "Standard",
+    "mutate": [
+      "**/*",
+      "!**/AdapterWindowsAutoLogonRepository.cs",
+      "!**/AdapterWindowsActiveDirectoryProvider.cs",
+      "!**/AdapterWindowsApplicationLifetimeHandler.cs",
+      "!**/AdapterWindowsAuthenticodeVerifier.cs",
+      "!**/AdapterWindowsAppVersionInfoProvider.cs",
+      "!**/AdapterWindowsBrowserExtensionDeploymentProvider.cs",
+      "!**/WindowsBrowserProcessService.cs",
+      "!**/ProcessWrapper.cs",
+      "!**/ProcessInstanceWrapper.cs"
+    ],
+    "reporters": [
+      "Progress",
+      "ClearText",
+      "Html",
+      "Json"
+    ],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "ignore-methods": [
+      "ConfigureAwait",
+      "Log*"
+    ],
+    "test-case-filter": "FullyQualifiedName!~.ArchitectureTests."
+  }
+}

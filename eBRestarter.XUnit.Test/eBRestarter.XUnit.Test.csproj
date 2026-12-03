@@ -52,6 +52,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Domain and application are also referenced directly: Stryker only mutates direct project references. -->
+    <ProjectReference Include="..\eBRestarter.Core\Domain\eBRestarter.Domain.csproj" />
+    <ProjectReference Include="..\eBRestarter.Core\Application\eBRestarter.Application.csproj" />
     <ProjectReference Include="..\eBRestarter.Infrastructure\eBRestarter.Infrastructure.csproj" />
     <ProjectReference Include="..\eBRestarter.Presentation\eBRestarter.Presentation.csproj" />
   </ItemGroup>

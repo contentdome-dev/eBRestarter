@@ -1,0 +1,348 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Shouldly;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Core.Application.AutoLogon.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Core.Application.ComputerRestart.UseCases;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Core.Application.Settings.Ports.Outbound;
+using eBRestarter.Core.Application.Settings.UseCases;
+using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
+using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
+
+namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Pages;
+
+[Trait("Category", "Mutation")]
+public sealed class ViewModelOptionsGeneralMutationTests
+{
+    private readonly IAppRestarter _appRestarter = Substitute.For<IAppRestarter>();
+    private readonly IOutboundPortOsAutoLogonRepository _autoLogon = Substitute.For<IOutboundPortOsAutoLogonRepository>();
+    private readonly IOutboundPortAutoStartRepository _autoStart = Substitute.For<IOutboundPortAutoStartRepository>();
+    private readonly IDialogService _dialogService = Substitute.For<IDialogService>();
+    private readonly ILanguageHandler _languageHandler = Substitute.For<ILanguageHandler>();
+    private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
+    private readonly IUIOptionsProvider _options = Substitute.For<IUIOptionsProvider>();
+    private readonly IOutboundPortSystemInfoProvider _systemInfo = Substitute.For<IOutboundPortSystemInfoProvider>();
+    private readonly IThemeHandler _themeHandler = Substitute.For<IThemeHandler>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 3, 10, 9, 30, 0, TimeSpan.Zero));
+    private readonly IOutboundPortApplicationValidator<ConfigureAutoLogonRequest> _validator = Substitute.For<IOutboundPortApplicationValidator<ConfigureAutoLogonRequest>>();
+
+    private InMemoryAppConfigRepository _repository = null!;
+    private IInboundPortSettingsStore _store = null!;
+
+    public ViewModelOptionsGeneralMutationTests()
+    {
+        _localization.RetrieveString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        _localization.RetrieveString("Options_RestartStatus_Scheduled").Returns("Restart on {0} at {1}");
+        _options.GetComputerRestartOptions().Returns(new List<ComputerRestartOption> { new("Off", 0), new("Daily", 1), new("3 days", 3), new("7 days", 7) });
+        _options.GetAvailableLanguages().Returns(new List<LanguageOption> { new("Deutsch", 0), new("English", 1) });
+        _options.GetAvailableThemes().Returns(new List<ThemeOption> { new("Light", AppTheme.Light), new("Dark", AppTheme.Dark) });
+        _languageHandler.CurrentLanguageCode.Returns("de-DE");
+        _validator.Validate(Arg.Any<ConfigureAutoLogonRequest>()).Returns(ValidationResult.Success());
+        _systemInfo.IsUserAdministrator().Returns(true);
+    }
+
+    private ViewModelOptionsGeneral Create(AppConfig? config = null, IUiDispatcher? dispatcher = null)
+    {
+        (_store, _repository) = InMemoryAppConfigRepository.CreateStore(config ?? new AppConfig());
+
+        return new ViewModelOptionsGeneral(
+            _appRestarter,
+            new ConfigureAutoLogonUseCase(
+                _autoLogon,
+                Substitute.For<IOutboundPortCredentialValidationProvider>(),
+                Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>(),
+                _systemInfo,
+                _validator),
+            _dialogService,
+            _languageHandler,
+            _localization,
+            NullLogger<ViewModelOptionsGeneral>.Instance,
+            new OpenSettingsFolderUseCase(Substitute.For<IOutboundPortOsAppPathProvider>(), Substitute.For<IOutboundPortOsProcessControl>()),
+            new ScheduleComputerRestartUseCase(_store, _time),
+            _store,
+            _themeHandler,
+            new ToggleAppAutoStartUseCase(_store, _autoStart),
+            _options,
+            dispatcher ?? new ImmediateUiDispatcher());
+    }
+
+    private static AppConfig WithRestart(int intervalDays, int hour, DateTime? nextRestart) => new()
+    {
+        Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = intervalDays, RestartClockTime = hour, NextRestartDate = nextRestart },
+    };
+
+    [Fact]
+    public void Constructor_ShouldSelectTheStoredOptions()
+    {
+        var sut = Create(new AppConfig
+        {
+            Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 7, RestartClockTime = 4 },
+            Settings = new GeneralSettings { Language = 1 },
+        });
+
+        sut.SelectedComputerRestartOption.Days.ShouldBe(7);
+        sut.SelectedLanguageOption.Index.ShouldBe(1);
+        sut.ComputerRestartClockTime.ShouldBe(4);
+    }
+
+    [Fact]
+    public void Constructor_ShouldSelectTheFirstOptions_WhenTheStoredValuesAreNotOffered()
+    {
+        _options.GetAvailableThemes().Returns(new List<ThemeOption> { new("Light", AppTheme.Light) });
+
+        var sut = Create(new AppConfig
+        {
+            Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 5 },
+            Settings = new GeneralSettings { Language = 7, Theme = "Dark" },
+        });
+
+        sut.SelectedComputerRestartOption.Days.ShouldBe(0);
+        sut.SelectedLanguageOption.Index.ShouldBe(0);
+        sut.SelectedThemeOption.Theme.ShouldBe(AppTheme.Light);
+    }
+
+    [Fact]
+    public void Constructor_ShouldNeitherWriteTheSettingsNorChangeTheLanguage()
+    {
+        Create(new AppConfig { Settings = new GeneralSettings { Language = 1 } });
+
+        _repository.SaveCount.ShouldBe(0);
+        _languageHandler.DidNotReceiveWithAnyArgs().SetLanguageOption(default!);
+        _dialogService.DidNotReceiveWithAnyArgs().ShowConfirmationAsync(default!, default!, default, default);
+    }
+
+    [Fact]
+    public void Constructor_ShouldShowTheScheduledRestart()
+    {
+        using var culture = CultureScope.Invariant();
+
+        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+
+        sut.IsRestartSliderVisible.ShouldBeTrue();
+        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+    }
+
+    [Fact]
+    public void Constructor_ShouldShowThatNoRestartIsScheduled()
+    {
+        var sut = Create(WithRestart(0, 4, null));
+
+        sut.IsRestartSliderVisible.ShouldBeFalse();
+        sut.RestartStatusText.ShouldBe("Options_RestartStatus_None");
+    }
+
+    [Fact]
+    public void Constructor_ShouldShowTheAutostartStateOfWindows_WithoutChangingIt()
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(true);
+
+        var sut = Create();
+
+        sut.StartWithWindows.ShouldBeTrue();
+        _autoStart.DidNotReceive().EnableAutoStartAsync();
+        _autoStart.DidNotReceive().DisableAutoStartAsync();
+    }
+
+    [Fact]
+    public void SelectingATheme_ShouldWork_WhileTheAutostartStateIsStillLoading()
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(new TaskCompletionSource<bool>().Task);
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
+
+        sut.SelectedThemeOption = sut.ThemeList.Single(option => option.Theme == AppTheme.Light);
+
+        _themeHandler.Received(1).SetTheme(AppTheme.Light);
+        _repository.Stored.Settings.Theme.ShouldBe("Light");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToggleStartWithWindows_ShouldChangeTheAutostart(bool enable)
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(!enable);
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
+
+        sut.StartWithWindows = enable;
+
+        _autoStart.Received(enable ? 1 : 0).EnableAutoStartAsync();
+        _autoStart.Received(enable ? 0 : 1).DisableAutoStartAsync();
+        _repository.Stored.Settings.StartWithWindows.ShouldBe(enable);
+    }
+
+    [Fact]
+    public void ChangingTheRestartHour_ShouldRescheduleTheRestart()
+    {
+        using var culture = CultureScope.Invariant();
+        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+
+        sut.ComputerRestartClockTime = 5;
+
+        _repository.Stored.Computer.RestartClockTime.ShouldBe(5);
+        _repository.Stored.Computer.NextRestartDate.ShouldBe(new DateTime(2026, 3, 13, 5, 0, 0));
+        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 05");
+    }
+
+    [Theory]
+    [InlineData(30, 23)]
+    [InlineData(0, 1)]
+    public void ChangingTheRestartHour_ShouldClampItAndSaveItOnce(int requestedHour, int expectedHour)
+    {
+        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+
+        sut.ComputerRestartClockTime = requestedHour;
+
+        sut.ComputerRestartClockTime.ShouldBe(expectedHour);
+        _repository.Stored.Computer.RestartClockTime.ShouldBe(expectedHour);
+        _repository.SaveCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void SelectingARestartInterval_ShouldScheduleTheRestartAndShowIt()
+    {
+        using var culture = CultureScope.Invariant();
+        var sut = Create(WithRestart(0, 4, null));
+
+        sut.SelectedComputerRestartOption = sut.ComputerRestartList.Single(option => option.Days == 3);
+
+        _repository.Stored.Computer.ComputerRestartIntervalDays.ShouldBe(3);
+        sut.IsRestartSliderVisible.ShouldBeTrue();
+        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+    }
+
+    [Fact]
+    public void SelectingARestartInterval_ShouldShowTheScheduleBeforeTheSettingsNotificationArrives()
+    {
+        using var culture = CultureScope.Invariant();
+        var dispatcher = new QueueingUiDispatcher();
+        var sut = Create(WithRestart(0, 4, null), dispatcher);
+
+        sut.SelectedComputerRestartOption = sut.ComputerRestartList.Single(option => option.Days == 3);
+
+        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+    }
+
+    [Fact]
+    public void ScheduleChangedElsewhere_ShouldUpdateTheRestartStatus()
+    {
+        using var culture = CultureScope.Invariant();
+        var sut = Create(WithRestart(0, 4, null));
+
+        _store.Update(config => config with { Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 1, RestartClockTime = 6, NextRestartDate = new DateTime(2026, 3, 11, 6, 0, 0) } });
+
+        sut.IsRestartSliderVisible.ShouldBeTrue();
+        sut.RestartStatusText.ShouldBe("Restart on 11.03.2026 at 06");
+    }
+
+    [Fact]
+    public void ScheduleChangedElsewhere_ShouldBeIgnored_AfterDispose()
+    {
+        var sut = Create(WithRestart(0, 4, null));
+        sut.Dispose();
+
+        _store.Update(config => config with { Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 1, RestartClockTime = 6, NextRestartDate = new DateTime(2026, 3, 11, 6, 0, 0) } });
+
+        sut.RestartStatusText.ShouldBe("Options_RestartStatus_None");
+    }
+
+    [Fact]
+    public void SelectingTheLightTheme_ShouldStoreTheLightTheme()
+    {
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
+
+        sut.SelectedThemeOption = sut.ThemeList.Single(option => option.Theme == AppTheme.Light);
+
+        _repository.Stored.Settings.Theme.ShouldBe("Light");
+    }
+
+    [Theory]
+    [InlineData(1, "en-US")]
+    [InlineData(0, "de-DE")]
+    public void SelectingALanguage_ShouldStoreAndApplyIt(int index, string expectedCode)
+    {
+        _languageHandler.CurrentLanguageCode.Returns(index == 0 ? "en-US" : "de-DE");
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 - index } });
+
+        sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == index);
+
+        _repository.Stored.Settings.Language.ShouldBe(index);
+        _languageHandler.Received(1).SetLanguageOption(expectedCode);
+        _dialogService.Received(1).ShowConfirmationAsync("Options_LanguageChanged_Restart_Title", "Options_LanguageChanged_Restart_Message");
+    }
+
+    [Fact]
+    public void SelectingTheCurrentLanguage_ShouldOnlyStoreIt()
+    {
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 } });
+
+        sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 0);
+
+        _repository.Stored.Settings.Language.ShouldBe(0);
+        _languageHandler.DidNotReceiveWithAnyArgs().SetLanguageOption(default!);
+        _dialogService.DidNotReceiveWithAnyArgs().ShowConfirmationAsync(default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void SelectingALanguage_ShouldRestartTheApp_OnlyWhenTheUserAgrees(bool restartNow, int expectedRestarts)
+    {
+        _dialogService.ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>()).Returns(restartNow);
+        var sut = Create();
+
+        sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
+
+        _appRestarter.Received(expectedRestarts).Restart();
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldDoNothing_WhenTheDialogIsCanceled()
+    {
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns((AutoLogonDialogResult?)null);
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        _autoLogon.DidNotReceive().DisableAutoLogon();
+        await _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldConfirmADeactivation()
+    {
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        _autoLogon.Received(1).DisableAutoLogon();
+        await _dialogService.Received(1).ShowMessageAsync("General_Info", "Options_AutoLogon_Deactivated", DialogIcon.None);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldReportMissingAdministratorRights()
+    {
+        _systemInfo.IsUserAdministrator().Returns(false);
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("General_Error", "Options_AdminRequired", DialogIcon.Error);
+    }
+}

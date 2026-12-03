@@ -330,7 +330,7 @@ On GitHub the link shows the source; to view the page, open the file locally in 
 - **Hosting:** `Microsoft.Extensions.Hosting` (dependency injection, logging), Serilog file sink
 - **Validation:** FluentValidation behind the `IOutboundPortApplicationValidator` port
 - **HTTP:** `IHttpClientFactory` with the standard resilience pipeline; RestSharp for the eBesucher API and the GitHub update check
-- **Testing:** xUnit v3, NSubstitute, Shouldly, `FakeTimeProvider`, WireMock.Net, ArchUnitNET
+- **Testing:** xUnit v3, NSubstitute, Shouldly, `FakeTimeProvider`, WireMock.Net, ArchUnitNET, Stryker.NET (mutation testing)
 - **Build:** Central Package Management (`Directory.Packages.props`), shared settings in `Directory.Build.props`, lock files, GitHub Actions (`build.yml`, `security.yml`)
 
 ## Getting Started (Developers)
@@ -360,12 +360,30 @@ dotnet build eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -p:Pla
 dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj
 ```
 
-The tests are tagged by category (`Unit`, `Integration`, `Architecture`); filter with `--filter "Category=Unit"`.
+The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutation`); filter with `--filter "Category=Unit"`.
 
 - **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on no other layer, the application depends neither on the infrastructure nor on the UI and does not use `Process`, `File`, `Directory` or `Registry`, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. Composition tests build the DI container of the application and the infrastructure with `ValidateOnBuild` and check the dependencies of every ViewModel.
 - **License tests** (`ArchitectureTests/LicenseNoticeTests.cs`) check that every shipped package in the lock file and every browser logo is listed, that the license texts exist and that the copyright in the app matches `NOTICE`. They do not check the .NET version, see [After a package or .NET update](#after-a-package-or-net-update).
 - **ViewModel tests** run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
 - Tests of time-based logic use `FakeTimeProvider`, and the restarter cycle is tested with substituted phase handlers.
+- **Mutation tests** (`MutationTests/`) close the gaps that mutation testing found (see below). They are ordinary tests and run together with all others.
+
+#### Mutation testing
+
+[Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) changes the compiled code of one project at a time in small steps (mutants), for example `>` to `>=` or `true` to `false`, and runs the tests against every mutant. A mutant that no test notices points to a gap in the tests. Stryker is a local tool of the test project (`eBRestarter.XUnit.Test/dotnet-tools.json`):
+
+```powershell
+.\eBRestarter.XUnit.Test\MutationTests\Run-MutationTests.ps1                       # Domain, Application, Presentation, Infrastructure
+.\eBRestarter.XUnit.Test\MutationTests\Run-MutationTests.ps1 -Project Application  # one project
+.\eBRestarter.XUnit.Test\MutationTests\Run-MutationTests.ps1 -Since main           # only the files changed compared to main
+```
+
+- The HTML reports are written to `eBRestarter.XUnit.Test/TestResults/Mutation/<project>/reports/`. A run of all four projects takes several minutes; `-Project` and `-Since` make it shorter.
+- The settings are in `MutationTests/stryker-config.json`. Stryker uses the Microsoft Testing Platform runner (`mtp`), because the default VSTest runner cannot capture the coverage of xUnit v3 tests; Stryker still marks this runner as preview. Calls to logging methods and `ConfigureAwait` are not mutated, and the architecture tests are skipped because they cannot notice a changed behavior.
+- Stryker only mutates projects that the test project references directly. That is why the test project also references the domain and the application.
+- The WinUI project is not mutated, because the tests cannot load WinUI. Some adapters are excluded in `mutate` as well: their tests would have to reach the real system (automatic logon, credential check, starting and closing processes, exiting the app, copying the extension to `%AppData%`), their mutants crash the test host (signature check), or they have no mutant that a test can notice.
+- Mutated code only runs inside the tests. These replace the ports for restarting, closing programs and logging on with substitutes, write only to temporary folders and to registry keys with random names, and post `WM_CLOSE` only to a hidden window owned by the test (`MessageOnlyWindow`).
+- Stryker replaces assemblies in the output folder of the test project. At the end, the script puts the original assemblies back and builds the test project again.
 
 ### Updating the architecture documentation
 

@@ -1,0 +1,143 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using Shouldly;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
+
+namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Pages;
+
+[Trait("Category", "Mutation")]
+public sealed class ViewModelOptionsExtensionMutationTests
+{
+    private static readonly LanguageOption English = new("English", 1);
+    private static readonly LanguageOption German = new("Deutsch", 0);
+
+    private readonly IDialogService _dialogService = Substitute.For<IDialogService>();
+    private readonly IInboundPortTabRestarterExtensionService _extension = Substitute.For<IInboundPortTabRestarterExtensionService>();
+    private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
+    private readonly IUIOptionsProvider _options = Substitute.For<IUIOptionsProvider>();
+
+    public ViewModelOptionsExtensionMutationTests()
+    {
+        _localization.RetrieveString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        SetLanguages(English, German);
+    }
+
+    private void SetLanguages(params LanguageOption[] languages) =>
+        _options.GetAvailableLanguages().Returns(new List<LanguageOption>(languages));
+
+    private ViewModelOptionsExtension Create() => new(
+        _dialogService,
+        _extension,
+        _localization,
+        NullLogger<ViewModelOptionsExtension>.Instance,
+        _options);
+
+    [Fact]
+    public void Constructor_ShouldRequireALanguage()
+    {
+        SetLanguages();
+
+        var exception = Should.Throw<InvalidOperationException>(() => Create());
+
+        exception.Message.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void Constructor_ShouldDeployTheExtension_AndKeepTheDefaults_WithoutStoredSettings()
+    {
+        _extension.LoadSettings().Returns((TabRestarterSettings?)null);
+
+        var sut = Create();
+
+        _extension.Received(1).EnsureDeployed();
+        sut.ExtensionUrl.ShouldBeEmpty();
+        sut.ExtensionSaveStatus.ShouldBeEmpty();
+        sut.ExtensionWaitTimeMinutes.ShouldBe(3);
+        sut.SelectedExtensionLanguage.ShouldBe(English);
+    }
+
+    [Theory]
+    [InlineData(TabRestarterLanguage.German, 0)]
+    [InlineData(TabRestarterLanguage.English, 1)]
+    public void Constructor_ShouldShowTheStoredSettings(TabRestarterLanguage language, int expectedIndex)
+    {
+        _extension.LoadSettings().Returns(new TabRestarterSettings(language, "https://surf.example/SurfUser", TimeSpan.FromMinutes(5)));
+
+        var sut = Create();
+
+        sut.ExtensionUrl.ShouldBe("https://surf.example/SurfUser");
+        sut.ExtensionWaitTimeMinutes.ShouldBe(5);
+        sut.SelectedExtensionLanguage.Index.ShouldBe(expectedIndex);
+    }
+
+    [Fact]
+    public void Constructor_ShouldKeepTheFirstLanguage_WhenTheStoredOneIsNotOffered()
+    {
+        SetLanguages(German);
+        _extension.LoadSettings().Returns(new TabRestarterSettings(TabRestarterLanguage.English, "https://surf.example/SurfUser", TimeSpan.FromMinutes(5)));
+
+        var sut = Create();
+
+        sut.SelectedExtensionLanguage.ShouldBe(German);
+    }
+
+    [Theory]
+    [InlineData(1, TabRestarterLanguage.English)]
+    [InlineData(0, TabRestarterLanguage.German)]
+    public void SaveExtensionConfig_ShouldWriteTheSettingsAndConfirmThem(int languageIndex, TabRestarterLanguage expectedLanguage)
+    {
+        _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>())
+            .Returns(new TabRestarterSettings(expectedLanguage, "https://surf.example/NewUser", TimeSpan.FromMinutes(7)));
+        var sut = Create();
+        sut.SelectedExtensionLanguage = languageIndex == 1 ? English : German;
+        sut.ExtensionWaitTimeMinutes = 7;
+
+        // The confirmation disappears after three seconds; the test only looks at it before that.
+        _ = sut.SaveExtensionConfigCommand.ExecuteAsync(null);
+
+        _extension.Received(1).SaveSettings(expectedLanguage, TimeSpan.FromMinutes(7));
+        sut.ExtensionUrl.ShouldBe("https://surf.example/NewUser");
+        sut.ExtensionSaveStatus.ShouldBe("Options_SavedSuccessfully");
+    }
+
+    [Fact]
+    public async Task SaveExtensionConfig_ShouldShowAnError_WhenTheSettingsCannotBeWritten()
+    {
+        _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>()).Returns(_ => throw new IOException("read-only"));
+        var sut = Create();
+
+        await sut.SaveExtensionConfigCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("General_Error", "BrowserExtension_Config_Error_Message", DialogIcon.Error);
+        sut.ExtensionSaveStatus.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task OpenExtensionFolder_ShouldOpenTheFolder()
+    {
+        var sut = Create();
+
+        await sut.OpenExtensionFolderCommand.ExecuteAsync(null);
+
+        _extension.Received(1).OpenExtensionFolder();
+        await _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task OpenExtensionFolder_ShouldShowAnError_WhenTheFolderCannotBeOpened()
+    {
+        _extension.When(extension => extension.OpenExtensionFolder()).Throw(new DirectoryNotFoundException("gone"));
+        var sut = Create();
+
+        await sut.OpenExtensionFolderCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Options_ExtensionFolderOpenError_Title", "Options_ExtensionFolderOpenError_Message", DialogIcon.Error);
+    }
+}
