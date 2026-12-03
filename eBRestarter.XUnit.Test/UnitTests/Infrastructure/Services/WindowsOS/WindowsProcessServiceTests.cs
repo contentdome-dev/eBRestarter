@@ -11,6 +11,7 @@ using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 {
@@ -126,7 +127,6 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 
             var validAppMock = Substitute.For<IProcess>();
             validAppMock.ProcessName.Returns("Notepad");
-            validAppMock.MainWindowHandle.Returns(new IntPtr(1234));
             validAppMock.WaitForExitAsync().Returns(Task.CompletedTask);
             _mockProcessWrapper.GetProcesses().Returns(new IProcess[]
             {
@@ -134,8 +134,18 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
                 headlessMock,
                 validAppMock
             });
+            Task closing;
 
-            await _sut.CloseAllOpenProgramsAsync(5000);
+            // The adapter posts a real WM_CLOSE. A window owned by this test receives it, so no window of a running
+            // program can be closed. The window is destroyed on the thread that created it.
+            using (var window = MessageOnlyWindow.Create())
+            {
+                validAppMock.MainWindowHandle.Returns(window.Handle);
+                closing = _sut.CloseAllOpenProgramsAsync(5000);
+                window.TakeCloseMessage().ShouldBeTrue();
+            }
+
+            await closing;
 
             await systemMock.DidNotReceive().WaitForExitAsync();
             await headlessMock.DidNotReceive().WaitForExitAsync();
