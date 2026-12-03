@@ -65,7 +65,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
     /// <summary>Imports the credentials file of eBRestarter 1.x.</summary>
     public void ImportLegacyFile(string filePath)
     {
-        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        if (string.IsNullOrWhiteSpace(filePath))
         {
             ShowStatus(KeyFileNotFound, HexColorError);
             return;
@@ -77,6 +77,10 @@ public sealed partial class ViewModelActivateApi : ObservableObject
             Username = credentials.Username;
             ApiKey = credentials.ApiKey;
             ShowStatus(KeyImportSuccess, SystemColorSuccessBrush);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            ShowStatus(KeyFileNotFound, HexColorError);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

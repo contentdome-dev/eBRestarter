@@ -112,7 +112,7 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
             $@"{defaultProfile}\IndexedDB", $@"{defaultProfile}\Network", $@"{defaultProfile}\Local Storage", $@"{defaultProfile}\Session Storage",
             $@"{secondProfile}\IndexedDB", $@"{secondProfile}\Network", $@"{secondProfile}\Local Storage", $@"{secondProfile}\Session Storage",
         ]);
-        paths.ExtensionsDirs.ShouldBe([$@"{defaultProfile}\Extensions\{ChromeExtensionId}", $@"{secondProfile}\Extensions\{ChromeExtensionId}"]);
+        paths.ExtensionsDirs.ShouldBe([$@"{defaultProfile}\Extensions", $@"{secondProfile}\Extensions"]);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
 
         var paths = CreateChrome().ResolvePaths();
 
-        paths.ExtensionsDirs.ShouldBe([$@"{defaultProfile}\Extensions\{ChromeExtensionId}"]);
+        paths.ExtensionsDirs.ShouldBe([$@"{defaultProfile}\Extensions"]);
         paths.CacheDirs.Count.ShouldBe(4);
     }
 
@@ -138,25 +138,32 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
     }
 
     [Fact]
-    public void IsExtensionInstalled_ShouldLookForAnotherExtensionInsideTheExtensionFolder()
+    public void IsExtensionInstalled_ShouldFindAnotherExtension_NextToTheEBesucherExtension()
     {
-        string extensionFolder = $@"{Profile}\Default\Extensions\{ChromeExtensionId}";
         _doubles.FileSystem.DirectoryExists($@"{Profile}\Default").Returns(true);
         _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
-        _doubles.FileSystem.DirectoryExists(extensionFolder).Returns(true);
-        _doubles.FileSystem.DirectoryExists($@"{extensionFolder}\otherextensionid").Returns(true);
+        _doubles.FileSystem.DirectoryExists($@"{Profile}\Default\Extensions\otherextensionid").Returns(true);
 
         CreateChrome().IsExtensionInstalled("otherextensionid").ShouldBeTrue();
     }
 
     [Fact]
-    public void IsExtensionInstalled_ShouldBeFalse_WhenAnotherExtensionIsNotInsideTheExtensionFolder()
+    public void IsExtensionInstalled_ShouldBeFalse_WhenOnlyTheEBesucherExtensionIsInstalled()
     {
         _doubles.FileSystem.DirectoryExists($@"{Profile}\Default").Returns(true);
         _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
         _doubles.FileSystem.DirectoryExists($@"{Profile}\Default\Extensions\{ChromeExtensionId}").Returns(true);
 
         CreateChrome().IsExtensionInstalled("otherextensionid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsExtensionInstalled_ShouldFindTheExtension_InASecondProfile()
+    {
+        _doubles.FileSystem.GetDirectories(Profile, "Profile *").Returns([$@"{Profile}\Profile 1"]);
+        _doubles.FileSystem.DirectoryExists($@"{Profile}\Profile 1\Extensions\{ChromeExtensionId}").Returns(true);
+
+        CreateChrome().IsExtensionInstalled().ShouldBeTrue();
     }
 
     [Theory]

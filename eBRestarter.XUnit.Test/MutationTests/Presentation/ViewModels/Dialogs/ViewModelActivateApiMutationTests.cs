@@ -16,8 +16,8 @@ public sealed class ViewModelActivateApiMutationTests
     private const string ErrorColor = "#E40E87";
     private const string SuccessColor = "#7ED422";
 
-    // Any file that exists works: the account service that would read it is a substitute.
-    private static readonly string ExistingFile = typeof(ViewModelActivateApiMutationTests).Assembly.Location;
+    // The dialog does not touch the file system; the account service that reads the file is a substitute.
+    private const string ExistingFile = @"C:\Legacy\eBRestarter.dat";
 
     private readonly IInboundPortEVisitorAccountService _accountService = Substitute.For<IInboundPortEVisitorAccountService>();
     private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
@@ -128,17 +128,36 @@ public sealed class ViewModelActivateApiMutationTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    [InlineData("missing-credentials.dat")]
-    public void ImportLegacyFile_ShouldReportAMissingFile_WithoutReadingIt(string fileName)
+    public void ImportLegacyFile_ShouldReportAMissingFile_WithoutReadingIt_WhenNoPathIsGiven(string filePath)
     {
         var sut = Create();
-        string filePath = string.IsNullOrWhiteSpace(fileName) ? fileName : Path.Combine(AppContext.BaseDirectory, "does-not-exist", fileName);
 
         sut.ImportLegacyFile(filePath);
 
         sut.StatusMessage.ShouldBe("ActivateApi_FileNotFound");
         sut.StatusColor.ShouldBe(ErrorColor);
         _accountService.DidNotReceiveWithAnyArgs().ReadLegacyCredentialsFile(default!);
+    }
+
+    public static TheoryData<Exception> MissingFileFailures() => new()
+    {
+        new FileNotFoundException("missing", ExistingFile),
+        new DirectoryNotFoundException("missing folder"),
+    };
+
+    [Theory]
+    [MemberData(nameof(MissingFileFailures))]
+    public void ImportLegacyFile_ShouldReportAMissingFile_WhenTheServiceCannotFindIt(Exception failure)
+    {
+        _accountService.ReadLegacyCredentialsFile(ExistingFile).Throws(failure);
+        var sut = Create();
+        sut.Username = "SurfUser";
+
+        sut.ImportLegacyFile(ExistingFile);
+
+        sut.StatusMessage.ShouldBe("ActivateApi_FileNotFound");
+        sut.StatusColor.ShouldBe(ErrorColor);
+        sut.Username.ShouldBe("SurfUser");
     }
 
     [Fact]

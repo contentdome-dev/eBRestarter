@@ -34,7 +34,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
     private readonly IInboundPortNetworkInfoProvider _networkService;
 
     private readonly IUiDispatcher _uiDispatcher;
-    private readonly System.Timers.Timer _timer;
+    private readonly IUiTimer _timer;
 
     private volatile bool _disposed;
 
@@ -53,9 +53,8 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
 
         _uiDispatcher = uiDispatcher;
 
-        _timer = new System.Timers.Timer(NetworkStatsPollIntervalMilliseconds);
-        _timer.Elapsed += OnTimerElapsed;
-        _timer.AutoReset = true;
+        _timer = _uiDispatcher.CreateTimer(TimeSpan.FromMilliseconds(NetworkStatsPollIntervalMilliseconds));
+        _timer.Tick += OnTimerTick;
         _timer.Start();
 
         Task.Run(PerformUpdate);
@@ -71,8 +70,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         _disposed = true;
 
         _timer.Stop();
-        _timer.Elapsed -= OnTimerElapsed;
-        _timer.Dispose();
+        _timer.Tick -= OnTimerTick;
 
         GC.SuppressFinalize(this);
     }
@@ -145,14 +143,15 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         }
     }
 
-    private void OnTimerElapsed(object? sender, System.Timers.ElapsedEventArgs elapsedEventArgs)
+    private void OnTimerTick(object? sender, EventArgs eventArgs)
     {
         if (_disposed)
         {
             return;
         }
 
-        PerformUpdate();
+        // The tick runs on the UI thread; reading the network statistics must not block it.
+        Task.Run(PerformUpdate);
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "Timer elapsed callback boundary for polling network interface statistics.")]

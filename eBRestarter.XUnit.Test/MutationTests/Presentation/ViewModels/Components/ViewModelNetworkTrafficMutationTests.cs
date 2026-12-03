@@ -11,8 +11,8 @@ using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
 namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Components;
 
 /// <summary>
-/// The view model polls with a real one-second timer. The tests stop it right after every start, so each update comes
-/// from the immediate refresh of the constructor or of <see cref="ViewModelNetworkTraffic.StartPolling"/>.
+/// The view model polls with the timer of the UI dispatcher, which only ticks when a test fires it. Each update ends
+/// with an action that the queueing dispatcher runs when the test asks for it.
 /// </summary>
 [Trait("Category", "Mutation")]
 public sealed class ViewModelNetworkTrafficMutationTests
@@ -44,6 +44,60 @@ public sealed class ViewModelNetworkTrafficMutationTests
         sut.StartPolling();
         sut.StopPolling();
         await _dispatcher.RunNextAsync();
+    }
+
+    [Fact]
+    public async Task Constructor_ShouldPollEverySecond_OnTheUiTimer()
+    {
+        using var sut = new ViewModelNetworkTraffic(_localization, NullLogger<ViewModelNetworkTraffic>.Instance, _network, _dispatcher);
+        await _dispatcher.RunNextAsync();
+
+        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        timer.Interval.ShouldBe(TimeSpan.FromSeconds(1));
+        timer.IsRunning.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Tick_ShouldRefreshTheCards()
+    {
+        using var sut = await CreateLoadedAsync();
+        SetAdapters(("Ethernet", 900, 800), ("WLAN", 700, 100));
+
+        _dispatcher.Timers.ShouldHaveSingleItem().Fire();
+        await _dispatcher.RunNextAsync();
+
+        sut.NetworkCards[0].ReceivedData.ShouldBe($"Network_Received: {900L.ToSizeSuffix()}");
+        sut.NetworkCards[0].SentData.ShouldBe($"Network_Sent: {800L.ToSizeSuffix()}");
+    }
+
+    [Fact]
+    public async Task StartPolling_ShouldRestartTheTimer_AfterStopPolling()
+    {
+        using var sut = await CreateLoadedAsync();
+        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        timer.IsRunning.ShouldBeFalse();
+
+        sut.StartPolling();
+        await _dispatcher.RunNextAsync();
+
+        timer.IsRunning.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Dispose_ShouldStopTheTimer_AndIgnoreLaterTicks()
+    {
+        var sut = await CreateLoadedAsync();
+        sut.StartPolling();
+        await _dispatcher.RunNextAsync();
+        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        _network.ClearReceivedCalls();
+
+        sut.Dispose();
+        timer.Fire();
+
+        timer.IsRunning.ShouldBeFalse();
+        _dispatcher.PendingCount.ShouldBe(0);
+        _network.DidNotReceive().IsNetworkAvailable();
     }
 
     [Fact]

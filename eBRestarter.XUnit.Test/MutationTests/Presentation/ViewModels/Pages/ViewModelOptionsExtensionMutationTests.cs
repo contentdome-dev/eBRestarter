@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
@@ -9,6 +10,7 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
+using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Pages;
 
@@ -22,6 +24,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     private readonly IInboundPortTabRestarterExtensionService _extension = Substitute.For<IInboundPortTabRestarterExtensionService>();
     private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
     private readonly IUIOptionsProvider _options = Substitute.For<IUIOptionsProvider>();
+    private readonly FakeTimeProvider _time = new();
 
     public ViewModelOptionsExtensionMutationTests()
     {
@@ -37,7 +40,25 @@ public sealed class ViewModelOptionsExtensionMutationTests
         _extension,
         _localization,
         NullLogger<ViewModelOptionsExtension>.Instance,
-        _options);
+        _options,
+        _time);
+
+    private ViewModelOptionsExtension CreateSaving()
+    {
+        _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>())
+            .Returns(new TabRestarterSettings(TabRestarterLanguage.German, "https://surf.example/SurfUser", TimeSpan.FromMinutes(5)));
+        return Create();
+    }
+
+    // The confirmation is hidden after an awaited delay. With this context the continuation runs inside
+    // FakeTimeProvider.Advance, so the test can check the state right afterwards.
+    private static Task SaveInline(ViewModelOptionsExtension sut)
+    {
+        using (InlineSynchronizationContext.Install())
+        {
+            return sut.SaveExtensionConfigCommand.ExecuteAsync(null);
+        }
+    }
 
     [Fact]
     public void Constructor_ShouldRequireALanguage()
@@ -91,7 +112,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Theory]
     [InlineData(1, TabRestarterLanguage.English)]
     [InlineData(0, TabRestarterLanguage.German)]
-    public void SaveExtensionConfig_ShouldWriteTheSettingsAndConfirmThem(int languageIndex, TabRestarterLanguage expectedLanguage)
+    public async Task SaveExtensionConfig_ShouldWriteTheSettingsAndConfirmThem(int languageIndex, TabRestarterLanguage expectedLanguage)
     {
         _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>())
             .Returns(new TabRestarterSettings(expectedLanguage, "https://surf.example/NewUser", TimeSpan.FromMinutes(7)));
@@ -99,12 +120,40 @@ public sealed class ViewModelOptionsExtensionMutationTests
         sut.SelectedExtensionLanguage = languageIndex == 1 ? English : German;
         sut.ExtensionWaitTimeMinutes = 7;
 
-        // The confirmation disappears after three seconds; the test only looks at it before that.
-        _ = sut.SaveExtensionConfigCommand.ExecuteAsync(null);
+        await sut.SaveExtensionConfigCommand.ExecuteAsync(null);
 
         _extension.Received(1).SaveSettings(expectedLanguage, TimeSpan.FromMinutes(7));
         sut.ExtensionUrl.ShouldBe("https://surf.example/NewUser");
         sut.ExtensionSaveStatus.ShouldBe("Options_SavedSuccessfully");
+        sut.SaveExtensionConfigCommand.IsRunning.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaveExtensionConfig_ShouldHideTheConfirmation_AfterThreeSeconds()
+    {
+        var sut = CreateSaving();
+        await SaveInline(sut);
+
+        _time.Advance(TimeSpan.FromMilliseconds(2999));
+        sut.ExtensionSaveStatus.ShouldBe("Options_SavedSuccessfully");
+
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        sut.ExtensionSaveStatus.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveExtensionConfig_ShouldKeepTheConfirmationOfASecondSave_ForItsFullDuration()
+    {
+        var sut = CreateSaving();
+        await SaveInline(sut);
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await SaveInline(sut);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        sut.ExtensionSaveStatus.ShouldBe("Options_SavedSuccessfully");
+
+        _time.Advance(TimeSpan.FromSeconds(2));
+        sut.ExtensionSaveStatus.ShouldBeEmpty();
     }
 
     [Fact]

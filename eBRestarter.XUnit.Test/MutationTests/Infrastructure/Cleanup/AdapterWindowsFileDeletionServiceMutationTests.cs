@@ -130,6 +130,53 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
         Should.Throw<ArgumentException>(() => _sut.DeleteSingleFile(path!));
     }
 
+    [Fact]
+    public async Task DeleteFilesAsync_ShouldNotFollowAJunction_OutOfTheFolder()
+    {
+        string outsideFolder = CreateFolderWithFiles("Outside", "keep.txt");
+        string cacheFolder = CreateFolderWithFiles("Cache", "cache.bin");
+        string junction = Path.Combine(cacheFolder, "Link");
+        DirectoryJunction.Create(junction, outsideFolder);
+
+        try
+        {
+            File.Exists(Path.Combine(junction, "keep.txt")).ShouldBeTrue("The junction must lead to the outside folder.");
+
+            await _sut.DeleteFilesAsync(new[] { cacheFolder }, new SynchronousProgress<int>(_ => { }), CancellationToken.None);
+
+            File.Exists(Path.Combine(outsideFolder, "keep.txt")).ShouldBeTrue();
+            File.Exists(Path.Combine(cacheFolder, "cache.bin")).ShouldBeFalse();
+        }
+        finally
+        {
+            // Without "recursive" only the junction itself is removed, never the files it leads to.
+            Directory.Delete(junction);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteFilesAsync_ShouldSkipAFolderThatIsAJunction()
+    {
+        string outsideFolder = CreateFolderWithFiles("Outside", "keep.txt");
+        string junction = Path.Combine(_root, "Cache");
+        DirectoryJunction.Create(junction, outsideFolder);
+
+        try
+        {
+            await _sut.DeleteFilesAsync(new[] { junction }, new SynchronousProgress<int>(_ => { }), CancellationToken.None);
+
+            File.Exists(Path.Combine(outsideFolder, "keep.txt")).ShouldBeTrue();
+            Directory.Exists(junction).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(junction))
+            {
+                Directory.Delete(junction);
+            }
+        }
+    }
+
     private string CreateFolderWithFiles(string name, params string[] fileNames)
     {
         string folder = Path.Combine(_root, name);

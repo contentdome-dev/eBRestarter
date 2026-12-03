@@ -7,6 +7,7 @@ using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Browsers.Ports.Inbound;
 using eBRestarter.Core.Application.Common.Attributes;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
@@ -33,18 +34,23 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
     private readonly IInboundPortTabRestarterExtensionService _extensionService;
     private readonly ILocalizationProvider _localization;
     private readonly ILogger<ViewModelOptionsExtension> _logger;
+    private readonly TimeProvider _timeProvider;
+
+    private int _saveCount;
 
     public ViewModelOptionsExtension(
         IDialogService dialogService,
         IInboundPortTabRestarterExtensionService extensionService,
         ILocalizationProvider localization,
         ILogger<ViewModelOptionsExtension> logger,
-        IUIOptionsProvider uiOptionsProvider)
+        IUIOptionsProvider uiOptionsProvider,
+        TimeProvider timeProvider)
     {
         _dialogService = dialogService;
         _extensionService = extensionService;
         _localization = localization;
         _logger = logger;
+        _timeProvider = timeProvider;
 
         ExtensionLanguages = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
         if (ExtensionLanguages.Count == 0)
@@ -95,8 +101,9 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
 
             ExtensionUrl = settings.TargetUrl;
             ExtensionSaveStatus = _localization.RetrieveString(SavedSuccessfullyKey);
-            await Task.Delay(SaveStatusDisplayDuration);
-            ExtensionSaveStatus = string.Empty;
+
+            // Not awaited, so the save button is available again right away.
+            HideSaveStatusLaterAsync(++_saveCount).Forget(_logger, nameof(HideSaveStatusLaterAsync));
         }
         catch (Exception exception)
         {
@@ -106,6 +113,17 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
                 _localization.RetrieveString(GeneralErrorKey),
                 _localization.RetrieveString(ExtensionConfigErrorMessageKey),
                 DialogIcon.Error);
+        }
+    }
+
+    private async Task HideSaveStatusLaterAsync(int save)
+    {
+        await Task.Delay(SaveStatusDisplayDuration, _timeProvider);
+
+        // A later save shows its own confirmation, which must stay for its full duration.
+        if (save == _saveCount)
+        {
+            ExtensionSaveStatus = string.Empty;
         }
     }
 

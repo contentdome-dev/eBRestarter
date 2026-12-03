@@ -3,6 +3,7 @@ using Shouldly;
 using System;
 using System.Collections.Generic;
 using System.Security;
+using System.Security.Principal;
 using Xunit;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -86,25 +87,24 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
         }
 
         [Fact]
-        public void SetSystemValue_ShouldWriteIfAdmin_OrThrowSecurityException()
+        public void SetSystemValue_ShouldBeDenied_WithoutAdministratorRights()
         {
+            // With administrator rights the write would succeed and change HKLM for the whole PC, so the test only
+            // runs where Windows denies it.
+            Assert.SkipWhen(IsElevated(), "The test process has administrator rights; the test does not write to HKLM.");
             string hklmTestKey = $@"SOFTWARE\eBRestarter_HKLM_Test_{Guid.NewGuid()}";
 
-            try
-            {
-                _sut.SetSystemValue(hklmTestKey, "AdminTest", "Success");
+            var exception = Should.Throw<Exception>(() => _sut.SetSystemValue(hklmTestKey, "AdminTest", "Success"));
 
-                var result = _sut.GetSystemValue(hklmTestKey, "AdminTest");
-                result.ShouldNotBeNull();
-                result.ToString().ShouldBe("Success");
+            (exception is UnauthorizedAccessException or SecurityException).ShouldBeTrue();
+            using var key = Registry.LocalMachine.OpenSubKey(hklmTestKey);
+            key.ShouldBeNull();
+        }
 
-                Registry.LocalMachine.DeleteSubKeyTree(hklmTestKey, false);
-            }
-            catch (Exception ex)
-            {
-                (ex is UnauthorizedAccessException || ex is SecurityException)
-                    .ShouldBeTrue("Expected access restriction exception when running without elevated administrator privileges.");
-            }
+        private static bool IsElevated()
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
         public void Dispose()

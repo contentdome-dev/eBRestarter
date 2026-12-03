@@ -374,17 +374,19 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         try
         {
             IpInfoData? ipInfo = null;
+            EarningsData? earnings = null;
 
             if (!UseScreenshotFakeData)
             {
                 Task<EarningsData?> earningsTask = _accountService.RetrieveEarningsAsync();
                 Task<IpInfoData?> ipInfoTask = _accountService.RetrieveIpInfoAsync();
                 await Task.WhenAll(earningsTask, ipInfoTask).ConfigureAwait(false);
-                _cachedEarnings = await earningsTask.ConfigureAwait(false);
+                earnings = await earningsTask.ConfigureAwait(false);
                 ipInfo = await ipInfoTask.ConfigureAwait(false);
             }
 
-            _uiDispatcher.TryEnqueue(() => ApplyLoadedData(ipInfo));
+            // The cached earnings are only read and written on the UI thread.
+            _uiDispatcher.TryEnqueue(() => ApplyLoadedData(ipInfo, earnings));
         }
         catch (Exception ex)
         {
@@ -392,8 +394,13 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         }
     }
 
-    private void ApplyLoadedData(IpInfoData? ipInfo)
+    private void ApplyLoadedData(IpInfoData? ipInfo, EarningsData? earnings)
     {
+        if (!UseScreenshotFakeData)
+        {
+            _cachedEarnings = earnings;
+        }
+
         if (ipInfo != null)
         {
             IpAddress = ipInfo.IpAddress;

@@ -17,6 +17,14 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
     private const int InitialCounterValue = 0;
     private const string ProtectedFirefoxExtensionFilter = "moz-extension";
 
+    // Junctions and symbolic links are skipped: following one could reach and delete files outside the folder.
+    private static readonly EnumerationOptions FilesBelowFolderOptions = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        IgnoreInaccessible = false,
+    };
+
 
     private readonly ILogger<AdapterWindowsFileDeletionService> _logger;
 
@@ -35,12 +43,6 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
 
         return Task.Run(() =>
         {
-            var context = new DeletionContext
-            {
-                DeletedCount = InitialCounterValue,
-                Token = token
-            };
-
             int completedDirectories = InitialCounterValue;
 
             foreach (var dir in directories)
@@ -50,7 +52,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
                     return;
                 }
 
-                ProcessDirectory(dir, context, _logger);
+                ProcessDirectory(dir, token, _logger);
 
                 completedDirectories++;
                 completedDirectoriesReporter.Report(completedDirectories);
@@ -78,7 +80,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
     }
 
-    private static void ProcessDirectory(string dir, DeletionContext context, ILogger logger)
+    private static void ProcessDirectory(string dir, CancellationToken token, ILogger logger)
     {
         if (!Directory.Exists(dir))
         {
@@ -92,14 +94,11 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
             return;
         }
 
-        string cleanupRoot;
         IEnumerable<string> files;
 
         try
         {
-            cleanupRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) + Path.DirectorySeparatorChar;
-
-            files = Directory.EnumerateFiles(dir, AllFilesSearchPattern, SearchOption.AllDirectories);
+            files = Directory.EnumerateFiles(dir, AllFilesSearchPattern, FilesBelowFolderOptions);
         }
         catch (Exception exception)
         {
@@ -110,20 +109,15 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
 
         foreach (var file in files)
         {
-            if (context.Token.IsCancellationRequested)
+            if (token.IsCancellationRequested)
             {
                 return;
             }
 
-            if (!IsInsideCleanupRoot(file, cleanupRoot, logger))
-            {
-                continue;
-            }
-
-            ProcessFile(file, context, logger);
+            ProcessFile(file, logger);
         }
 
-        if (context.Token.IsCancellationRequested)
+        if (token.IsCancellationRequested)
         {
             return;
         }
@@ -136,27 +130,6 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         {
             logger.LogDirectoryNotRemoved(exception, dir);
         }
-    }
-
-    private static bool IsInsideCleanupRoot(string file, string cleanupRoot, ILogger logger)
-    {
-        try
-        {
-            var resolvedPath = Path.GetFullPath(file);
-
-            if (resolvedPath.StartsWith(cleanupRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            logger.LogPathOutsideCleanupRoot(file, cleanupRoot);
-        }
-        catch (Exception exception)
-        {
-            logger.LogPathResolutionFailed(exception, file, cleanupRoot);
-        }
-
-        return false;
     }
 
     private static bool IsReparsePoint(string path, ILogger logger)
@@ -172,7 +145,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
     }
 
-    private static void ProcessFile(string file, DeletionContext context, ILogger logger)
+    private static void ProcessFile(string file, ILogger logger)
     {
         try
         {
@@ -182,19 +155,10 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
             }
 
             File.Delete(file);
-            context.DeletedCount++;
-
         }
         catch (Exception exception)
         {
             logger.LogFileDeletionFailed(exception, file);
         }
-    }
-
-
-    private sealed class DeletionContext
-    {
-        public int DeletedCount { get; set; }
-        public CancellationToken Token { get; set; }
     }
 }

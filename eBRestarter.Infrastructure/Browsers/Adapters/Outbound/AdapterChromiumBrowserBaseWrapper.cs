@@ -105,27 +105,8 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
             return false;
         }
 
-        foreach (var extensionsDir in paths.ExtensionsDirs)
-        {
-            if (!_fileSystemPort.DirectoryExists(extensionsDir))
-            {
-                continue;
-            }
-
-            if (extensionsDir.EndsWith(idToCheck, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            var fullExtensionPath = _fileSystemPort.CombinePaths(extensionsDir, idToCheck);
-
-            if (_fileSystemPort.DirectoryExists(fullExtensionPath))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // Chromium keeps every installed extension in a folder named after its ID below "Extensions".
+        return paths.ExtensionsDirs.Exists(extensionsDir => _fileSystemPort.DirectoryExists(_fileSystemPort.CombinePaths(extensionsDir, idToCheck)));
     }
 
     public override BrowserPaths ResolvePaths()
@@ -166,7 +147,7 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
             cookiesDirs.Add(_fileSystemPort.CombinePaths(profilePath, LocalStorageSubPath));
             cookiesDirs.Add(_fileSystemPort.CombinePaths(profilePath, SessionStorageSubPath));
 
-            extensionsDirs.Add(_fileSystemPort.CombinePaths(profilePath, ExtensionsFolderName, ExtensionId));
+            extensionsDirs.Add(_fileSystemPort.CombinePaths(profilePath, ExtensionsFolderName));
         }
 
         return new BrowserPaths(cacheDirs, cookiesDirs, extensionsDirs);

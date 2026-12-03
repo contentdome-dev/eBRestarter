@@ -181,6 +181,20 @@ public sealed class ViewModelGeneralOverviewMutationTests
         sut.ClockNextEarningsRefresh.ShouldBe("General_NextRefresh 11:05");
     }
 
+    [Fact]
+    public async Task Loading_ShouldNotShowTheEarnings_BeforeTheUiThreadTakesThemOver()
+    {
+        var sut = Create();
+        await _dispatcher.WaitForPendingAsync();
+
+        sut.SelectedPivotIndex = DayView;
+        var chartBeforeTakeOver = ChartNumbers(sut);
+        _dispatcher.RunPending();
+
+        chartBeforeTakeOver.ShouldBe(new double[24]);
+        ChartNumbers(sut).ShouldContain(value => value > 0);
+    }
+
     [Theory]
     [InlineData(11, 3, 0, "11:05")]
     [InlineData(11, 4, 59, "11:05")]

@@ -52,25 +52,6 @@ public static partial class FileDeletionLogMessages
         string directory);
 
     [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCachePathOutsideRoot,
-        Level = LogLevel.Warning,
-        Message = "Refusing to delete {File}: the resolved path lies outside the requested cleanup root {CleanupRoot}.")]
-    public static partial void LogPathOutsideCleanupRoot(
-        this ILogger logger,
-        string file,
-        string cleanupRoot);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCachePathResolutionFailed,
-        Level = LogLevel.Debug,
-        Message = "Could not resolve {File} against the cleanup root {CleanupRoot}; the file was skipped.")]
-    public static partial void LogPathResolutionFailed(
-        this ILogger logger,
-        Exception exception,
-        string file,
-        string cleanupRoot);
-
-    [LoggerMessage(
         EventId = LogEventIds.Browser.BrowserCacheReparsePointEvaluationFailed,
         Level = LogLevel.Warning,
         Message = "Error while evaluating reparse point attributes for {Path}. Treating path as reparse point to prevent traversal outside cleanup root.")]

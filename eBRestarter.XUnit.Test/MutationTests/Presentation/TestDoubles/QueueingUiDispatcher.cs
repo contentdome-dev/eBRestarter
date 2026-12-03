@@ -48,6 +48,17 @@ internal sealed class QueueingUiDispatcher : IUiDispatcher
         }
     }
 
+    /// <summary>Waits until an action was enqueued, without running it.</summary>
+    public async Task WaitForPendingAsync()
+    {
+        if (!await _enqueued.WaitAsync(WaitTimeout))
+        {
+            throw new TimeoutException("No UI action was enqueued.");
+        }
+
+        _enqueued.Release();
+    }
+
     /// <summary>Runs the actions that are already enqueued and returns their number.</summary>
     public int RunPending()
     {
