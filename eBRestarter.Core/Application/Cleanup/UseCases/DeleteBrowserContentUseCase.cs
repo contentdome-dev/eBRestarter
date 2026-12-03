@@ -3,6 +3,7 @@ using eBRestarter.Core.Application.Browsers.Ports.Outbound;
 using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Common.Ports.Outbound;
 
@@ -86,10 +87,10 @@ public sealed class DeleteBrowserContentUseCase(
             progress.Report(new DeleteBrowserContentProgress(CleanupStage.Analyzing, 0, directoriesToDelete.Count));
 
             int totalSteps = directoriesToDelete.Count;
-            // Forwarded synchronously: Progress<T> would post the reports to the thread pool, so a "deleting" report
-            // could arrive after "finished".
-            var directoryProgress = new SynchronousProgress<int>(completed =>
-                progress.Report(new DeleteBrowserContentProgress(CleanupStage.Deleting, completed, totalSteps)));
+            // Passed on directly: Progress<T> would post the reports to the thread pool, so a "deleting" report could
+            // arrive after "finished".
+            var directoryProgress = progress.Convert<int, DeleteBrowserContentProgress>(completed =>
+                new DeleteBrowserContentProgress(CleanupStage.Deleting, completed, totalSteps));
 
             await _fileDeletionService.DeleteFilesAsync(directoriesToDelete, directoryProgress, cancellationToken).ConfigureAwait(false);
 
@@ -121,10 +122,5 @@ public sealed class DeleteBrowserContentUseCase(
 
             return new DeleteBrowserContentFailure(CleanupFailureReason.Unexpected);
         }
-    }
-
-    private sealed class SynchronousProgress<T>(Action<T> handler) : IProgress<T>
-    {
-        public void Report(T value) => handler(value);
     }
 }
