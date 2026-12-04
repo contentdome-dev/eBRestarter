@@ -1,10 +1,12 @@
 ﻿using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
-public sealed class AdapterWindowsApplicationLifetimeHandler(IServiceProvider? serviceProvider = null) : IOutboundPortApplicationLifetime
+public sealed class AdapterWindowsApplicationLifetimeHandler(IEnvironmentExitWrapper environmentExit, IServiceProvider? serviceProvider = null) : IOutboundPortApplicationLifetime
 {
+    private readonly IEnvironmentExitWrapper _environmentExit = environmentExit;
     private readonly IServiceProvider? _serviceProvider = serviceProvider;
 
     public void ExitApplication(int exitCode)
@@ -24,6 +26,6 @@ public sealed class AdapterWindowsApplicationLifetimeHandler(IServiceProvider? s
             _ = ex;
         }
 
-        Environment.Exit(exitCode);
+        _environmentExit.Exit(exitCode);
     }
 }

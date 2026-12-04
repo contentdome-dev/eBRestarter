@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:helpers="using:eBRestarter.Presentation.BehavioralComponents.Helpers"
     xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -51,7 +52,7 @@
 
                     <TextBlock
                         d:Text="00:12:34"
-                        Opacity="{x:Bind local:UC_RestartTask.CountdownOpacity(ViewModelRestartTask.IsActive), Mode=OneWay}"
+                        Opacity="{x:Bind helpers:RestartTaskDisplayHelper.CountdownOpacity(ViewModelRestartTask.IsActive), Mode=OneWay}"
                         Style="{StaticResource TitleLargeTextBlockStyle}"
                         Text="{x:Bind ViewModelRestartTask.SecondsRemaining, Converter={StaticResource SecondsToTimeFormatConverter}, Mode=OneWay}"
                         Typography.NumeralAlignment="Tabular" />
@@ -69,7 +70,7 @@
                     MinWidth="132"
                     Padding="16,8"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="{x:Bind local:UC_RestartTask.StartStopLabel(ViewModelRestartTask.IsActive, StartText.Text, StopText.Text), Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind helpers:RestartTaskDisplayHelper.StartStopLabel(ViewModelRestartTask.IsActive, StartText.Text, StopText.Text), Mode=OneWay}"
                     Command="{x:Bind ViewModelRestartTask.ExecuteStartTimerSchedulerCommand}"
                     CommandParameter="{x:Bind converters:BindingFunctions.Not(ViewModelRestartTask.IsActive), Mode=OneWay}"
                     IsEnabled="{x:Bind ViewModelRestartTask.HasInstalledBrowsers, Mode=OneWay}"
@@ -77,7 +78,7 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
 
-                        <FontIcon FontSize="14" Glyph="{x:Bind local:UC_RestartTask.StartStopGlyph(ViewModelRestartTask.IsActive), Mode=OneWay}" />
+                        <FontIcon FontSize="14" Glyph="{x:Bind helpers:RestartTaskDisplayHelper.StartStopGlyph(ViewModelRestartTask.IsActive), Mode=OneWay}" />
 
                         <Grid>
                             <TextBlock

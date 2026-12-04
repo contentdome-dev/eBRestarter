@@ -5,15 +5,10 @@
     "mutation-level": "Standard",
     "mutate": [
       "**/*",
-      "!**/WindowsLogonSettingsWrapper.cs",
-      "!**/AdapterWindowsActiveDirectoryProvider.cs",
-      "!**/AdapterWindowsApplicationLifetimeHandler.cs",
-      "!**/AdapterWindowsAuthenticodeVerifier.cs",
-      "!**/AdapterWindowsAppVersionInfoProvider.cs",
-      "!**/AdapterWindowsBrowserExtensionDeploymentProvider.cs",
-      "!**/WindowsBrowserProcessService.cs",
-      "!**/ProcessWrapper.cs",
-      "!**/ProcessInstanceWrapper.cs"
+      "!**/PrincipalContextWrapper.cs",
+      "!**/EnvironmentExitWrapper.cs",
+      "!**/WinTrustWrapper.cs",
+      "!**/LsaSecretWrapper.cs"
     ],
     "reporters": [
       "Progress",

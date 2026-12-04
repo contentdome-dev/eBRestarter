@@ -1,11 +1,11 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 
@@ -14,13 +14,22 @@ namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 /// so that only the eBRestarter browser instance is closed and the user's own browser windows stay open.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserProcessService> logger) : IBrowserProcessService
+public sealed partial class WindowsBrowserProcessService(
+    ILogger<WindowsBrowserProcessService> logger,
+    IProcessWrapper processWrapper,
+    IWmiQueryWrapper wmiQuery,
+    TimeProvider timeProvider) : IBrowserProcessService
 {
     private const string CommandLineProperty = "CommandLine";
     private const string ProcessIdProperty = "ProcessId";
     private const string QueryPattern = "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = '{0}'";
 
+    private static readonly string[] QueriedProperties = [ProcessIdProperty, CommandLineProperty];
+
     private readonly ILogger<WindowsBrowserProcessService> _logger = logger;
+    private readonly IProcessWrapper _processWrapper = processWrapper;
+    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IWmiQueryWrapper _wmiQuery = wmiQuery;
 
     public IReadOnlyList<int> FindProfileProcesses(string executableName, string profileDirectory)
     {
@@ -38,23 +47,11 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
 
         try
         {
-            using var searcher = new ManagementObjectSearcher(query);
-            using var results = searcher.Get();
-
-            List<int> processIds = [];
-            foreach (ManagementBaseObject process in results)
-            {
-                using (process)
-                {
-                    if (process[CommandLineProperty] is string commandLine
-                        && commandLine.Contains(normalizedProfile, StringComparison.OrdinalIgnoreCase))
-                    {
-                        processIds.Add(Convert.ToInt32(process[ProcessIdProperty], CultureInfo.InvariantCulture));
-                    }
-                }
-            }
-
-            return processIds;
+            return _wmiQuery.Query(query, QueriedProperties)
+                .Where(process => process[CommandLineProperty] is string commandLine
+                    && commandLine.Contains(normalizedProfile, StringComparison.OrdinalIgnoreCase))
+                .Select(process => Convert.ToInt32(process[ProcessIdProperty], CultureInfo.InvariantCulture))
+                .ToList();
         }
         catch (Exception exception) when (exception is ManagementException or COMException or UnauthorizedAccessException)
         {
@@ -67,12 +64,12 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
     {
         ArgumentNullException.ThrowIfNull(processIds);
 
-        List<Process> processes = [];
+        List<IProcess> processes = [];
         foreach (int processId in processIds)
         {
             try
             {
-                processes.Add(Process.GetProcessById(processId));
+                processes.Add(_processWrapper.GetProcessById(processId));
             }
             catch (ArgumentException)
             {
@@ -87,8 +84,8 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
                 TryRequestClose(process);
             }
 
-            using var graceCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            graceCts.CancelAfter(gracePeriod);
+            using var gracePeriodCts = new CancellationTokenSource(gracePeriod, _timeProvider);
+            using var graceCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, gracePeriodCts.Token);
 
             try
             {
@@ -113,9 +110,9 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
         }
     }
 
-    private static bool IsAnyProcessRunning(string processName)
+    private bool IsAnyProcessRunning(string processName)
     {
-        var processes = Process.GetProcessesByName(processName);
+        var processes = _processWrapper.GetProcessesByName(processName);
         foreach (var process in processes)
         {
             process.Dispose();
@@ -124,7 +121,7 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
         return processes.Length > 0;
     }
 
-    private void TryRequestClose(Process process)
+    private void TryRequestClose(IProcess process)
     {
         try
         {
@@ -139,7 +136,7 @@ public sealed partial class WindowsBrowserProcessService(ILogger<WindowsBrowserP
         }
     }
 
-    private void TryKill(Process process)
+    private void TryKill(IProcess process)
     {
         try
         {

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -11,8 +10,6 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 /// </summary>
 public sealed partial class UC_OptionsGeneral : UserControl
 {
-    private const string FullHourFormat = "{0:00}:00";
-
     public UC_OptionsGeneral()
     {
         ViewModel = App.AppHost!.Services.GetRequiredService<ViewModelOptionsGeneral>();
@@ -24,6 +21,4 @@ public sealed partial class UC_OptionsGeneral : UserControl
     public ViewModelUpdateCheck UpdateCheck { get; }
 
     public ViewModelOptionsGeneral ViewModel { get; }
-
-    public static string FormatHour(int hour) => string.Format(CultureInfo.CurrentCulture, FullHourFormat, hour);
 }

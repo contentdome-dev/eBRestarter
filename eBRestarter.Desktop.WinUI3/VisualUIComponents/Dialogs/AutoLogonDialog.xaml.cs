@@ -1,10 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
+using eBRestarter.Presentation.BehavioralComponents.Helpers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 
-public sealed partial class AutoLogonDialog : ContentDialog
+public sealed partial class AutoLogonDialog : ContentDialog, IAutoLogonDialogInput
 {
     public bool DisablePasswordlessMode => CbDisablePasswordless.IsChecked ?? false;
     public bool RestorePasswordlessMode => CbRestorePasswordless.IsChecked ?? false;
@@ -27,35 +29,17 @@ public sealed partial class AutoLogonDialog : ContentDialog
         bool isPasswordlessEnabled = false,
         bool isAdmin = false)
     {
-        if (!string.IsNullOrEmpty(username))
-        {
-            TxtUsername.Text = username;
-        }
+        var layout = AutoLogonDialogHelper.CreateLayout(username, domain, isPasswordlessEnabled, isAdmin);
 
-        if (!string.IsNullOrEmpty(domain))
-        {
-            TxtDomain.Text = domain;
-        }
+        TxtUsername.Text = layout.Username;
+        TxtDomain.Text = layout.Domain;
 
-        if (!isPasswordlessEnabled)
-        {
-            if (isAdmin)
-            {
-                CbRestorePasswordless.Visibility = Visibility.Visible;
-            }
+        CbRestorePasswordless.Visibility = layout.OfferRestorePasswordless ? Visibility.Visible : Visibility.Collapsed;
 
-            return;
-        }
+        AdminWarningInfoBar.IsOpen = layout.ShowAdminWarning;
+        IsPrimaryButtonEnabled = layout.CanSave;
 
-        if (!isAdmin)
-        {
-            AdminWarningInfoBar.IsOpen = true;
-            IsPrimaryButtonEnabled = false;
-
-            return;
-        }
-
-        CbDisablePasswordless.Visibility = Visibility.Visible;
-        CbDisablePasswordless.IsChecked = true;
+        CbDisablePasswordless.Visibility = layout.OfferDisablePasswordless ? Visibility.Visible : Visibility.Collapsed;
+        CbDisablePasswordless.IsChecked = layout.OfferDisablePasswordless;
     }
 }

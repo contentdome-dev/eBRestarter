@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:converters="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
+    xmlns:helpers="using:eBRestarter.Presentation.BehavioralComponents.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -29,11 +29,11 @@
                     Grid.Column="1"
                     Margin="0,-4,-8,-4"
                     Padding="8,4"
-                    AutomationProperties.Name="{x:Bind local:UC_IPInformation.DetailsButtonLabel(AreDetailsVisible, ShowDetailsText.Text, HideDetailsText.Text), Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind helpers:MaskedDetailsHelper.ToggleLabel(AreDetailsVisible, ShowDetailsText.Text, HideDetailsText.Text), Mode=OneWay}"
                     Click="DetailsButton_Click"
                     Style="{StaticResource SubtleButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontSize="14" Glyph="{x:Bind local:UC_IPInformation.DetailsGlyph(AreDetailsVisible), Mode=OneWay}" />
+                        <FontIcon FontSize="14" Glyph="{x:Bind helpers:MaskedDetailsHelper.ToggleGlyph(AreDetailsVisible), Mode=OneWay}" />
                         <Grid>
                             <TextBlock
                                 x:Name="ShowDetailsText"
@@ -67,7 +67,7 @@
                     Grid.Column="1"
                     IsTextSelectionEnabled="{x:Bind AreDetailsVisible, Mode=OneWay}"
                     Style="{StaticResource BodyTextBlockStyle}"
-                    Text="{x:Bind local:UC_IPInformation.MaskUnless(ViewModelGeneralOverview.IpAddress, AreDetailsVisible), Mode=OneWay}" />
+                    Text="{x:Bind helpers:MaskedDetailsHelper.MaskUnless(ViewModelGeneralOverview.IpAddress, AreDetailsVisible), Mode=OneWay}" />
 
                 <TextBlock
                     x:Uid="Host"
@@ -79,7 +79,7 @@
                     Grid.Column="1"
                     IsTextSelectionEnabled="{x:Bind AreDetailsVisible, Mode=OneWay}"
                     Style="{StaticResource BodyTextBlockStyle}"
-                    Text="{x:Bind local:UC_IPInformation.MaskUnless(ViewModelGeneralOverview.Host, AreDetailsVisible), Mode=OneWay}" />
+                    Text="{x:Bind helpers:MaskedDetailsHelper.MaskUnless(ViewModelGeneralOverview.Host, AreDetailsVisible), Mode=OneWay}" />
 
                 <TextBlock
                     x:Uid="Location"
@@ -91,7 +91,7 @@
                     Grid.Column="1"
                     Orientation="Horizontal"
                     Spacing="6">
-                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind local:UC_IPInformation.MaskUnless(ViewModelGeneralOverview.CountryName, AreDetailsVisible), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind helpers:MaskedDetailsHelper.MaskUnless(ViewModelGeneralOverview.CountryName, AreDetailsVisible), Mode=OneWay}" />
                     <TextBlock
                         Style="{StaticResource SecondaryBodyTextBlockStyle}"
                         Text="{x:Bind ViewModelGeneralOverview.CountryCode, Mode=OneWay}"

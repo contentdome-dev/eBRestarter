@@ -1,0 +1,40 @@
+using Shouldly;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
+
+namespace eBRestarter.XUnit.Test.MutationTests.Presentation.Helpers;
+
+[Trait("Category", "Mutation")]
+public sealed class DialogIconHelperMutationTests
+{
+    [Fact]
+    public void ResolveAppearance_ShouldShowNoIcon_ForPlainMessages()
+    {
+        DialogIconHelper.ResolveAppearance(DialogIcon.None).ShouldBeNull();
+    }
+
+    public static TheoryData<DialogIcon, string, uint?> IconAppearances => new()
+    {
+        { DialogIcon.Error, "\uE783", 0xFFFF0000 },
+        { DialogIcon.Information, "\uE946", 0xFF6495ED },
+        { DialogIcon.Success, "\uE73E", 0xFF32CD32 },
+        { DialogIcon.Question, "\uE9CE", null },
+        // The warning shows the same glyph as the question, in orange.
+        { DialogIcon.Warning, "\uE9CE", 0xFFFFA500 },
+        { (DialogIcon)99, "", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(IconAppearances))]
+    public void ResolveAppearance_ShouldUseTheGlyphAndColorOfTheIcon(DialogIcon icon, string glyph, uint? foregroundArgb)
+    {
+        DialogIconHelper.ResolveAppearance(icon).ShouldBe(new DialogIconAppearance(glyph, foregroundArgb));
+    }
+
+    [Fact]
+    public void IconFontFamily_ShouldBeTheFontOfTheGlyphs()
+    {
+        DialogIconHelper.IconFontFamily.ShouldBe("Segoe Fluent Icons");
+    }
+}

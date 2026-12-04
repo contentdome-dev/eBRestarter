@@ -10,10 +10,7 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 /// </summary>
 public sealed partial class UC_RestartTask : UserControl
 {
-    private const double InactiveCountdownOpacity = 0.45;
     private const string RunningButtonStyleKey = "DefaultButtonStyle";
-    private const string StartGlyph = "";
-    private const string StopGlyph = "";
     private const string StoppedButtonStyleKey = "AccentButtonStyle";
 
     public UC_RestartTask()
@@ -24,15 +21,6 @@ public sealed partial class UC_RestartTask : UserControl
     }
 
     public ViewModelRestartTask ViewModelRestartTask { get; }
-
-    /// <summary>
-    /// A stopped agent shows a dimmed countdown, so the zero does not read as an imminent restart.
-    /// </summary>
-    public static double CountdownOpacity(bool isActive) => isActive ? 1 : InactiveCountdownOpacity;
-
-    public static string StartStopGlyph(bool isActive) => isActive ? StopGlyph : StartGlyph;
-
-    public static string StartStopLabel(bool isActive, string startText, string stopText) => isActive ? stopText : startText;
 
     /// <summary>
     /// Starting is the call to action (accent); while the cycle runs, stopping is a normal action.

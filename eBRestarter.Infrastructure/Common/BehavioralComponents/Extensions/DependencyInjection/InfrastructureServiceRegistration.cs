@@ -39,6 +39,9 @@ public static class InfrastructureServiceRegistration
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
         services.AddSingleton<IProcessWrapper, ProcessWrapper>();
+        services.AddSingleton<IWmiQueryWrapper, WmiQueryWrapper>();
+        services.AddSingleton<IEnvironmentExitWrapper, EnvironmentExitWrapper>();
+        services.AddSingleton<IWinTrustWrapper, WinTrustWrapper>();
         services.AddSingleton<IOutboundPortOsProcessControl, AdapterWindowsProcessControlWrapper>();
         services.AddSingleton<IOutboundPortFileSystem, AdapterWindowsFileSystem>();
         services.AddSingleton<IOutboundPortApplicationLifetime, AdapterWindowsApplicationLifetimeHandler>();
@@ -99,10 +102,13 @@ public static class InfrastructureServiceRegistration
         }));
 
         services.AddSingleton<IOutboundPortHttpDownload>(static serviceProvider =>
-            new AdapterHttpClientDownloadHandler(serviceProvider.GetRequiredService<System.Net.Http.IHttpClientFactory>()));
+            new AdapterHttpClientDownloadHandler(
+                serviceProvider.GetRequiredService<System.Net.Http.IHttpClientFactory>(),
+                serviceProvider.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton<IRestClient, RestSharpClient>();
         services.AddSingleton<IOutboundPortApiAuthenticationProvider, AdapterEVisitorApiAuthenticationProvider>();
+        services.AddSingleton<IPrincipalContextWrapper, PrincipalContextWrapper>();
         services.AddSingleton<IOutboundPortActiveDirectoryProvider, AdapterWindowsActiveDirectoryProvider>();
         services.AddSingleton<IOutboundPortCredentialValidationProvider, AdapterWindowsCredentialValidationProvider>();
         services.AddSingleton<IOutboundPortAppVersionInfoProvider, AdapterWindowsAppVersionInfoProvider>();
@@ -111,6 +117,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IOutboundPortSystemConfigurationRepository, AdapterWindowsRegistryRepository>();
         services.AddSingleton<IOutboundPortAutoStartRepository, AdapterWindowsStartupRepository>();
         services.AddSingleton<IOutboundPortBrowserConfigRepository, AdapterWindowsStartupRepository>();
+        services.AddSingleton<ILsaSecretWrapper, LsaSecretWrapper>();
         services.AddSingleton<IWindowsLogonSettingsWrapper, WindowsLogonSettingsWrapper>();
         services.AddSingleton<IOutboundPortOsAutoLogonRepository, AdapterWindowsAutoLogonRepository>();
         services.AddSingleton<AdapterEVRestarterConfigRepository>();

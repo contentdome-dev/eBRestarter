@@ -1,13 +1,14 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -16,6 +17,7 @@ using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
 public sealed class DialogService(
+    IDialogQueue dialogQueue,
     IMainWindowProvider mainWindowProvider,
     ILocalizationProvider localization) : IDialogService
 {
@@ -23,20 +25,9 @@ public sealed class DialogService(
     private const string NoKey = "General_No";
     private const string YesKey = "General_Yes";
 
+    private readonly IDialogQueue _dialogQueue = dialogQueue;
     private readonly ILocalizationProvider _localization = localization;
-
-    private const string FontFamilySegoeFluent = "Segoe Fluent Icons";
-
-    private const string GlyphError = "\uE783";
-    private const string GlyphInformation = "\uE946";
-    private const string GlyphQuestion = "\uE9CE";
-    private const string GlyphSuccess = "\uE73E";
-    private const string GlyphWarning = "\uE9CE";
-
     private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
-
-    // WinUI crashes the app if a second ContentDialog opens, so further dialogs wait for their turn.
-    private readonly SemaphoreSlim _dialogGate = new(1, 1);
 
     private XamlRoot XamlRoot => _mainWindowProvider.MainWindow.Content.XamlRoot;
     private ElementTheme CurrentTheme => (_mainWindowProvider.MainWindow.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
@@ -129,17 +120,7 @@ public sealed class DialogService(
             dialog.SetDefaults(defaultUser, defaultDomain, isPasswordlessEnabled, isAdmin);
         });
 
-        if (result == ContentDialogResult.Primary)
-        {
-            return AutoLogonDialogResult.Save(dialogInstance.GetCredentials(), dialogInstance.DisablePasswordlessMode);
-        }
-
-        if (result == ContentDialogResult.Secondary)
-        {
-            return AutoLogonDialogResult.Deactivate(dialogInstance.RestorePasswordlessMode);
-        }
-
-        return null;
+        return AutoLogonDialogHelper.CreateResult(ToDialogChoice(result), dialogInstance);
     }
 
     private async Task<ContentDialogResult> ShowDialogInternalAsync<T>(Action<T>? configure = null) where T : ContentDialog, new()
@@ -154,35 +135,22 @@ public sealed class DialogService(
         return await ShowWhenPossibleAsync(dialog);
     }
 
-    private async Task<ContentDialogResult> ShowWhenPossibleAsync(ContentDialog dialog)
+    private Task<ContentDialogResult> ShowWhenPossibleAsync(ContentDialog dialog) =>
+        _dialogQueue.ShowWhenPossibleAsync(() => dialog.ShowAsync().AsTask());
+
+    private static DialogChoice ToDialogChoice(ContentDialogResult result) => result switch
     {
-        await _dialogGate.WaitAsync();
-        try
-        {
-            return await dialog.ShowAsync();
-        }
-        finally
-        {
-            _dialogGate.Release();
-        }
-    }
+        ContentDialogResult.Primary => DialogChoice.Primary,
+        ContentDialogResult.Secondary => DialogChoice.Secondary,
+        _ => DialogChoice.None
+    };
 
     private static object CreateTitleContent(string title, DialogIcon icon)
     {
-        if (icon == DialogIcon.None)
+        if (DialogIconHelper.ResolveAppearance(icon) is not { } appearance)
         {
             return title;
         }
-
-        var (glyph, foreground) = icon switch
-        {
-            DialogIcon.Error => (GlyphError, new SolidColorBrush(Colors.Red)),
-            DialogIcon.Warning => (GlyphWarning, new SolidColorBrush(Colors.Orange)),
-            DialogIcon.Information => (GlyphInformation, new SolidColorBrush(Colors.CornflowerBlue)),
-            DialogIcon.Success => (GlyphSuccess, new SolidColorBrush(Colors.LimeGreen)),
-            DialogIcon.Question => (GlyphQuestion, null as Brush),
-            _ => (string.Empty, null as Brush)
-        };
 
         var stackPanel = new StackPanel
         {
@@ -193,10 +161,10 @@ public sealed class DialogService(
 
         var fontIcon = new FontIcon
         {
-            FontFamily = new FontFamily(FontFamilySegoeFluent),
+            FontFamily = new FontFamily(DialogIconHelper.IconFontFamily),
             FontSize = 24,
-            Glyph = glyph,
-            Foreground = foreground,
+            Glyph = appearance.Glyph,
+            Foreground = appearance.ForegroundArgb is { } argb ? new SolidColorBrush(ToColor(argb)) : null,
             VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -212,5 +180,11 @@ public sealed class DialogService(
         stackPanel.Children.Add(textBlock);
 
         return stackPanel;
+    }
+
+    private static Color ToColor(uint argb)
+    {
+        var (alpha, red, green, blue) = ArgbColorHelper.ToComponents(argb);
+        return ColorHelper.FromArgb(alpha, red, green, blue);
     }
 }

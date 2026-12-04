@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Pages;
 
@@ -11,7 +12,7 @@ public sealed partial class P_Options : Page
     {
         base.OnNavigatedTo(e);
 
-        if (e.Parameter is int index || (e.Parameter is string param && int.TryParse(param, out index)))
+        if (NavigationParameterHelper.TryGetIndex(e.Parameter, out int index))
         {
             UcOptions.SelectSection(index);
         }

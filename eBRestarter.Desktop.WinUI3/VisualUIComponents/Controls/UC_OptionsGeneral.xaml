@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:local="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
+    xmlns:helpers="using:eBRestarter.Presentation.BehavioralComponents.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     d:DataContext="{d:DesignInstance Type=VM:ViewModelOptionsGeneral}"
@@ -66,7 +66,7 @@
                         <TextBlock
                             VerticalAlignment="Center"
                             Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="{x:Bind local:UC_OptionsGeneral.FormatHour(ViewModel.ComputerRestartClockTime), Mode=OneWay}"
+                            Text="{x:Bind helpers:TimeDisplayHelper.FormatFullHour(ViewModel.ComputerRestartClockTime), Mode=OneWay}"
                             Typography.NumeralAlignment="Tabular" />
                         <Slider
                             Width="220"

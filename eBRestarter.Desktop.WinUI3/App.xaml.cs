@@ -20,12 +20,15 @@ using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
+using eBRestarter.Presentation.BehavioralComponents.Handlers;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.BehavioralComponents.Providers;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3;
 
@@ -33,7 +36,6 @@ public sealed partial class App : Application
 {
     private const string AppSettingsFileName = "appsettings.json";
     private const string DefaultLanguageCode = "en-US";
-    private const string DefaultThemeName = "Light";
 
     public static IHost? AppHost { get; private set; }
 
@@ -104,9 +106,7 @@ public sealed partial class App : Application
         try
         {
             var themeService = AppHost!.Services.GetRequiredService<IThemeHandler>();
-            string themeToSet = launchConfig != null && !string.IsNullOrEmpty(launchConfig.ThemeName)
-                ? launchConfig.ThemeName
-                : DefaultThemeName;
+            string themeToSet = AppThemeHelper.SelectStartupThemeName(launchConfig?.ThemeName);
 
             themeService.SetTheme(themeToSet);
         }
@@ -123,11 +123,7 @@ public sealed partial class App : Application
             {
                 try
                 {
-                    var dialogService = AppHost!.Services.GetRequiredService<IDialogService>();
-                    var localizationService = AppHost!.Services.GetRequiredService<ILocalizationProvider>();
-                    string title = localizationService.RetrieveString("Startup_SchedulerError_Title") ?? "Initialisierungsfehler";
-                    string message = localizationService.RetrieveString("Startup_SchedulerError_Message") ?? "Der automatische Neustart-Planer konnte nicht gestartet werden. Geplante Neustarts werden nicht ausgeführt.";
-                    await dialogService.ShowMessageAsync(title, message, DialogIcon.Error);
+                    await AppHost!.Services.GetRequiredService<SchedulerStartFailureHandler>().ShowAsync();
                 }
                 catch (Exception dialogEx)
                 {
@@ -292,12 +288,15 @@ public sealed partial class App : Application
                 services.AddViewModels();
 
                 services.AddSingleton<ILanguageHandler, LanguageHandler>();
+                services.AddSingleton<SchedulerStartFailureHandler>();
+                services.AddSingleton<IStringResourceSource, WinUIStringResourceWrapper>();
                 services.AddSingleton<ILocalizationProvider, LocalizationProvider>();
-                services.AddSingleton<IUIOptionsProvider>(sp => (LocalizationProvider)sp.GetRequiredService<ILocalizationProvider>());
+                services.AddSingleton<IUIOptionsProvider, UIOptionsProvider>();
                 services.AddSingleton<IIconCreditProvider, IconCreditProvider>();
                 services.AddSingleton<IUiDispatcher, UiDispatcherService>();
                 services.AddSingleton<IClipboardService, ClipboardService>();
                 services.AddSingleton<IAppRestarter, AppRestartService>();
+                services.AddSingleton<IShellLauncher, ShellLauncherWrapper>();
                 services.AddSingleton<IUrlLauncher, UrlLauncherService>();
 
                 services.AddSingleton<IMainWindowProvider, MainWindowProvider>();

@@ -6,12 +6,11 @@ namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 public sealed class ProcessWrapper : IProcessWrapper
 {
 
-    public IProcess[] GetProcesses()
-    {
-        var processes = Process.GetProcesses();
+    public IProcess[] GetProcesses() => Wrap(Process.GetProcesses());
 
-        return Array.ConvertAll(processes, static process => (IProcess)new ProcessInstanceWrapper(process));
-    }
+    public IProcess[] GetProcessesByName(string processName) => Wrap(Process.GetProcessesByName(processName));
+
+    public IProcess GetProcessById(int processId) => new ProcessInstanceWrapper(Process.GetProcessById(processId));
 
     public IProcess? Start(ProcessStartInfo info)
     {
@@ -21,5 +20,8 @@ public sealed class ProcessWrapper : IProcessWrapper
 
         return process is not null ? new ProcessInstanceWrapper(process) : null;
     }
+
+    private static IProcess[] Wrap(Process[] processes) =>
+        Array.ConvertAll(processes, static process => (IProcess)new ProcessInstanceWrapper(process));
 }
 

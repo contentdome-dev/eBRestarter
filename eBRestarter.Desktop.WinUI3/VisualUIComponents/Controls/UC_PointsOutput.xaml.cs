@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.UI;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -71,5 +72,5 @@ public sealed partial class UC_PointsOutput : UserControl
         }
     }
 
-    private static uint ToArgb(Color color) => (uint)color.A << 24 | (uint)color.R << 16 | (uint)color.G << 8 | color.B;
+    private static uint ToArgb(Color color) => ArgbColorHelper.ToArgb(color.A, color.R, color.G, color.B);
 }

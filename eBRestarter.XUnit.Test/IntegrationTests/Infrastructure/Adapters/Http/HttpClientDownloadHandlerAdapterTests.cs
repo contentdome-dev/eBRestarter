@@ -99,7 +99,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
             var factoryMock = Substitute.For<IHttpClientFactory>();
             factoryMock.CreateClient(AdapterHttpClientDownloadHandler.HttpClientName).Returns(httpClient);
 
-            var sut = new AdapterHttpClientDownloadHandler(factoryMock);
+            var sut = new AdapterHttpClientDownloadHandler(factoryMock, TimeProvider.System);
 
             await sut.DownloadFileAsync("https://example.com/payload.bin", _tempFilePath, null!, TestContext.Current.CancellationToken);
 
@@ -111,7 +111,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         {
             var handler = new StubHttpMessageHandler(statusCode, content);
 
-            return new AdapterHttpClientDownloadHandler(new HttpClient(handler));
+            return new AdapterHttpClientDownloadHandler(new HttpClient(handler), TimeProvider.System);
         }
 
         private sealed class StubHttpMessageHandler(HttpStatusCode statusCode, byte[] content) : HttpMessageHandler

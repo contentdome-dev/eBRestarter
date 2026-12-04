@@ -1,0 +1,442 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { describe, it } = require('node:test');
+const { readExtensionFile, startBackground, TEST_CONFIG } = require('./support/extension-sandbox');
+const { settle } = require('./support/settle');
+
+const TARGET_URL = TEST_CONFIG.ZIEL_URL;
+const TWO_TABS = ['https://first.example/', 'https://second.example/'];
+const HEARTBEAT = { master_heartbeat: { periodInMinutes: 1 } };
+const ACTIVE_ICON = { 16: 'icons/eBRestarter_Redirect_On_small.png', 32: 'icons/eBRestarter_Redirect_On_small.png' };
+// background.js names these files, but the extension does not contain them (known bug).
+const INACTIVE_ICON = { 16: 'icons/icon16_off.png', 32: 'icons/icon32_off.png' };
+
+/** Copies a value that the script created into this realm, so that deepEqual can compare it. */
+function plain(value) {
+    return structuredClone(value);
+}
+
+describe('background service worker', () => {
+    describe('installation and browser start', () => {
+        it('switches the redirect on, starts the heartbeat and the timer of the only tab when installed', async () => {
+            const { browser } = startBackground({ tabs: ['https://start.example/'] });
+
+            await browser.chrome.runtime.onInstalled.dispatch({ reason: 'install' });
+
+            assert.deepEqual(browser.storedValues(), { isActive: true });
+            assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } });
+        });
+
+        it('starts the heartbeat and cleans up the tabs when the browser starts', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+
+            await browser.chrome.runtime.onStartup.dispatch();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+            assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_3: { delayInMinutes: 5 } });
+        });
+    });
+
+    describe('switching the redirect on and off', () => {
+        it('shows the active icon, starts the heartbeat and cleans up the tabs when switched on', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+
+            await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: false, newValue: true } }, 'local');
+
+            assert.deepEqual(browser.currentIcon(), ACTIVE_ICON);
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+            assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_3: { delayInMinutes: 5 } });
+        });
+
+        it('shows the inactive icon and removes all alarms when switched off', async () => {
+            const { browser } = startBackground({ storage: { isActive: false }, alarms: { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } } });
+
+            await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: true, newValue: false } }, 'local');
+
+            assert.deepEqual(browser.currentIcon(), INACTIVE_ICON);
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('ignores the switch in other storage areas', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, alarms: HEARTBEAT });
+
+            await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: true, newValue: false } }, 'sync');
+
+            assert.equal(browser.currentIcon(), undefined);
+            assert.deepEqual(browser.scheduledAlarms(), HEARTBEAT);
+        });
+
+        it('ignores changes of other settings', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, alarms: HEARTBEAT });
+
+            await browser.chrome.storage.onChanged.dispatch({ customUrl: { newValue: 'https://custom.example/' } }, 'local');
+
+            assert.equal(browser.currentIcon(), undefined);
+            assert.deepEqual(browser.scheduledAlarms(), HEARTBEAT);
+        });
+    });
+
+    describe('active settings', () => {
+        it('uses the custom URL and wait time when the custom settings are switched on', async () => {
+            const { background } = startBackground({ storage: { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 2 } });
+
+            assert.deepEqual(plain(await background.getActiveSettings()), { ZIEL_URL: 'https://custom.example/', WARTEZEIT_MS: 120_000 });
+        });
+
+        const incompleteCustomSettings = {
+            'switched off': { useCustom: false, customUrl: 'https://custom.example/', customTimeMin: 2 },
+            'without a URL': { useCustom: true, customUrl: '', customTimeMin: 2 },
+            'without a wait time': { useCustom: true, customUrl: 'https://custom.example/' },
+        };
+        for (const [description, storage] of Object.entries(incompleteCustomSettings)) {
+            it(`uses the config file when the custom settings are ${description}`, async () => {
+                const { background } = startBackground({ storage });
+
+                assert.deepEqual(plain(await background.getActiveSettings()), TEST_CONFIG);
+            });
+        }
+
+        it('adds https:// to a config URL without scheme', async () => {
+            const { background } = startBackground({ config: { ...TEST_CONFIG, ZIEL_URL: 'target.example/' } });
+
+            assert.equal((await background.getActiveSettings()).ZIEL_URL, 'https://target.example/');
+        });
+
+        for (const url of ['http://target.example/', 'https://target.example/']) {
+            it(`keeps the config URL ${url} as it is`, async () => {
+                const { background } = startBackground({ config: { ...TEST_CONFIG, ZIEL_URL: url } });
+
+                assert.equal((await background.getActiveSettings()).ZIEL_URL, url);
+            });
+        }
+
+        const unusableConfigs = {
+            'is missing': null,
+            'is not valid JSON': '{ "ZIEL_URL": ',
+            'has no target URL': { WARTEZEIT_MS: 300_000 },
+        };
+        for (const [description, config] of Object.entries(unusableConfigs)) {
+            it(`returns null when the config file ${description}`, async () => {
+                const { background } = startBackground({ config });
+
+                assert.equal(await background.getActiveSettings(), null);
+            });
+        }
+
+        it('reads the config file that ships with the extension', async () => {
+            const { background } = startBackground({ config: JSON.parse(readExtensionFile('tab_restarter_config.json')) });
+
+            const settings = plain(await background.getActiveSettings());
+
+            assert.match(settings.ZIEL_URL, /^https:\/\//);
+            assert.ok(settings.WARTEZEIT_MS >= 60_000);
+        });
+    });
+
+    describe('kiosk redirect', () => {
+        it('opens the URL in a new tab, closes all other tabs and starts the timer of the new tab', async () => {
+            const { browser, background } = startBackground({ tabs: TWO_TABS });
+
+            background.forceSingleTabRedirect('https://next.example/');
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://next.example/' }]);
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_3: { delayInMinutes: 5 } });
+        });
+
+        it('closes tabs that are still open one second later', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+
+            background.forceSingleTabRedirect(TARGET_URL);
+            await settle();
+            browser.openTab('https://opened-meanwhile.example/');
+            await clock.tick(1000);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('closes nothing more one second later when only the new tab is open', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+
+            background.forceSingleTabRedirect(TARGET_URL);
+            await clock.tick(1000);
+
+            const closeRequests = browser.callsTo('tabs.remove').map(([tabIds]) => tabIds);
+            assert.deepEqual(closeRequests, [[1, 2]]);
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('ignores a second redirect that starts while the first one runs', async () => {
+            const { browser, background } = startBackground({ tabs: TWO_TABS });
+
+            background.forceSingleTabRedirect('https://first-target.example/');
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://first-target.example/' }]);
+        });
+
+        it('ignores further redirects until the check one second later and accepts them afterwards', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            background.forceSingleTabRedirect('https://first-target.example/');
+
+            await clock.tick(999);
+            background.forceSingleTabRedirect('https://ignored.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://first-target.example/' }]);
+
+            await clock.tick(1);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 4, url: 'https://second-target.example/' }]);
+        });
+
+        it('accepts the next redirect at once when no tab was open', async () => {
+            const { browser, background } = startBackground({ tabs: [] });
+
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await settle();
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: 'https://second-target.example/' }]);
+        });
+
+        it('accepts the next redirect after five seconds when the browser does not answer', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            browser.stallNextTabQuery();
+            background.forceSingleTabRedirect('https://first-target.example/');
+
+            await clock.tick(4999);
+            background.forceSingleTabRedirect('https://ignored.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+
+            await clock.tick(1);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+        });
+
+        it('keeps the open tabs and accepts the next redirect when the new tab cannot be opened', async () => {
+            const { browser, background } = startBackground({ tabs: TWO_TABS });
+            browser.failNextTabCreation('No current window.');
+
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+        });
+    });
+
+    describe('tab check', () => {
+        it('redirects to the target URL when more than one tab is open', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('cleans up the tabs as long as the switch was never stored', async () => {
+            const { browser, background } = startBackground({ tabs: TWO_TABS });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('starts the timer of the only open tab', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: ['https://start.example/'] });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 5 } });
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://start.example/' }]);
+        });
+
+        it('keeps the running timer of the only open tab', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: ['https://start.example/'], alarms: { timeout_1: { delayInMinutes: 2 } } });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 2 } });
+        });
+
+        it('does nothing when no tab is open', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: [] });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), []);
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('does nothing while the redirect is switched off', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: false }, tabs: TWO_TABS });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+        });
+
+        it('keeps the tabs when no settings are available', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS, config: null });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+        });
+
+        it('does nothing while a redirect is running', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: ['https://start.example/'] });
+            browser.stallNextTabQuery();
+            background.forceSingleTabRedirect(TARGET_URL);
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('cleans up the tabs when a tab is created', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+
+            await browser.chrome.tabs.onCreated.dispatch({ id: 2, url: TWO_TABS[1] });
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+    });
+
+    describe('tab timers', () => {
+        it('restarts the timer of a tab with the current wait time when its URL changes', async () => {
+            const { browser } = startBackground({ alarms: { timeout_7: { delayInMinutes: 2 } } });
+
+            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 5 } });
+        });
+
+        it('keeps the timer when a tab changes without a new URL', async () => {
+            const { browser } = startBackground({ alarms: { timeout_7: { delayInMinutes: 2 } } });
+
+            await browser.chrome.tabs.onUpdated.dispatch(7, { status: 'complete' }, { id: 7, url: 'https://start.example/' });
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 2 } });
+        });
+
+        it('sets the timer to at least one minute', async () => {
+            const { browser } = startBackground({ config: { ...TEST_CONFIG, WARTEZEIT_MS: 20_000 } });
+
+            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 1 } });
+        });
+
+        it('sets no timer when no settings are available', async () => {
+            const { browser } = startBackground({ config: null });
+
+            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('removes the timer of a closed tab', async () => {
+            const { browser } = startBackground({ alarms: { ...HEARTBEAT, timeout_7: { delayInMinutes: 5 }, timeout_8: { delayInMinutes: 5 } } });
+
+            await browser.chrome.tabs.onRemoved.dispatch(7, { windowId: 1, isWindowClosing: false });
+
+            assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_8: { delayInMinutes: 5 } });
+        });
+    });
+
+    describe('alarms', () => {
+        it('cleans up the tabs on every heartbeat', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS, alarms: HEARTBEAT });
+
+            await browser.fireAlarm('master_heartbeat');
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('opens the target URL in a single new tab when the timer of a tab runs out', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://stuck.example/'], alarms: { timeout_1: { delayInMinutes: 5 } } });
+
+            await browser.fireAlarm('timeout_1');
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_2: { delayInMinutes: 5 } });
+        });
+
+        it('ignores a timer that runs out while the redirect is switched off', async () => {
+            const { browser } = startBackground({ storage: { isActive: false }, tabs: ['https://stuck.example/'], alarms: { timeout_1: { delayInMinutes: 5 } } });
+
+            await browser.fireAlarm('timeout_1');
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://stuck.example/' }]);
+        });
+
+        it('keeps the tab when its timer runs out and no settings are available', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://stuck.example/'], alarms: { timeout_1: { delayInMinutes: 5 } }, config: null });
+
+            await browser.fireAlarm('timeout_1');
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://stuck.example/' }]);
+        });
+
+        it('ignores alarms with other names', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+
+            await browser.chrome.alarms.onAlarm.dispatch({ name: 'other', scheduledTime: 0 });
+
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+        });
+    });
+
+    describe('navigation errors', () => {
+        const pageError = { tabId: 1, frameId: 0, url: 'https://broken.example/', error: 'net::ERR_NAME_NOT_RESOLVED' };
+
+        it('opens the target URL in a single new tab when a page fails to load', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+        });
+
+        it('ignores errors in frames of a page', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...pageError, frameId: 3 });
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://broken.example/' }]);
+        });
+
+        it('ignores errors while the redirect is switched off', async () => {
+            const { browser } = startBackground({ storage: { isActive: false }, tabs: ['https://broken.example/'] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://broken.example/' }]);
+        });
+
+        it('keeps the tab when no settings are available', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'], config: null });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://broken.example/' }]);
+        });
+    });
+});

@@ -1,11 +1,11 @@
 using System;
-using System.Collections.Generic;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Providers;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
@@ -13,7 +13,7 @@ public sealed class NavigationService : INavigationHost
 {
     private INavigationFrame? _frame;
 
-    private readonly Dictionary<string, Type> _pages = new(StringComparer.Ordinal);
+    private readonly NavigationRouteProvider _routes = new();
 
     public void AttachFrame(Frame frame)
     {
@@ -27,17 +27,7 @@ public sealed class NavigationService : INavigationHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (_frame is null)
-        {
-            return false;
-        }
-
-        if (!_pages.TryGetValue(key, out var pageType))
-        {
-            return false;
-        }
-
-        if (_frame.Content?.GetType() == pageType)
+        if (_frame is null || !_routes.TryResolveTarget(key, _frame.Content?.GetType(), out var pageType))
         {
             return false;
         }
@@ -45,11 +35,5 @@ public sealed class NavigationService : INavigationHost
         return _frame.Navigate(pageType, parameter!, transitionInfo!);
     }
 
-    public void RegisterRoute(string key, Type pageType)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        ArgumentNullException.ThrowIfNull(pageType);
-
-        _pages.TryAdd(key, pageType);
-    }
+    public void RegisterRoute(string key, Type pageType) => _routes.RegisterRoute(key, pageType);
 }

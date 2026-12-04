@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Buffers;
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -17,7 +16,6 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
     private const int BufferSizeBytes = 8192;
     private const string DefaultUserAgentHeaderValue = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
     private const double PercentageMultiplier = 100.0;
-    private const int UpdateIntervalFrequencyDivider = 10;
     private const long UnknownContentLength = -1L;
     private const string UserAgentHeaderName = "User-Agent";
 
@@ -29,19 +27,24 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
 
     public const string HttpClientName = "eBRestarter.DownloadHandler";
 
+    private static readonly TimeSpan ProgressReportInterval = TimeSpan.FromMilliseconds(100);
+
     private readonly HttpClient? _httpClient;
     private readonly IHttpClientFactory? _httpClientFactory;
+    private readonly TimeProvider _timeProvider;
 
 
     [ActivatorUtilitiesConstructor]
-    public AdapterHttpClientDownloadHandler(IHttpClientFactory httpClientFactory)
+    public AdapterHttpClientDownloadHandler(IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
     {
         _httpClientFactory = httpClientFactory;
+        _timeProvider = timeProvider;
     }
 
-    public AdapterHttpClientDownloadHandler(HttpClient httpClient)
+    public AdapterHttpClientDownloadHandler(HttpClient httpClient, TimeProvider timeProvider)
     {
         _httpClient = httpClient;
+        _timeProvider = timeProvider;
 
         if (!_httpClient.DefaultRequestHeaders.Contains(UserAgentHeaderName))
         {
@@ -115,9 +118,8 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
                     long totalRead = 0;
                     int bytesRead;
 
-                    long startTimestamp = Stopwatch.GetTimestamp();
-                    long lastUpdateTicks = 0;
-                    long updateIntervalTicks = Stopwatch.Frequency / UpdateIntervalFrequencyDivider;
+                    long startTimestamp = _timeProvider.GetTimestamp();
+                    TimeSpan lastUpdate = TimeSpan.Zero;
 
                     while ((bytesRead = await contentStream.ReadAsync(buffer.AsMemory(0, BufferSizeBytes), cancel).ConfigureAwait(false)) > 0)
                     {
@@ -132,11 +134,11 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
 
                         if (canReportProgress && progress is not null)
                         {
-                            long currentTicks = Stopwatch.GetElapsedTime(startTimestamp).Ticks;
+                            TimeSpan elapsed = _timeProvider.GetElapsedTime(startTimestamp);
 
-                            if (currentTicks - lastUpdateTicks > updateIntervalTicks || totalRead == totalBytes)
+                            if (elapsed - lastUpdate > ProgressReportInterval || totalRead == totalBytes)
                             {
-                                lastUpdateTicks = currentTicks;
+                                lastUpdate = elapsed;
 
                                 var percentage = (double)totalRead / totalBytes * PercentageMultiplier;
 

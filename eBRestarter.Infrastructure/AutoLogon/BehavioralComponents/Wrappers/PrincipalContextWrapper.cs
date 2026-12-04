@@ -1,0 +1,13 @@
+using System.DirectoryServices.AccountManagement;
+
+namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+
+public sealed class PrincipalContextWrapper : IPrincipalContextWrapper
+{
+    public bool ValidateCredentials(ContextType contextType, string? domain, string username, string password)
+    {
+        using var context = new PrincipalContext(contextType, domain);
+
+        return context.ValidateCredentials(username, password);
+    }
+}

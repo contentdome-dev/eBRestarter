@@ -1,6 +1,6 @@
-using System;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Xaml.Interactivity;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Behaviors;
 
@@ -20,67 +20,10 @@ public sealed class TextBoxNumericOnlyBehavior : Behavior<TextBox>
 
     private static void OnTextChanging(TextBox sender, TextBoxTextChangingEventArgs args)
     {
-        string currentText = sender.Text;
-
-        if (string.IsNullOrEmpty(currentText))
+        if (NumericInputHelper.TryRemoveNonDigits(sender.Text, sender.SelectionStart, out string digits, out int caret))
         {
-            return;
+            sender.Text = digits;
+            sender.SelectionStart = caret;
         }
-
-        ReadOnlySpan<char> span = currentText.AsSpan();
-
-        if (!HasNonDigits(span))
-        {
-            return;
-        }
-
-        int originalSelectionStart = sender.SelectionStart;
-
-        string cleanText = RemoveNonDigits(span);
-
-        sender.Text = cleanText;
-        sender.SelectionStart = Math.Min(originalSelectionStart, cleanText.Length);
-    }
-
-    private static bool HasNonDigits(ReadOnlySpan<char> span)
-    {
-        foreach (char c in span)
-        {
-            if (!char.IsAsciiDigit(c))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static string RemoveNonDigits(ReadOnlySpan<char> source)
-    {
-        int digitCount = 0;
-        foreach (char c in source)
-        {
-            if (char.IsAsciiDigit(c))
-            {
-                digitCount++;
-            }
-        }
-
-        if (digitCount == 0)
-        {
-            return string.Empty;
-        }
-
-        return string.Create(digitCount, source, static (destination, span) =>
-        {
-            int index = 0;
-            foreach (char c in span)
-            {
-                if (char.IsAsciiDigit(c))
-                {
-                    destination[index++] = c;
-                }
-            }
-        });
     }
 }

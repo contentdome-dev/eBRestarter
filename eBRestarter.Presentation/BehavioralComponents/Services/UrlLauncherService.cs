@@ -1,14 +1,21 @@
-using System;
-using System.Diagnostics;
+using System.ComponentModel;
+
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
-namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
+namespace eBRestarter.Presentation.BehavioralComponents.Services;
 
-public sealed partial class UrlLauncherService(ILogger<UrlLauncherService> logger) : IUrlLauncher
+/// <summary>
+/// Opens web pages in the default browser. Only absolute http and https URLs reach the shell, so a link cannot
+/// start a program or open a local file.
+/// </summary>
+public sealed partial class UrlLauncherService(
+    IShellLauncher shellLauncher,
+    ILogger<UrlLauncherService> logger) : IUrlLauncher
 {
     private readonly ILogger<UrlLauncherService> _logger = logger;
+    private readonly IShellLauncher _shellLauncher = shellLauncher;
 
     public bool OpenUrl(string url)
     {
@@ -21,10 +28,10 @@ public sealed partial class UrlLauncherService(ILogger<UrlLauncherService> logge
 
         try
         {
-            using var _ = Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true });
+            _shellLauncher.Open(target.AbsoluteUri);
             return true;
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
             LogOpenFailed(exception);
             return false;

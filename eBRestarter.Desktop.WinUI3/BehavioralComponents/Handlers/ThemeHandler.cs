@@ -1,5 +1,3 @@
-using System;
-
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 
@@ -7,6 +5,7 @@ using Microsoft.UI.Xaml;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
@@ -50,14 +49,5 @@ public sealed class ThemeHandler(
         CurrentTheme = theme;
     }
 
-    public void SetTheme(string themeName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(themeName);
-
-        AppTheme parsedTheme = Enum.TryParse<AppTheme>(themeName, true, out var result)
-            ? result
-            : AppTheme.Light;
-
-        SetTheme(parsedTheme);
-    }
+    public void SetTheme(string themeName) => SetTheme(AppThemeHelper.ParseThemeName(themeName));
 }

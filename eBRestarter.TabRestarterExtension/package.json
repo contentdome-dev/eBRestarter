@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "description": "Development tooling for the Tab Restarter browser extension: unit tests and mutation tests. Nothing here is shipped with the extension.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=10000 \"tests/**/*.test.js\"",
+    "test:mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1"
+  }
+}

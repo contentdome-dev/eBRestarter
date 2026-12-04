@@ -47,6 +47,11 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     public static TheoryData<Type, Type, ServiceLifetime> ExpectedTypeRegistrations => new()
     {
         { typeof(IProcessWrapper), typeof(ProcessWrapper), ServiceLifetime.Singleton },
+        { typeof(IWmiQueryWrapper), typeof(WmiQueryWrapper), ServiceLifetime.Singleton },
+        { typeof(IEnvironmentExitWrapper), typeof(EnvironmentExitWrapper), ServiceLifetime.Singleton },
+        { typeof(IWinTrustWrapper), typeof(WinTrustWrapper), ServiceLifetime.Singleton },
+        { typeof(IPrincipalContextWrapper), typeof(PrincipalContextWrapper), ServiceLifetime.Singleton },
+        { typeof(ILsaSecretWrapper), typeof(LsaSecretWrapper), ServiceLifetime.Singleton },
         { typeof(IOutboundPortOsProcessControl), typeof(AdapterWindowsProcessControlWrapper), ServiceLifetime.Singleton },
         { typeof(IOutboundPortFileSystem), typeof(AdapterWindowsFileSystem), ServiceLifetime.Singleton },
         { typeof(IOutboundPortApplicationLifetime), typeof(AdapterWindowsApplicationLifetimeHandler), ServiceLifetime.Singleton },

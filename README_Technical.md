@@ -23,12 +23,13 @@ The solution follows **Ports and Adapters (Hexagonal Architecture)**. The depend
 graph LR
     subgraph Desktop [eBRestarter.Desktop.WinUI3 - composition root and views]
         Views[XAML views, converters]
-        UiServices[UI services: dialogs, navigation, dispatcher, localization]
+        UiServices[WinUI parts of the UI services: dialogs, navigation, dispatcher, resources]
     end
 
     subgraph Presentation [eBRestarter.Presentation - no WinUI dependency]
         ViewModels[ViewModels]
         UiContracts[UI service contracts]
+        UiLogic[Framework-free UI logic: dialog queue, localization cache, display helpers]
     end
 
     subgraph Core [eBRestarter.Core]
@@ -46,6 +47,7 @@ graph LR
 
     Views --> ViewModels
     UiServices -. implements .-> UiContracts
+    UiServices --> UiLogic
     ViewModels --> InboundPorts
     ViewModels --> UseCases
     UseCases -. services implement .-> InboundPorts
@@ -59,8 +61,8 @@ graph LR
 | `eBRestarter.Core/Domain` | Immutable settings snapshots (`AppConfig`, `BrowserSettings`, `ComputerRestartSettings`, `GeneralSettings`) and domain rules (username policy, cleanup schedule). No dependencies. |
 | `eBRestarter.Core/Application` | Use cases and application services (restarter cycle, cleanup, computer restart, API account, browser catalog, settings store). The ViewModels reach the services through inbound ports (`IInboundPort*`) and inject the use cases directly; everything the application needs from outside goes through outbound ports (`IOutboundPort*`). It never accesses processes, files or the registry directly. |
 | `eBRestarter.Infrastructure` | Adapters for the outbound ports: browsers, processes, registry, file system, settings file, eBesucher API, GitHub update, FluentValidation. Also the DI registrations of core and infrastructure. |
-| `eBRestarter.Presentation` | ViewModels and the contracts of the UI services (`IDialogService`, `IUiDispatcher`, `ILocalizationProvider` ...). Targets plain `net11.0` without WinUI, so ViewModels are unit-testable. |
-| `eBRestarter.Desktop.WinUI3` | XAML views and the WinUI implementations of the UI services. `App.xaml.cs` and `BehavioralComponents/Extensions/DependencyInjection/` form the composition root, the only place that references the infrastructure. |
+| `eBRestarter.Presentation` | ViewModels, the contracts of the UI services (`IDialogService`, `IUiDispatcher`, `ILocalizationProvider` ...) and every part of the UI that does not need WinUI: the dialog queue, the localization cache, the URL launcher, the navigation routes and helpers for formatting and display. Targets plain `net11.0` without WinUI, so all of it is unit- and mutation-tested. |
+| `eBRestarter.Desktop.WinUI3` | XAML views and the WinUI parts of the UI services, which call into the presentation and keep only the WinUI and Windows calls (for example the resource map and the shell launch in `BehavioralComponents/Wrappers`). `App.xaml.cs` and `BehavioralComponents/Extensions/DependencyInjection/` form the composition root, the only place that references the infrastructure. |
 
 ### Folder structure: feature slices with classification
 
@@ -74,7 +76,7 @@ The structure combines two axes:
 | Domain (no slices) | `ValueObjects`, `Services`, `Policies`, `Validators` |
 | Application | `UseCases`, `Ports/Inbound`, `Ports/Outbound`, `BehavioralComponents/{Services,Handlers,Providers,Extensions}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}`, `Attributes` |
 | Infrastructure | `Adapters/Outbound`, `BehavioralComponents/{Clients,Services,Serialization,Validators,Wrappers,...}`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
-| Presentation (no slices) | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers}/Interfaces`, `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
+| Presentation (no slices) | `UIStateComponents/ViewModels/{Pages,Dialogs,Components}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers}` (each with `Interfaces`), `ObjectArchetypes/{DTOs,Enums,Models,Constants}` |
 | Desktop.WinUI3 (no slices) | `VisualUIComponents/{Pages,Dialogs,Controls,Windows,Converters}`, `BehavioralComponents/{Services,Handlers,Providers,Helpers,Wrappers,Behaviors,Extensions}` |
 
 Example: `Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowser.cs` is implemented by `Infrastructure/Browsers/Adapters/Outbound/AdapterChromeBrowserWrapper.cs`; `Core/Application/Cleanup/UseCases/DeleteBrowserContentUseCase.cs` returns `Cleanup/ObjectArchetypes/DTOs/DeleteBrowserContentResult`.
@@ -330,7 +332,7 @@ On GitHub the link shows the source; to view the page, open the file locally in 
 - **Hosting:** `Microsoft.Extensions.Hosting` (dependency injection, logging), Serilog file sink
 - **Validation:** FluentValidation behind the `IOutboundPortApplicationValidator` port
 - **HTTP:** `IHttpClientFactory` with the standard resilience pipeline; RestSharp for the eBesucher API and the GitHub update check
-- **Testing:** xUnit v3, NSubstitute, Shouldly, `FakeTimeProvider`, WireMock.Net, ArchUnitNET, Stryker.NET (mutation testing)
+- **Testing:** xUnit v3, NSubstitute, Shouldly, `FakeTimeProvider`, WireMock.Net, ArchUnitNET, Stryker.NET (mutation testing); for the browser extension the Node.js test runner and StrykerJS
 - **Build:** Central Package Management (`Directory.Packages.props`), shared settings in `Directory.Build.props`, lock files, GitHub Actions (`build.yml`, `security.yml`)
 
 ## Getting Started (Developers)
@@ -364,7 +366,7 @@ The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutati
 
 - **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on no other layer, the application depends neither on the infrastructure nor on the UI and does not use `Process`, `File`, `Directory` or `Registry`, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. Composition tests build the DI container of the application and the infrastructure with `ValidateOnBuild` and check the dependencies of every ViewModel.
 - **License tests** (`ArchitectureTests/LicenseNoticeTests.cs`) check that every shipped package in the lock file and every browser logo is listed, that the license texts exist and that the copyright in the app matches `NOTICE`. They do not check the .NET version, see [After a package or .NET update](#after-a-package-or-net-update).
-- **ViewModel tests** run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
+- **ViewModel tests** and the tests of the other UI logic run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
 - Tests of time-based logic use `FakeTimeProvider`, and the restarter cycle is tested with substituted phase handlers.
 - **Mutation tests** (`MutationTests/`) close the gaps that mutation testing found (see below). They are ordinary tests and run together with all others.
 
@@ -381,9 +383,23 @@ The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutati
 - The HTML reports are written to `eBRestarter.XUnit.Test/TestResults/Mutation/<project>/reports/`. A run of all four projects takes several minutes; `-Project` and `-Since` make it shorter.
 - The settings are in `MutationTests/stryker-config.json`. Stryker uses the Microsoft Testing Platform runner (`mtp`), because the default VSTest runner cannot capture the coverage of xUnit v3 tests; Stryker still marks this runner as preview. Calls to logging methods, checks of the log level (`IsEnabled`) and `ConfigureAwait` are not mutated, and the architecture tests are skipped because they cannot notice a changed behavior.
 - Stryker only mutates projects that the test project references directly. That is why the test project also references the domain and the application.
-- The WinUI project is not mutated, because the tests cannot load WinUI. Some classes are excluded in `mutate` as well: their tests would have to reach the real system (the Windows calls of the automatic logon, credential check, starting and closing processes, exiting the app, copying the extension to `%AppData%`), their mutants crash the test host (signature check), or they have no mutant that a test can notice. Where possible, only a thin wrapper around the Windows calls is excluded and the adapter with its decisions is tested, as for the automatic logon (`WindowsLogonSettingsWrapper`).
-- Mutated code only runs inside the tests. These replace the ports for restarting, closing programs and logging on with substitutes, write only to temporary folders and to registry keys with random names, and post `WM_CLOSE` only to a hidden window owned by the test (`MessageOnlyWindow`).
+- The WinUI project is not mutated, because the tests cannot load WinUI. Its logic lives in the presentation and is mutated there, so only XAML, wiring and WinUI calls remain in it.
+- Four thin wrappers are excluded in `mutate`, because they only contain a Windows call that a test must not make or whose mutants crash the test host: the credential check (`PrincipalContextWrapper`), exiting the app (`EnvironmentExitWrapper`), the signature check (`WinTrustWrapper`) and the LSA secret of the automatic logon (`LsaSecretWrapper`). The decisions around these calls stay in the adapters and are tested.
+- Mutated code only runs inside the tests. These replace the ports for restarting, closing programs and logging on with substitutes, write only to temporary folders and to registry keys with random names, post `WM_CLOSE` only to a hidden window owned by the test (`MessageOnlyWindow`), and start and end only their own `cmd.exe` and `ping.exe` processes.
 - Stryker replaces assemblies in the output folder of the test project. At the end, the script puts the original assemblies back and builds the test project again.
+
+#### Tests of the Tab Restarter extension
+
+The browser extension has its own tests in `eBRestarter.TabRestarterExtension/tests/`. They run the unchanged scripts with Node.js (22.18, or 24.11 and later) in an isolated context with fakes for the browser API (`chrome.*`), `fetch`, timers and the DOM. Mutation testing uses [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/):
+
+```powershell
+cd eBRestarter.TabRestarterExtension
+npm test                # unit tests; they need no packages
+npm install             # once, for the mutation tests (development only)
+npm run test:mutation   # report in TestResults/mutation/
+```
+
+None of these files is part of the extension that the browser loads.
 
 ### Updating the architecture documentation
 

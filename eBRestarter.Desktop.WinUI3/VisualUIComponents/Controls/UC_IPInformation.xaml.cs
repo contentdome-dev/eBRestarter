@@ -10,10 +10,6 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 /// </summary>
 public sealed partial class UC_IPInformation : UserControl
 {
-    private const string HiddenValueMask = "••••••••";
-    private const string HideGlyph = "";
-    private const string ShowGlyph = "";
-
     public static readonly DependencyProperty AreDetailsVisibleProperty =
         DependencyProperty.Register(
             nameof(AreDetailsVisible),
@@ -35,12 +31,6 @@ public sealed partial class UC_IPInformation : UserControl
     }
 
     public ViewModelGeneralOverview ViewModelGeneralOverview { get; }
-
-    public static string DetailsButtonLabel(bool areDetailsVisible, string showText, string hideText) => areDetailsVisible ? hideText : showText;
-
-    public static string DetailsGlyph(bool areDetailsVisible) => areDetailsVisible ? HideGlyph : ShowGlyph;
-
-    public static string MaskUnless(string? value, bool isVisible) => isVisible ? value ?? string.Empty : HiddenValueMask;
 
     private void DetailsButton_Click(object sender, RoutedEventArgs eventArgs) => AreDetailsVisible = !AreDetailsVisible;
 }
