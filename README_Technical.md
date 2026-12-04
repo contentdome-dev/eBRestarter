@@ -167,9 +167,9 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 </details>
 
 <details>
-<summary><b>Personal data</b> (9)</summary>
+<summary><b>Personal data</b> (10)</summary>
 
-9 types with personal data, processed by 6 use cases.
+10 types with personal data, processed by 6 use cases.
 
 | Type | Fields | Use Cases | Stored in | Possible recipients |
 |---|---|---|---|---|
@@ -177,6 +177,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | [`ApiRequest`](eBRestarter.Infrastructure/Api/ObjectArchetypes/Models/ApiRequest.cs#L5) – only requests for points and the login check contain the eBesucher user name and API key; update checks on GitHub and IP requests do not | Name: `Username`; Credentials: `Password` | `EVisitorAccountService`, `ManageApplicationUpdatesUseCase` | – | eBesucher, GitHub Releases |
 | [`AppConfig`](eBRestarter.Core/Domain/ValueObjects/AppConfig.cs#L10) – eBesucher user name of the surf account, stored in the settings file | Name: `Username` | `RestarterCycleService`, `SettingsStoreService` | – | – |
 | [`AutoLogonCredentials`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/AutoLogonCredentials.cs#L3) – Windows account from the auto-logon dialog | Name: `Username`; Credentials: `Password` | – | – | – |
+| [`AutoLogonDialogLayout`](eBRestarter.Presentation/ObjectArchetypes/DTOs/Presentation/AutoLogonDialogLayout.cs#L12) | Name: `Username` | – | – | – |
 | [`ConfigureAutoLogonRequest`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/ConfigureAutoLogonRequest.cs#L3) – Windows account for the automatic logon, stored in the registry; Windows stores the password as an LSA secret | Name: `Username`; Credentials: `Password` | `ConfigureAutoLogonUseCase` | – | – |
 | [`GeneralSettings`](eBRestarter.Core/Domain/ValueObjects/GeneralSettings.cs#L8) – eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI) | – | `SettingsStoreService` | – | – |
 | [`IpInfoData`](eBRestarter.Core/Application/Api/ObjectArchetypes/DTOs/IpInfoData.cs#L3) | Network data: `IpAddress` | `EVisitorAccountService` | – | eBesucher |
@@ -210,7 +211,7 @@ Detected from field names (`Email`, `PhoneNumber`, `UserId` …) and base types 
 | [`IOutboundPortBrowserExtensionDeployment`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserExtensionDeployment.cs#L3) | Outbound | Browsers | `AdapterWindowsBrowserExtensionDeploymentProvider` | File system |
 | [`IOutboundPortBrowserExtensionPathProvider`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserExtensionPathProvider.cs#L3) | Outbound | Browsers | `AdapterWindowsBrowserExtensionDeploymentProvider` | File system |
 | [`IOutboundPortBrowserFactory`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortBrowserFactory.cs#L5) | Outbound | Browsers | `AdapterBrowserFactory` | – |
-| [`IOutboundPortExecutableSignatureVerifier`](eBRestarter.Core/Application/Platform/Ports/Outbound/IOutboundPortExecutableSignatureVerifier.cs#L3) | Outbound | Browsers | `AdapterWindowsAuthenticodeVerifier` | Operating system |
+| [`IOutboundPortExecutableSignatureVerifier`](eBRestarter.Core/Application/Platform/Ports/Outbound/IOutboundPortExecutableSignatureVerifier.cs#L3) | Outbound | Browsers | `AdapterWindowsAuthenticodeVerifier` | – |
 | [`IOutboundPortFileSystem`](eBRestarter.Core/Application/Platform/Ports/Outbound/IOutboundPortFileSystem.cs#L3) | Outbound | Browsers | `AdapterWindowsFileSystem` | File system |
 | [`IOutboundPortHttpDownload`](eBRestarter.Core/Application/Platform/Ports/Outbound/IOutboundPortHttpDownload.cs#L5) | Outbound | Browsers | `AdapterHttpClientDownloadHandler` | HTTP / web APIs, File system |
 | [`IOutboundPortTabRestarterConfigRepository`](eBRestarter.Core/Application/Browsers/Ports/Outbound/IOutboundPortTabRestarterConfigRepository.cs#L8) | Outbound | Browsers | `AdapterTabRestarterConfigRepository` | – |
@@ -273,9 +274,9 @@ flowchart LR
 |---|---|---|---|
 | [eBRestarter.Domain](eBRestarter.Core/Domain/eBRestarter.Domain.csproj) | Domain | net11.0 | 9 |
 | [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 133 |
-| [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 61 |
-| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 43 |
-| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 67 |
+| [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 60 |
+| [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 66 |
+| [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 77 |
 | [eBRestarter.XUnit.Test](eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj) | Tests | net11.0-windows10.0.26100.0 | 0 |
 | [eBRestarter.Benchmarks](eBRestarter.Benchmarks/eBRestarter.Benchmarks.csproj) | Tooling | net11.0-windows10.0.26100.0 | 0 |
 
@@ -283,17 +284,17 @@ flowchart LR
 
 ### Dependency rules
 
-All 388 checked dependencies between layers point inwards.
+All 390 checked dependencies between layers point inwards.
 
 <details>
 <summary>Type references between layers (row uses column). Bold: violations. Asterisk: forbidden direction used only in the composition root or as an accepted dependency.</summary>
 
 | | Inbound adapters | Application | Domain | Outbound adapters |
 |---|---:|---:|---:|---:|
-| **Inbound adapters** | 230 | 133 | 9 | · |
+| **Inbound adapters** | 266 | 134 | 9 | · |
 | **Application** | · | 200 | 8 | · |
 | **Domain** | · | · | 5 | · |
-| **Outbound adapters** | · | 227 | 11 | 108 |
+| **Outbound adapters** | · | 228 | 11 | 130 |
 
 </details>
 
@@ -304,15 +305,15 @@ Instability by layer: Inbound adapters 0.61 · Outbound adapters 1.00 · Applica
 
 Use cases with a test file: 18 of 19.
 
-Since 2026-11-28: Use Cases 20 → 19, Adapters 52 → 53, use cases without a test file 8 → 1, open entry points 17 → 18.
+Since 2026-11-28: Use Cases 20 → 19, Adapters 52 → 53, use cases without a test file 8 → 1, open entry points 17 → 18, types with personal data 9 → 10.
 
 | Project | Layer | Types | Ca | Ce | Instability | Abstractness |
 |---|---|---:|---:|---:|---:|---:|
 | eBRestarter.Domain | Domain | 9 | 16 | 0 | 0.00 | 0.22 |
-| eBRestarter.Application | Application | 122 | 70 | 6 | 0.08 | 0.37 |
-| eBRestarter.Desktop.WinUI3 | Inbound adapters | 61 | 0 | 39 | 1.00 | 0.07 |
-| eBRestarter.Presentation | Inbound adapters | 40 | 37 | 19 | 0.34 | 0.30 |
-| eBRestarter.Infrastructure | Outbound adapters | 65 | 0 | 47 | 1.00 | 0.11 |
+| eBRestarter.Application | Application | 122 | 71 | 6 | 0.08 | 0.37 |
+| eBRestarter.Desktop.WinUI3 | Inbound adapters | 60 | 0 | 43 | 1.00 | 0.07 |
+| eBRestarter.Presentation | Inbound adapters | 62 | 42 | 22 | 0.34 | 0.26 |
+| eBRestarter.Infrastructure | Outbound adapters | 75 | 0 | 47 | 1.00 | 0.16 |
 
 After Robert C. Martin, counted by types: Ca are the types of other projects using a type of the project, Ce the types of the project using a type of another project. Instability is Ce / (Ca + Ce), from 0 (only used) to 1 (only uses); abstractness the share of interfaces and abstract classes. A domain of entities is stable and concrete – intended in a hexagonal architecture.
 
