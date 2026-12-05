@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="980" height="546" viewBox="0 0 980 546" role="img" aria-label="Hexagon of eBRestarter: inbound adapters, application, domain, ports and outbound adapters" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="980" height="598" viewBox="0 0 980 598" role="img" aria-label="Hexagon of eBRestarter: inbound adapters, application, domain, ports and outbound adapters" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
 <title>Hexagon of eBRestarter: inbound adapters, application, domain, ports and outbound adapters</title>
 <defs><marker id="hx-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9b998f"/></marker></defs>
-<rect x="0.5" y="0.5" width="979" height="545" rx="12" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="979" height="597" rx="12" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
 <rect x="831.1" y="26" width="124.9" height="26" rx="13" fill="#3cc43c" stroke="#3cc43c" stroke-width="1" fill-opacity="0.1"/>
 <text x="893.5" y="43" font-size="12" fill="#3cc43c" font-weight="600" text-anchor="middle">✓ Rules satisfied</text>
 <text x="24" y="46" font-size="22" fill="#f0efec" font-weight="650">eBRestarter</text>
-<text x="24" y="68" font-size="13" fill="#c3c2b7">Hexagonal architecture · 5 projects · 348 types · 8 features</text>
+<text x="24" y="68" font-size="13" fill="#c3c2b7">Hexagonal architecture · 5 projects · 354 types · 8 features</text>
 <text x="24" y="92" font-size="11" fill="#9b998f" font-weight="600" letter-spacing="0.8">INBOUND SIDE</text>
 <text x="956" y="92" font-size="11" fill="#9b998f" font-weight="600" text-anchor="end" letter-spacing="0.8">OUTBOUND SIDE</text>
 <path d="M490,100 L651.1,193 L651.1,379 L490,472 L328.9,379 L328.9,193 Z" fill="#d95926" stroke="#d95926" stroke-width="2" fill-opacity="0.2"/>
@@ -17,7 +17,7 @@
 <text x="490" y="276" font-size="13" fill="#f0efec" text-anchor="middle">3 domain services</text>
 <text x="490" y="320" font-size="11" fill="#c3c2b7" text-anchor="middle">AppConfig,</text>
 <text x="490" y="335" font-size="11" fill="#c3c2b7" text-anchor="middle">BrowserSettings +2</text>
-<text x="490" y="400" font-size="12" fill="#c3c2b7" font-weight="600" text-anchor="middle">143 types</text>
+<text x="490" y="400" font-size="12" fill="#c3c2b7" font-weight="600" text-anchor="middle">145 types</text>
 <rect x="322.9" y="241" width="12" height="12" rx="2" fill="#c98500" stroke="#171716" stroke-width="2"/>
 <rect x="322.9" y="264.6" width="12" height="12" rx="2" fill="#c98500" stroke="#171716" stroke-width="2"/>
 <rect x="322.9" y="288.2" width="12" height="12" rx="2" fill="#c98500" stroke="#171716" stroke-width="2"/>
@@ -39,7 +39,7 @@
 <text x="40" y="244.5" font-size="14" fill="#f0efec" font-weight="650">Desktop users</text>
 <text x="40" y="262.5" font-size="12" fill="#c3c2b7">Desktop.WinUI3, Presentation</text>
 <text x="40" y="279.5" font-size="12" fill="#9b998f">WinUI 3 · 17 ViewModels</text>
-<text x="40" y="296.5" font-size="12" fill="#9b998f">2 adapters</text>
+<text x="40" y="296.5" font-size="12" fill="#9b998f">3 adapters</text>
 <rect x="40" y="304.5" width="43.4" height="18" rx="9" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
 <text x="47" y="317.5" font-size="11" fill="#c3c2b7">About</text>
 <rect x="89.4" y="304.5" width="72.6" height="18" rx="9" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
@@ -47,7 +47,7 @@
 <rect x="40" y="326.5" width="121.6" height="18" rx="9" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
 <text x="47" y="339.5" font-size="11" fill="#c3c2b7">BrowserAddonStatus</text>
 <rect x="167.6" y="326.5" width="32.4" height="18" rx="9" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
-<text x="174.6" y="339.5" font-size="11" fill="#c3c2b7">+16</text>
+<text x="174.6" y="339.5" font-size="11" fill="#c3c2b7">+17</text>
 <rect x="742" y="238.5" width="214" height="95" rx="10" fill="#1e1e1c" stroke="#2a2a27" stroke-width="1"/>
 <rect x="742" y="248.5" width="4" height="75" rx="2" fill="#d55181"/>
 <text x="758" y="261.5" font-size="14" fill="#f0efec" font-weight="650">Infrastructure</text>
@@ -64,15 +64,18 @@
 <text x="921.9" y="322.5" font-size="11" fill="#c3c2b7">+2</text>
 <path d="M238,286 C283.5,286 283.5,317.8 320.9,317.8" fill="none" stroke="#9b998f" stroke-width="1.5" marker-end="url(#hx-arrow)"/>
 <path d="M659.1,317.8 C700.5,317.8 700.5,286 734,286" fill="none" stroke="#9b998f" stroke-width="1.5" marker-end="url(#hx-arrow)"/>
-<rect x="24" y="511" width="10" height="10" rx="2" fill="#3987e5"/>
-<text x="40" y="520" font-size="12" fill="#c3c2b7">Inbound adapters</text>
-<rect x="158.5" y="511" width="10" height="10" rx="2" fill="#d95926"/>
-<text x="174.5" y="520" font-size="12" fill="#c3c2b7">Application</text>
-<rect x="258" y="511" width="10" height="10" rx="2" fill="#199e70"/>
-<text x="274" y="520" font-size="12" fill="#c3c2b7">Domain</text>
-<rect x="337.3" y="511" width="10" height="10" rx="2" fill="#c98500"/>
-<text x="353.3" y="520" font-size="12" fill="#c3c2b7">Ports</text>
-<rect x="405.1" y="511" width="10" height="10" rx="2" fill="#d55181"/>
-<text x="421.1" y="520" font-size="12" fill="#c3c2b7">Outbound adapters</text>
-<text x="956" y="520" font-size="11" fill="#9b998f" text-anchor="end">ArchitectureAtlas</text>
+<text x="24" y="506" font-size="11" fill="#9b998f" font-weight="600">HOSTS · wire up core and adapters; only they know every layer</text>
+<rect x="24" y="516" width="114.5" height="24" rx="12" fill="#1e1e1c" stroke="#3b3b37" stroke-width="1"/>
+<text x="34" y="532" font-size="12" fill="#c3c2b7" font-weight="600">Desktop.WinUI3</text>
+<rect x="24" y="563" width="10" height="10" rx="2" fill="#3987e5"/>
+<text x="40" y="572" font-size="12" fill="#c3c2b7">Inbound adapters</text>
+<rect x="158.5" y="563" width="10" height="10" rx="2" fill="#d95926"/>
+<text x="174.5" y="572" font-size="12" fill="#c3c2b7">Application</text>
+<rect x="258" y="563" width="10" height="10" rx="2" fill="#199e70"/>
+<text x="274" y="572" font-size="12" fill="#c3c2b7">Domain</text>
+<rect x="337.3" y="563" width="10" height="10" rx="2" fill="#c98500"/>
+<text x="353.3" y="572" font-size="12" fill="#c3c2b7">Ports</text>
+<rect x="405.1" y="563" width="10" height="10" rx="2" fill="#d55181"/>
+<text x="421.1" y="572" font-size="12" fill="#c3c2b7">Outbound adapters</text>
+<text x="956" y="572" font-size="11" fill="#9b998f" text-anchor="end">ArchitectureAtlas</text>
 </svg>

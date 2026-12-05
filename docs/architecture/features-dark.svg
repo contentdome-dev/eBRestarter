@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="980" height="983" viewBox="0 0 980 983" role="img" aria-label="Ports and adapters of eBRestarter by feature" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="980" height="1034" viewBox="0 0 980 1034" role="img" aria-label="Ports and adapters of eBRestarter by feature" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
 <title>Ports and adapters of eBRestarter by feature</title>
-<rect x="0.5" y="0.5" width="979" height="982" rx="12" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="979" height="1033" rx="12" fill="#171716" stroke="#2a2a27" stroke-width="1"/>
 <text x="24" y="42" font-size="18" fill="#f0efec" font-weight="650">eBRestarter · Ports &amp; adapters by feature</text>
 <rect x="24" y="68" width="8" height="8" rx="2" fill="#9b998f"/>
 <text x="38" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Feature</text>
 <rect x="146.9" y="68" width="8" height="8" rx="2" fill="#3987e5"/>
 <text x="160.9" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Inbound adapters</text>
-<rect x="284.1" y="68" width="8" height="8" rx="2" fill="#d95926"/>
-<text x="298.1" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Use Cases</text>
-<rect x="471.5" y="68" width="8" height="8" rx="2" fill="#c98500"/>
-<text x="485.5" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Outbound ports</text>
-<rect x="651.6" y="68" width="8" height="8" rx="2" fill="#d55181"/>
-<text x="665.6" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Outbound adapters</text>
+<rect x="319.5" y="68" width="8" height="8" rx="2" fill="#d95926"/>
+<text x="333.5" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Use Cases</text>
+<rect x="493.2" y="68" width="8" height="8" rx="2" fill="#c98500"/>
+<text x="507.2" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Outbound ports</text>
+<rect x="666.8" y="68" width="8" height="8" rx="2" fill="#d55181"/>
+<text x="680.8" y="76" font-size="12" fill="#c3c2b7" font-weight="600">Outbound adapters</text>
 <rect x="840.5" y="68" width="8" height="8" rx="2" fill="#77756e"/>
 <text x="854.5" y="76" font-size="12" fill="#c3c2b7" font-weight="600">External</text>
 <path d="M24,88 H956" fill="none" stroke="#2a2a27" stroke-width="1"/>
@@ -19,142 +19,150 @@
 <text x="24" y="127" font-size="12" fill="#9b998f">1 use case</text>
 <text x="24" y="144" font-size="12" fill="#9b998f">3 ports</text>
 <text x="146.9" y="110" font-size="11.5" fill="#9b998f">–</text>
-<text x="284.1" y="110" font-size="11.5" fill="#c3c2b7">ConfigureAutoLogon</text>
-<text x="471.5" y="110" font-size="11.5" fill="#c3c2b7">ActiveDirectoryProvider</text>
-<text x="471.5" y="127" font-size="11.5" fill="#c3c2b7">CredentialValidationProvider</text>
-<text x="471.5" y="144" font-size="11.5" fill="#c3c2b7">OsAutoLogonRepository</text>
-<text x="651.6" y="110" font-size="11.5" fill="#c3c2b7">WindowsActiveDirectory</text>
-<text x="661.6" y="127" font-size="11.5" fill="#c3c2b7">Provider</text>
-<text x="651.6" y="144" font-size="11.5" fill="#c3c2b7">WindowsAutoLogonRepository</text>
-<text x="651.6" y="161" font-size="11.5" fill="#c3c2b7">WindowsCredentialValidation</text>
-<text x="661.6" y="178" font-size="11.5" fill="#c3c2b7">Provider</text>
+<text x="319.5" y="110" font-size="11.5" fill="#c3c2b7">ConfigureAutoLogon</text>
+<text x="493.2" y="110" font-size="11.5" fill="#c3c2b7">ActiveDirectoryProvider</text>
+<text x="493.2" y="127" font-size="11.5" fill="#c3c2b7">CredentialValidationProvider</text>
+<text x="493.2" y="144" font-size="11.5" fill="#c3c2b7">OsAutoLogonRepository</text>
+<text x="666.8" y="110" font-size="11.5" fill="#c3c2b7">WindowsActiveDirectory</text>
+<text x="676.8" y="127" font-size="11.5" fill="#c3c2b7">Provider</text>
+<text x="666.8" y="144" font-size="11.5" fill="#c3c2b7">WindowsAutoLogon</text>
+<text x="676.8" y="161" font-size="11.5" fill="#c3c2b7">Repository</text>
+<text x="666.8" y="178" font-size="11.5" fill="#c3c2b7">WindowsCredentialValidation</text>
+<text x="676.8" y="195" font-size="11.5" fill="#c3c2b7">Provider</text>
 <text x="840.5" y="110" font-size="12" fill="#9b998f">–</text>
-<rect x="16" y="193" width="948" height="105" rx="6" fill="#1e1e1c"/>
-<text x="24" y="215" font-size="13" fill="#f0efec" font-weight="650">Browsers</text>
-<text x="24" y="232" font-size="12" fill="#9b998f">4 use cases</text>
-<text x="24" y="249" font-size="12" fill="#9b998f">9 ports</text>
-<text x="146.9" y="215" font-size="11.5" fill="#c3c2b7">BrowserAddonStatus</text>
-<text x="146.9" y="232" font-size="11.5" fill="#c3c2b7">BrowserItem</text>
-<text x="146.9" y="249" font-size="11.5" fill="#c3c2b7">DeleteBrowserContent</text>
-<text x="146.9" y="266" font-size="11.5" fill="#c3c2b7">InstallAddOn</text>
-<text x="146.9" y="283" font-size="11.5" fill="#9b998f">+4 more</text>
-<text x="284.1" y="215" font-size="11.5" fill="#c3c2b7">BrowserCatalogService</text>
-<text x="284.1" y="232" font-size="11.5" fill="#c3c2b7">DownloadBrowser</text>
-<text x="284.1" y="249" font-size="11.5" fill="#c3c2b7">TabRestarterExtensionService</text>
-<text x="284.1" y="266" font-size="11.5" fill="#c3c2b7">ToggleEdgeStartupBoost</text>
-<text x="471.5" y="215" font-size="11.5" fill="#c3c2b7">BrowserConfigRepository</text>
-<text x="471.5" y="232" font-size="11.5" fill="#c3c2b7">BrowserDiscoveryProvider</text>
-<text x="471.5" y="249" font-size="11.5" fill="#c3c2b7">BrowserExtensionDeployment</text>
-<text x="471.5" y="266" font-size="11.5" fill="#c3c2b7">BrowserExtensionPathProvider</text>
-<text x="471.5" y="283" font-size="11.5" fill="#9b998f">+5 more</text>
-<text x="651.6" y="215" font-size="11.5" fill="#c3c2b7">BrowserFactory</text>
-<text x="651.6" y="232" font-size="11.5" fill="#c3c2b7">HttpClientDownloadHandler</text>
-<text x="651.6" y="249" font-size="11.5" fill="#c3c2b7">TabRestarterConfigRepository</text>
-<text x="651.6" y="266" font-size="11.5" fill="#c3c2b7">WindowsAuthenticodeVerifier</text>
-<text x="651.6" y="283" font-size="11.5" fill="#9b998f">+4 more</text>
-<text x="840.5" y="215" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
-<text x="840.5" y="232" font-size="12" fill="#c3c2b7">File system</text>
-<text x="24" y="320" font-size="13" fill="#f0efec" font-weight="650">Cleanup</text>
-<text x="24" y="337" font-size="12" fill="#9b998f">2 use cases</text>
-<text x="24" y="354" font-size="12" fill="#9b998f">1 port</text>
-<text x="146.9" y="320" font-size="11.5" fill="#9b998f">–</text>
-<text x="284.1" y="320" font-size="11.5" fill="#c3c2b7">DeleteBrowserContent</text>
-<text x="284.1" y="337" font-size="11.5" fill="#c3c2b7">ScheduleBrowserCleanup</text>
-<text x="471.5" y="320" font-size="11.5" fill="#c3c2b7">FileDeletion</text>
-<text x="651.6" y="320" font-size="11.5" fill="#c3c2b7">WindowsFileDeletionService</text>
-<text x="840.5" y="320" font-size="12" fill="#c3c2b7">File system</text>
-<rect x="16" y="369" width="948" height="71" rx="6" fill="#1e1e1c"/>
-<text x="24" y="391" font-size="13" fill="#f0efec" font-weight="650">ComputerRestart</text>
-<text x="24" y="408" font-size="12" fill="#9b998f">2 use cases</text>
-<text x="24" y="425" font-size="12" fill="#9b998f">1 port</text>
-<text x="146.9" y="391" font-size="11.5" fill="#c3c2b7">App</text>
-<text x="284.1" y="391" font-size="11.5" fill="#c3c2b7">ComputerRestartService</text>
-<text x="284.1" y="408" font-size="11.5" fill="#c3c2b7">ScheduleComputerRestart</text>
-<text x="471.5" y="391" font-size="11.5" fill="#c3c2b7">ApplicationLifetime</text>
-<text x="651.6" y="391" font-size="11.5" fill="#c3c2b7">WindowsApplicationLifetime</text>
-<text x="661.6" y="408" font-size="11.5" fill="#c3c2b7">Handler</text>
-<text x="840.5" y="391" font-size="12" fill="#9b998f">–</text>
-<text x="24" y="462" font-size="13" fill="#f0efec" font-weight="650">RestartCycle</text>
-<text x="24" y="479" font-size="12" fill="#9b998f">2 use cases</text>
-<text x="24" y="496" font-size="12" fill="#9b998f">1 port</text>
-<text x="146.9" y="462" font-size="11.5" fill="#c3c2b7">RestartTask</text>
-<text x="284.1" y="462" font-size="11.5" fill="#c3c2b7">RestartTaskDisplayStateHandler</text>
-<text x="284.1" y="479" font-size="11.5" fill="#c3c2b7">RestarterCycleService</text>
-<text x="471.5" y="462" font-size="11.5" fill="#c3c2b7">Browser</text>
-<text x="651.6" y="462" font-size="11.5" fill="#c3c2b7">BraveBrowserWrapper</text>
-<text x="651.6" y="479" font-size="11.5" fill="#c3c2b7">ChromeBrowserWrapper</text>
-<text x="651.6" y="496" font-size="11.5" fill="#c3c2b7">EdgeBrowserWrapper</text>
-<text x="651.6" y="513" font-size="11.5" fill="#c3c2b7">FirefoxBrowserWrapper</text>
-<text x="651.6" y="530" font-size="11.5" fill="#c3c2b7">VivaldiBrowserWrapper</text>
-<text x="840.5" y="462" font-size="12" fill="#9b998f">–</text>
-<rect x="16" y="545" width="948" height="88" rx="6" fill="#1e1e1c"/>
-<text x="24" y="567" font-size="13" fill="#f0efec" font-weight="650">Settings</text>
-<text x="24" y="584" font-size="12" fill="#9b998f">4 use cases</text>
-<text x="24" y="601" font-size="12" fill="#9b998f">2 ports</text>
-<text x="146.9" y="567" font-size="11.5" fill="#c3c2b7">GeneralOverview</text>
-<text x="146.9" y="584" font-size="11.5" fill="#c3c2b7">OptionsApi</text>
-<text x="146.9" y="601" font-size="11.5" fill="#c3c2b7">OptionsGeneral</text>
-<text x="284.1" y="567" font-size="11.5" fill="#c3c2b7">OpenSettingsFolder</text>
-<text x="284.1" y="584" font-size="11.5" fill="#c3c2b7">SettingsStoreService</text>
-<text x="284.1" y="601" font-size="11.5" fill="#c3c2b7">StartupConfigProvider</text>
-<text x="284.1" y="618" font-size="11.5" fill="#c3c2b7">ToggleAppAutoStart</text>
-<text x="471.5" y="567" font-size="11.5" fill="#c3c2b7">AutoStartRepository</text>
-<text x="471.5" y="584" font-size="11.5" fill="#c3c2b7">EVisitorConfigRepository</text>
-<text x="651.6" y="567" font-size="11.5" fill="#c3c2b7">EVRestarterConfigRepository</text>
-<text x="651.6" y="584" font-size="11.5" fill="#c3c2b7">EncryptedEVisitorConfig</text>
-<text x="661.6" y="601" font-size="11.5" fill="#c3c2b7">RepositoryDecorator</text>
-<text x="840.5" y="567" font-size="12" fill="#9b998f">–</text>
-<text x="24" y="655" font-size="13" fill="#f0efec" font-weight="650">SystemInfo</text>
-<text x="24" y="672" font-size="12" fill="#9b998f">2 use cases</text>
-<text x="24" y="689" font-size="12" fill="#9b998f">4 ports</text>
-<text x="146.9" y="655" font-size="11.5" fill="#c3c2b7">Infocenter</text>
-<text x="146.9" y="672" font-size="11.5" fill="#c3c2b7">NetworkTraffic</text>
-<text x="284.1" y="655" font-size="11.5" fill="#c3c2b7">NetworkInfoProvider</text>
-<text x="284.1" y="672" font-size="11.5" fill="#c3c2b7">SystemInformationProvider</text>
-<text x="471.5" y="655" font-size="11.5" fill="#c3c2b7">HardwareInfoProvider</text>
-<text x="471.5" y="672" font-size="11.5" fill="#c3c2b7">NetworkProvider</text>
-<text x="471.5" y="689" font-size="11.5" fill="#c3c2b7">OsEditionProvider</text>
-<text x="471.5" y="706" font-size="11.5" fill="#c3c2b7">SystemInfoProvider</text>
-<text x="651.6" y="655" font-size="11.5" fill="#c3c2b7">WindowsNetworkProvider</text>
-<text x="651.6" y="672" font-size="11.5" fill="#c3c2b7">WindowsSystemInfoProvider</text>
-<text x="651.6" y="689" font-size="11.5" fill="#c3c2b7">WmiHardwareProvider</text>
-<text x="840.5" y="655" font-size="12" fill="#c3c2b7">Operating system</text>
-<rect x="16" y="721" width="948" height="71" rx="6" fill="#1e1e1c"/>
-<text x="24" y="743" font-size="13" fill="#f0efec" font-weight="650">Update</text>
-<text x="24" y="760" font-size="12" fill="#9b998f">1 use case</text>
-<text x="24" y="777" font-size="12" fill="#9b998f">2 ports</text>
-<text x="146.9" y="743" font-size="11.5" fill="#c3c2b7">EBRestarter</text>
-<text x="146.9" y="760" font-size="11.5" fill="#c3c2b7">About</text>
-<text x="146.9" y="777" font-size="11.5" fill="#c3c2b7">UpdateCheck</text>
-<text x="284.1" y="743" font-size="11.5" fill="#c3c2b7">ManageApplicationUpdates</text>
-<text x="471.5" y="743" font-size="11.5" fill="#c3c2b7">AppVersionInfoProvider</text>
-<text x="471.5" y="760" font-size="11.5" fill="#c3c2b7">Update</text>
-<text x="651.6" y="743" font-size="11.5" fill="#c3c2b7">GitHubUpdateService</text>
-<text x="651.6" y="760" font-size="11.5" fill="#c3c2b7">WindowsAppVersionInfoProvider</text>
-<text x="840.5" y="743" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
-<text x="24" y="814" font-size="13" fill="#f0efec" font-weight="650">Shared</text>
-<text x="24" y="831" font-size="12" fill="#9b998f">1 use case</text>
-<text x="24" y="848" font-size="12" fill="#9b998f">10 ports</text>
-<text x="146.9" y="814" font-size="11.5" fill="#c3c2b7">ActivateApi</text>
-<text x="284.1" y="814" font-size="11.5" fill="#c3c2b7">EVisitorAccountService</text>
-<text x="471.5" y="814" font-size="11.5" fill="#c3c2b7">ApiAuthenticationProvider</text>
-<text x="471.5" y="831" font-size="11.5" fill="#c3c2b7">AppPathProvider</text>
-<text x="471.5" y="848" font-size="11.5" fill="#c3c2b7">ApplicationLogger</text>
-<text x="471.5" y="865" font-size="11.5" fill="#c3c2b7">ApplicationValidator</text>
-<text x="471.5" y="882" font-size="11.5" fill="#9b998f">+6 more</text>
-<text x="651.6" y="814" font-size="11.5" fill="#c3c2b7">EVisitorApiAuthentication</text>
-<text x="661.6" y="831" font-size="11.5" fill="#c3c2b7">Provider</text>
-<text x="651.6" y="848" font-size="11.5" fill="#c3c2b7">EVisitorApiProvider</text>
-<text x="651.6" y="865" font-size="11.5" fill="#c3c2b7">FluentValidationWrapper</text>
-<text x="651.6" y="882" font-size="11.5" fill="#c3c2b7">MicrosoftExtensionsLogger</text>
-<text x="661.6" y="899" font-size="11.5" fill="#c3c2b7">Wrapper</text>
-<text x="651.6" y="916" font-size="11.5" fill="#9b998f">+6 more</text>
-<text x="840.5" y="814" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
-<text x="840.5" y="831" font-size="12" fill="#c3c2b7">Secret store</text>
-<text x="840.5" y="848" font-size="12" fill="#c3c2b7">Processes</text>
-<text x="840.5" y="865" font-size="12" fill="#c3c2b7">Windows Registry</text>
-<text x="840.5" y="882" font-size="12" fill="#c3c2b7">Operating system</text>
-<path d="M24,931 H956" fill="none" stroke="#2a2a27" stroke-width="1"/>
-<text x="24" y="965" font-size="11" fill="#9b998f">Role prefixes such as UseCase, IOutboundPort, OutboundAdapter and ViewModel are omitted; full names are in the README table.</text>
-<text x="956" y="965" font-size="11" fill="#9b998f" text-anchor="end">ArchitectureAtlas</text>
+<rect x="16" y="210" width="948" height="139" rx="6" fill="#1e1e1c"/>
+<text x="24" y="232" font-size="13" fill="#f0efec" font-weight="650">Browsers</text>
+<text x="24" y="249" font-size="12" fill="#9b998f">4 use cases</text>
+<text x="24" y="266" font-size="12" fill="#9b998f">9 ports</text>
+<text x="146.9" y="232" font-size="11.5" fill="#c3c2b7">BrowserAddonStatus</text>
+<text x="146.9" y="249" font-size="11.5" fill="#c3c2b7">BrowserItem</text>
+<text x="146.9" y="266" font-size="11.5" fill="#c3c2b7">DeleteBrowserContent</text>
+<text x="146.9" y="283" font-size="11.5" fill="#c3c2b7">InstallAddOn</text>
+<text x="146.9" y="300" font-size="11.5" fill="#9b998f">+4 more</text>
+<text x="319.5" y="232" font-size="11.5" fill="#c3c2b7">BrowserCatalogService</text>
+<text x="319.5" y="249" font-size="11.5" fill="#c3c2b7">DownloadBrowser</text>
+<text x="319.5" y="266" font-size="11.5" fill="#c3c2b7">TabRestarterExtension</text>
+<text x="329.5" y="283" font-size="11.5" fill="#c3c2b7">Service</text>
+<text x="319.5" y="300" font-size="11.5" fill="#c3c2b7">ToggleEdgeStartupBoost</text>
+<text x="493.2" y="232" font-size="11.5" fill="#c3c2b7">BrowserConfigRepository</text>
+<text x="493.2" y="249" font-size="11.5" fill="#c3c2b7">BrowserDiscoveryProvider</text>
+<text x="493.2" y="266" font-size="11.5" fill="#c3c2b7">BrowserExtension</text>
+<text x="503.2" y="283" font-size="11.5" fill="#c3c2b7">Deployment</text>
+<text x="493.2" y="300" font-size="11.5" fill="#c3c2b7">BrowserExtensionPath</text>
+<text x="503.2" y="317" font-size="11.5" fill="#c3c2b7">Provider</text>
+<text x="493.2" y="334" font-size="11.5" fill="#9b998f">+5 more</text>
+<text x="666.8" y="232" font-size="11.5" fill="#c3c2b7">BrowserFactory</text>
+<text x="666.8" y="249" font-size="11.5" fill="#c3c2b7">HttpClientDownloadHandler</text>
+<text x="666.8" y="266" font-size="11.5" fill="#c3c2b7">TabRestarterConfig</text>
+<text x="676.8" y="283" font-size="11.5" fill="#c3c2b7">Repository</text>
+<text x="666.8" y="300" font-size="11.5" fill="#c3c2b7">WindowsAuthenticodeVerifier</text>
+<text x="666.8" y="317" font-size="11.5" fill="#9b998f">+4 more</text>
+<text x="840.5" y="232" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
+<text x="840.5" y="249" font-size="12" fill="#c3c2b7">File system</text>
+<text x="24" y="371" font-size="13" fill="#f0efec" font-weight="650">Cleanup</text>
+<text x="24" y="388" font-size="12" fill="#9b998f">2 use cases</text>
+<text x="24" y="405" font-size="12" fill="#9b998f">1 port</text>
+<text x="146.9" y="371" font-size="11.5" fill="#9b998f">–</text>
+<text x="319.5" y="371" font-size="11.5" fill="#c3c2b7">DeleteBrowserContent</text>
+<text x="319.5" y="388" font-size="11.5" fill="#c3c2b7">ScheduleBrowserCleanup</text>
+<text x="493.2" y="371" font-size="11.5" fill="#c3c2b7">FileDeletion</text>
+<text x="666.8" y="371" font-size="11.5" fill="#c3c2b7">WindowsFileDeletionService</text>
+<text x="840.5" y="371" font-size="12" fill="#c3c2b7">File system</text>
+<rect x="16" y="420" width="948" height="71" rx="6" fill="#1e1e1c"/>
+<text x="24" y="442" font-size="13" fill="#f0efec" font-weight="650">ComputerRestart</text>
+<text x="24" y="459" font-size="12" fill="#9b998f">2 use cases</text>
+<text x="24" y="476" font-size="12" fill="#9b998f">1 port</text>
+<text x="146.9" y="442" font-size="11.5" fill="#c3c2b7">App</text>
+<text x="319.5" y="442" font-size="11.5" fill="#c3c2b7">ComputerRestartService</text>
+<text x="319.5" y="459" font-size="11.5" fill="#c3c2b7">ScheduleComputerRestart</text>
+<text x="493.2" y="442" font-size="11.5" fill="#c3c2b7">ApplicationLifetime</text>
+<text x="666.8" y="442" font-size="11.5" fill="#c3c2b7">WindowsApplicationLifetime</text>
+<text x="676.8" y="459" font-size="11.5" fill="#c3c2b7">Handler</text>
+<text x="840.5" y="442" font-size="12" fill="#9b998f">–</text>
+<text x="24" y="513" font-size="13" fill="#f0efec" font-weight="650">RestartCycle</text>
+<text x="24" y="530" font-size="12" fill="#9b998f">2 use cases</text>
+<text x="24" y="547" font-size="12" fill="#9b998f">1 port</text>
+<text x="146.9" y="513" font-size="11.5" fill="#c3c2b7">RestartTask</text>
+<text x="319.5" y="513" font-size="11.5" fill="#c3c2b7">RestartTaskDisplayState</text>
+<text x="329.5" y="530" font-size="11.5" fill="#c3c2b7">Handler</text>
+<text x="319.5" y="547" font-size="11.5" fill="#c3c2b7">RestarterCycleService</text>
+<text x="493.2" y="513" font-size="11.5" fill="#c3c2b7">Browser</text>
+<text x="666.8" y="513" font-size="11.5" fill="#c3c2b7">BraveBrowserWrapper</text>
+<text x="666.8" y="530" font-size="11.5" fill="#c3c2b7">ChromeBrowserWrapper</text>
+<text x="666.8" y="547" font-size="11.5" fill="#c3c2b7">EdgeBrowserWrapper</text>
+<text x="666.8" y="564" font-size="11.5" fill="#c3c2b7">FirefoxBrowserWrapper</text>
+<text x="666.8" y="581" font-size="11.5" fill="#c3c2b7">VivaldiBrowserWrapper</text>
+<text x="840.5" y="513" font-size="12" fill="#9b998f">–</text>
+<rect x="16" y="596" width="948" height="88" rx="6" fill="#1e1e1c"/>
+<text x="24" y="618" font-size="13" fill="#f0efec" font-weight="650">Settings</text>
+<text x="24" y="635" font-size="12" fill="#9b998f">4 use cases</text>
+<text x="24" y="652" font-size="12" fill="#9b998f">2 ports</text>
+<text x="146.9" y="618" font-size="11.5" fill="#c3c2b7">UnhandledUiExceptionHandler</text>
+<text x="146.9" y="635" font-size="11.5" fill="#c3c2b7">GeneralOverview</text>
+<text x="146.9" y="652" font-size="11.5" fill="#c3c2b7">OptionsApi</text>
+<text x="146.9" y="669" font-size="11.5" fill="#c3c2b7">OptionsGeneral</text>
+<text x="319.5" y="618" font-size="11.5" fill="#c3c2b7">OpenSettingsFolder</text>
+<text x="319.5" y="635" font-size="11.5" fill="#c3c2b7">SettingsStoreService</text>
+<text x="319.5" y="652" font-size="11.5" fill="#c3c2b7">StartupConfigProvider</text>
+<text x="319.5" y="669" font-size="11.5" fill="#c3c2b7">ToggleAppAutoStart</text>
+<text x="493.2" y="618" font-size="11.5" fill="#c3c2b7">AutoStartRepository</text>
+<text x="493.2" y="635" font-size="11.5" fill="#c3c2b7">EVisitorConfigRepository</text>
+<text x="666.8" y="618" font-size="11.5" fill="#c3c2b7">EVRestarterConfigRepository</text>
+<text x="666.8" y="635" font-size="11.5" fill="#c3c2b7">EncryptedEVisitorConfig</text>
+<text x="676.8" y="652" font-size="11.5" fill="#c3c2b7">RepositoryDecorator</text>
+<text x="840.5" y="618" font-size="12" fill="#9b998f">–</text>
+<text x="24" y="706" font-size="13" fill="#f0efec" font-weight="650">SystemInfo</text>
+<text x="24" y="723" font-size="12" fill="#9b998f">2 use cases</text>
+<text x="24" y="740" font-size="12" fill="#9b998f">4 ports</text>
+<text x="146.9" y="706" font-size="11.5" fill="#c3c2b7">Infocenter</text>
+<text x="146.9" y="723" font-size="11.5" fill="#c3c2b7">NetworkTraffic</text>
+<text x="319.5" y="706" font-size="11.5" fill="#c3c2b7">NetworkInfoProvider</text>
+<text x="319.5" y="723" font-size="11.5" fill="#c3c2b7">SystemInformationProvider</text>
+<text x="493.2" y="706" font-size="11.5" fill="#c3c2b7">HardwareInfoProvider</text>
+<text x="493.2" y="723" font-size="11.5" fill="#c3c2b7">NetworkProvider</text>
+<text x="493.2" y="740" font-size="11.5" fill="#c3c2b7">OsEditionProvider</text>
+<text x="493.2" y="757" font-size="11.5" fill="#c3c2b7">SystemInfoProvider</text>
+<text x="666.8" y="706" font-size="11.5" fill="#c3c2b7">WindowsNetworkProvider</text>
+<text x="666.8" y="723" font-size="11.5" fill="#c3c2b7">WindowsSystemInfoProvider</text>
+<text x="666.8" y="740" font-size="11.5" fill="#c3c2b7">WmiHardwareProvider</text>
+<text x="840.5" y="706" font-size="12" fill="#c3c2b7">Operating system</text>
+<rect x="16" y="772" width="948" height="71" rx="6" fill="#1e1e1c"/>
+<text x="24" y="794" font-size="13" fill="#f0efec" font-weight="650">Update</text>
+<text x="24" y="811" font-size="12" fill="#9b998f">1 use case</text>
+<text x="24" y="828" font-size="12" fill="#9b998f">2 ports</text>
+<text x="146.9" y="794" font-size="11.5" fill="#c3c2b7">EBRestarter</text>
+<text x="146.9" y="811" font-size="11.5" fill="#c3c2b7">About</text>
+<text x="146.9" y="828" font-size="11.5" fill="#c3c2b7">UpdateCheck</text>
+<text x="319.5" y="794" font-size="11.5" fill="#c3c2b7">ManageApplicationUpdates</text>
+<text x="493.2" y="794" font-size="11.5" fill="#c3c2b7">AppVersionInfoProvider</text>
+<text x="493.2" y="811" font-size="11.5" fill="#c3c2b7">Update</text>
+<text x="666.8" y="794" font-size="11.5" fill="#c3c2b7">GitHubUpdateService</text>
+<text x="666.8" y="811" font-size="11.5" fill="#c3c2b7">WindowsAppVersionInfo</text>
+<text x="676.8" y="828" font-size="11.5" fill="#c3c2b7">Provider</text>
+<text x="840.5" y="794" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
+<text x="24" y="865" font-size="13" fill="#f0efec" font-weight="650">Shared</text>
+<text x="24" y="882" font-size="12" fill="#9b998f">1 use case</text>
+<text x="24" y="899" font-size="12" fill="#9b998f">10 ports</text>
+<text x="146.9" y="865" font-size="11.5" fill="#c3c2b7">ActivateApi</text>
+<text x="319.5" y="865" font-size="11.5" fill="#c3c2b7">EVisitorAccountService</text>
+<text x="493.2" y="865" font-size="11.5" fill="#c3c2b7">ApiAuthenticationProvider</text>
+<text x="493.2" y="882" font-size="11.5" fill="#c3c2b7">AppPathProvider</text>
+<text x="493.2" y="899" font-size="11.5" fill="#c3c2b7">ApplicationLogger</text>
+<text x="493.2" y="916" font-size="11.5" fill="#c3c2b7">ApplicationValidator</text>
+<text x="493.2" y="933" font-size="11.5" fill="#9b998f">+6 more</text>
+<text x="666.8" y="865" font-size="11.5" fill="#c3c2b7">EVisitorApiAuthentication</text>
+<text x="676.8" y="882" font-size="11.5" fill="#c3c2b7">Provider</text>
+<text x="666.8" y="899" font-size="11.5" fill="#c3c2b7">EVisitorApiProvider</text>
+<text x="666.8" y="916" font-size="11.5" fill="#c3c2b7">FluentValidationWrapper</text>
+<text x="666.8" y="933" font-size="11.5" fill="#c3c2b7">MicrosoftExtensionsLogger</text>
+<text x="676.8" y="950" font-size="11.5" fill="#c3c2b7">Wrapper</text>
+<text x="666.8" y="967" font-size="11.5" fill="#9b998f">+6 more</text>
+<text x="840.5" y="865" font-size="12" fill="#c3c2b7">HTTP / web APIs</text>
+<text x="840.5" y="882" font-size="12" fill="#c3c2b7">Secret store</text>
+<text x="840.5" y="899" font-size="12" fill="#c3c2b7">Processes</text>
+<text x="840.5" y="916" font-size="12" fill="#c3c2b7">Windows Registry</text>
+<text x="840.5" y="933" font-size="12" fill="#c3c2b7">Operating system</text>
+<path d="M24,982 H956" fill="none" stroke="#2a2a27" stroke-width="1"/>
+<text x="24" y="1016" font-size="11" fill="#9b998f">Role prefixes such as UseCase, IOutboundPort, OutboundAdapter and ViewModel are omitted; full names are in the README table.</text>
+<text x="956" y="1016" font-size="11" fill="#9b998f" text-anchor="end">ArchitectureAtlas</text>
 </svg>

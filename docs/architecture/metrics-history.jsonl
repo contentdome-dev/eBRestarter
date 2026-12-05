@@ -2,4 +2,4 @@
 {"date":"2026-11-29","useCases":19,"ports":43,"adapters":53,"types":313,"errors":0,"warnings":0,"exempted":0,"untestedUseCases":7,"openEntryPoints":18,"personalDataTypes":9}
 {"date":"2026-12-03","useCases":19,"ports":43,"adapters":53,"types":313,"errors":0,"warnings":0,"exempted":0,"untestedUseCases":1,"openEntryPoints":18,"personalDataTypes":9}
 {"date":"2026-12-04","useCases":19,"ports":43,"adapters":53,"types":345,"errors":0,"warnings":0,"exempted":0,"untestedUseCases":1,"openEntryPoints":18,"personalDataTypes":10}
-{"date":"2026-12-05","useCases":19,"ports":43,"adapters":54,"types":348,"errors":0,"warnings":0,"exempted":0,"untestedUseCases":1,"openEntryPoints":19,"personalDataTypes":10}
+{"date":"2026-12-05","useCases":19,"ports":43,"adapters":55,"types":354,"errors":0,"warnings":0,"exempted":0,"untestedUseCases":1,"openEntryPoints":20,"personalDataTypes":10}
