@@ -285,7 +285,7 @@ flowchart LR
 
 ### Dependency rules
 
-All 394 checked dependencies between layers point inwards.
+All 396 checked dependencies between layers point inwards.
 
 <details>
 <summary>Type references between layers (row uses column). Bold: violations. Asterisk: forbidden direction used only in the composition root or as an accepted dependency.</summary>
@@ -295,7 +295,7 @@ All 394 checked dependencies between layers point inwards.
 | **Inbound adapters** | 268 | 134 | 9 | 2* |
 | **Application** | · | 200 | 8 | · |
 | **Domain** | · | · | 5 | · |
-| **Outbound adapters** | · | 230 | 11 | 132 |
+| **Outbound adapters** | · | 232 | 11 | 132 |
 
 </details>
 
