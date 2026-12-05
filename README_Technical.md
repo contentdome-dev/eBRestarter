@@ -163,7 +163,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | Shared | [`EVisitorAccountService`](eBRestarter.Core/Application/Api/BehavioralComponents/Services/EVisitorAccountService.cs#L11) | `IOutboundPortApiAuthenticationProvider`, `IOutboundPortEVisitorApiProvider`, `IOutboundPortFileSystem` | `ViewModelActivateApi`, `ViewModelGeneralOverview`, `ViewModelOptionsApi` |
 | SystemInfo | [`NetworkInfoProvider`](eBRestarter.Core/Application/SystemInfo/BehavioralComponents/Providers/NetworkInfoProvider.cs#L10) | `IOutboundPortNetworkProvider` | `ViewModelNetworkTraffic` |
 | SystemInfo | [`SystemInformationProvider`](eBRestarter.Core/Application/SystemInfo/BehavioralComponents/Providers/SystemInformationProvider.cs#L9) | `IOutboundPortHardwareInfoProvider`, `IOutboundPortOsEditionProvider`, `IOutboundPortSystemInfoProvider` | `ViewModelInfocenter` |
-| Update | [`ManageApplicationUpdatesUseCase`](eBRestarter.Core/Application/Update/UseCases/ManageApplicationUpdatesUseCase.cs#L9) | `IOutboundPortAppVersionInfoProvider`, `IOutboundPortUpdate` | `EBRestarter`, `ViewModelAbout`, `ViewModelUpdateCheck` |
+| Update | [`ManageApplicationUpdatesUseCase`](eBRestarter.Core/Application/Update/UseCases/ManageApplicationUpdatesUseCase.cs#L10) | `IOutboundPortAppVersionInfoProvider`, `IOutboundPortUpdate` | `EBRestarter`, `ViewModelAbout`, `ViewModelUpdateCheck` |
 
 </details>
 
@@ -236,7 +236,7 @@ Detected from field names (`Email`, `PhoneNumber`, `UserId` …) and base types 
 | [`IOutboundPortOsEditionProvider`](eBRestarter.Core/Application/SystemInfo/Ports/Outbound/IOutboundPortOsEditionProvider.cs#L3) | Outbound | SystemInfo | `AdapterWmiHardwareProvider` | Operating system |
 | [`IOutboundPortSystemInfoProvider`](eBRestarter.Core/Application/SystemInfo/Ports/Outbound/IOutboundPortSystemInfoProvider.cs#L3) | Outbound | SystemInfo | `AdapterWindowsSystemInfoProvider` | – |
 | [`IOutboundPortAppVersionInfoProvider`](eBRestarter.Core/Application/Platform/Ports/Outbound/IOutboundPortAppVersionInfoProvider.cs#L3) | Outbound | Update | `AdapterWindowsAppVersionInfoProvider` | – |
-| [`IOutboundPortUpdate`](eBRestarter.Core/Application/Update/Ports/Outbound/IOutboundPortUpdate.cs#L5) | Outbound | Update | `AdapterGitHubUpdateService` | HTTP / web APIs |
+| [`IOutboundPortUpdate`](eBRestarter.Core/Application/Update/Ports/Outbound/IOutboundPortUpdate.cs#L6) | Outbound | Update | `AdapterGitHubUpdateService` | HTTP / web APIs |
 
 </details>
 
@@ -274,7 +274,7 @@ flowchart LR
 | Project | Layer | Framework | Types |
 |---|---|---|---|
 | [eBRestarter.Domain](eBRestarter.Core/Domain/eBRestarter.Domain.csproj) | Domain | net11.0 | 9 |
-| [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 133 |
+| [eBRestarter.Application](eBRestarter.Core/Application/eBRestarter.Application.csproj) | Application | net11.0 | 134 |
 | [eBRestarter.Desktop.WinUI3](eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj) | Inbound adapters | net11.0-windows10.0.26100.0 | 61 |
 | [eBRestarter.Presentation](eBRestarter.Presentation/eBRestarter.Presentation.csproj) | Inbound adapters | net11.0 | 66 |
 | [eBRestarter.Infrastructure](eBRestarter.Infrastructure/eBRestarter.Infrastructure.csproj) | Outbound adapters | net11.0-windows10.0.26100.0 | 78 |
@@ -285,17 +285,17 @@ flowchart LR
 
 ### Dependency rules
 
-All 396 checked dependencies between layers point inwards.
+All 398 checked dependencies between layers point inwards.
 
 <details>
 <summary>Type references between layers (row uses column). Bold: violations. Asterisk: forbidden direction used only in the composition root or as an accepted dependency.</summary>
 
 | | Inbound adapters | Application | Domain | Outbound adapters |
 |---|---:|---:|---:|---:|
-| **Inbound adapters** | 268 | 134 | 9 | 2* |
-| **Application** | · | 200 | 8 | · |
+| **Inbound adapters** | 268 | 135 | 9 | 2* |
+| **Application** | · | 202 | 8 | · |
 | **Domain** | · | · | 5 | · |
-| **Outbound adapters** | · | 232 | 11 | 132 |
+| **Outbound adapters** | · | 233 | 11 | 132 |
 
 </details>
 
