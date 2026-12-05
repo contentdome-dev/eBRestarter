@@ -131,8 +131,9 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
             return;
         }
 
-        string selectedBrowser = config.Browser.Selected;
-        _uiDispatcher.TryEnqueue(() => MarkSelectedBrowser(selectedBrowser));
+        // Read the latest settings on the UI thread: two changes on different threads can raise their events in the
+        // opposite order, so the snapshot of this event may already be outdated.
+        _uiDispatcher.TryEnqueue(() => MarkSelectedBrowser(_settingsStore.Current.Browser.Selected));
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "Async void timer tick boundary for refreshing installed browsers.")]

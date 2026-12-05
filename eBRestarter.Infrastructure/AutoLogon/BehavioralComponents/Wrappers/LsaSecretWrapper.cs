@@ -9,6 +9,7 @@ namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
 public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
 {
     private const uint LsaPolicyAccessRights = 0x00000020 | 0x00000800;
+    private const uint StatusObjectNameNotFound = 0xC0000034;
 
     public void StoreSecret(string keyName, string? value)
     {
@@ -25,9 +26,9 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
             }
 
             var objectAttributes = new LsaObjectAttributes();
-            var localsystem = IntPtr.Zero;
 
-            var result = LsaOpenPolicy(ref localsystem, ref objectAttributes, LsaPolicyAccessRights, out lsaPolicyHandle);
+            // No system name: the policy of this computer.
+            var result = LsaOpenPolicy(IntPtr.Zero, ref objectAttributes, LsaPolicyAccessRights, out lsaPolicyHandle);
             if (result != 0)
             {
                 uint winError = LsaNtStatusToWinError(result);
@@ -43,7 +44,10 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
                 result = LsaStorePrivateData(lsaPolicyHandle, ref secretKey, ref secretValue);
             }
 
-            if (result != 0)
+            // Deleting a secret that does not exist (auto-logon was never set up or is already off) is no failure.
+            bool isMissingSecretDeleted = value is null && result == StatusObjectNameNotFound;
+
+            if (result != 0 && !isMissingSecretDeleted)
             {
                 uint winError = LsaNtStatusToWinError(result);
                 throw new Win32Exception((int)winError, $"LsaStorePrivateData failed with NTSTATUS 0x{result:X8}.");
@@ -57,7 +61,12 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
             }
 
             FreeLsaString(secretKey);
-            FreeLsaString(secretValue);
+
+            // The copy of the password is overwritten before the memory is released.
+            if (secretValue.Buffer != IntPtr.Zero)
+            {
+                Marshal.ZeroFreeGlobalAllocUnicode(secretValue.Buffer);
+            }
         }
     }
 
@@ -86,7 +95,7 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
     private static partial uint LsaNtStatusToWinError(uint status);
 
     [LibraryImport("advapi32.dll")]
-    private static partial uint LsaOpenPolicy(ref IntPtr SystemName, ref LsaObjectAttributes ObjectAttributes, uint DesiredAccess, out IntPtr PolicyHandle);
+    private static partial uint LsaOpenPolicy(IntPtr SystemName, ref LsaObjectAttributes ObjectAttributes, uint DesiredAccess, out IntPtr PolicyHandle);
 
     [LibraryImport("advapi32.dll", EntryPoint = "LsaStorePrivateData")]
     private static partial uint LsaStorePrivateData(IntPtr PolicyHandle, ref LsaUnicodeString KeyName, ref LsaUnicodeString PrivateData);

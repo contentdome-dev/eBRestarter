@@ -10,7 +10,18 @@ public interface IOutboundPortOsProcessControl
     Task<int?> StartExecutableAsync(string exeFilePath);
 
     void OpenDirectoryInFileBrowser(string folderPath);
-    void OpenUrlInBrowser(string exeFilePath, string arguments);
+
+    /// <summary>Starts the browser with the given arguments.</summary>
+    /// <returns><see langword="false"/> if Windows could not start it, for example because a policy blocks it.</returns>
+    bool OpenUrlInBrowser(string exeFilePath, string arguments);
+
+    /// <summary>
+    /// Asks every program with a window to close and waits up to <paramref name="timeoutMilliseconds"/> for them.
+    /// A program that cannot be waited for, such as one running with administrator rights, is skipped.
+    /// </summary>
     Task CloseAllOpenProgramsAsync(int timeoutMilliseconds);
-    void ShutdownComputer();
+
+    /// <summary>Restarts the computer at once.</summary>
+    /// <returns><see langword="true"/> if Windows accepted the restart.</returns>
+    bool ShutdownComputer();
 }

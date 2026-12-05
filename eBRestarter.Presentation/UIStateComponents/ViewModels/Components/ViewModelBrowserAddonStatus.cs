@@ -36,7 +36,9 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
     private const string KeyAddonExtensionNotInstalled = "Addon_ExtensionNotInstalled";
     private const string KeyAddonLoading = "Addon_Loading";
     private const string KeyAddonStatusChecking = "Addon_StatusChecking";
-    private const string NeutralForegroundHex = "#000000";
+    // Readable on the light and the dark theme: the badge carries white text, the icon sits on the card.
+    private const string NeutralBadgeHex = "#6E6E6E";
+    private const string NeutralIconHex = "#8A8A8A";
 
     private readonly BrowserType _browserType;
     private readonly IInboundPortBrowserCatalog _browserCatalog;
@@ -60,9 +62,9 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
         var description = _browserCatalog.Describe(browserType);
         BrowserName = description.Name;
         IconPath = description.IconPath;
-        AddonStatusColor = NeutralForegroundHex;
+        AddonStatusColor = NeutralIconHex;
         AddonStatusIcon = AddonStatusIconDefault;
-        InstallStatusColor = NeutralForegroundHex;
+        InstallStatusColor = NeutralBadgeHex;
         AddonStatusText = _localization.RetrieveString(KeyAddonStatusChecking);
         InstallStatusText = _localization.RetrieveString(KeyAddonStatusChecking);
         ButtonText = _localization.RetrieveString(KeyAddonLoading);

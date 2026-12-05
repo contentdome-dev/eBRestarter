@@ -9,6 +9,7 @@ using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -17,6 +18,8 @@ namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 /// </summary>
 public sealed partial class ViewModelInfocenter : ObservableObject
 {
+    private const string CopyFailedResourceKey = "General_CopyFailed";
+    private const string ErrorTitleResourceKey = "General_Error";
     private const string InfocenterBrowserPrefixResourceKey = "Infocenter_BrowserPrefix";
     private const string InfocenterBuildPrefixResourceKey = "Infocenter_BuildPrefix";
     private const string InfocenterEditionPrefixResourceKey = "Infocenter_EditionPrefix";
@@ -70,17 +73,24 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     }
 
     [RelayCommand]
-    private void CopyHardware() => _clipboardService.SetText(FormatLines(
+    private Task CopyHardwareAsync() => CopyAsync(FormatLines(
         (InfocenterProcessorPrefixResourceKey, ProcessorText),
         (InfocenterGraphicsPrefixResourceKey, GraphicsText),
         (InfocenterRamPrefixResourceKey, RamText)));
 
     [RelayCommand]
-    private void CopyWindows() => _clipboardService.SetText(FormatLines(
+    private Task CopyWindowsAsync() => CopyAsync(FormatLines(
         (InfocenterEditionPrefixResourceKey, OsEditionText),
         (InfocenterVersionPrefixResourceKey, OsVersionText),
         (InfocenterBuildPrefixResourceKey, OsBuildText),
         (InfocenterBrowserPrefixResourceKey, BrowserText)));
+
+    private Task CopyAsync(string text) => _clipboardService.TrySetText(text)
+        ? Task.CompletedTask
+        : _dialogService.ShowMessageAsync(
+            _localizationService.RetrieveString(ErrorTitleResourceKey),
+            _localizationService.RetrieveString(CopyFailedResourceKey),
+            DialogIcon.Error);
 
     [RelayCommand]
     public void OpenSupportWebsite(string? url)

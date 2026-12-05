@@ -28,10 +28,14 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
             _mockRestClient = Substitute.For<IRestClient>();
             _mockLogger = new FakeLogger<AdapterEVisitorApiProvider>();
 
+            // A day in January 2026; the historical entries below lie in January and February.
             _sut = new AdapterEVisitorApiProvider(
                 _mockLogger,
-                _mockRestClient);
+                _mockRestClient,
+                new FakeTimeProvider(new DateTimeOffset(2026, 1, 20, 12, 0, 0, TimeSpan.Zero)));
         }
+
+        private static readonly string HourlyUrlOfTheTestDay = ApiWebLinks.HourlyEarningsOf(new DateOnly(2026, 1, 20));
 
         [Fact]
         public async Task GetIpInfoAsync_ShouldParseJsonCorrectly_WhenApiReturnsValidData()
@@ -78,7 +82,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(ci => {
-                    if (ci.Arg<ApiRequest>().Url == ApiWebLinks.HourlyEarnings)
+                    if (ci.Arg<ApiRequest>().Url == HourlyUrlOfTheTestDay)
                     {
                         return new ApiResponse { IsSuccess = true, Content = @"{""1"": 10.5, ""3"": 20.25}" };
                     }
@@ -99,8 +103,8 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
             result.HourlyEarnings[2].ShouldBe(20.25);
             result.TodaySum.ShouldBe(30.75);
             result.DailyEarnings[4].ShouldBe(150.5);
-            result.DailyEarnings[14].ShouldBe(200.0);
-            result.MonthlySum.ShouldBe(350.5);
+            result.DailyEarnings[14].ShouldBe(0.0, "an entry of February is no day of January");
+            result.MonthlySum.ShouldBe(150.5);
             result.MonthlyEarnings[0].ShouldBe(150.5);
             result.MonthlyEarnings[1].ShouldBe(200.0);
             result.YearlySum.ShouldBe(350.5);
@@ -114,7 +118,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(ci => {
-                    if (ci.Arg<ApiRequest>().Url == ApiWebLinks.HourlyEarnings)
+                    if (ci.Arg<ApiRequest>().Url == HourlyUrlOfTheTestDay)
                     {
                         return new ApiResponse { IsSuccess = true, Content = @"[15.0, 5.0]" };
                     }
@@ -142,7 +146,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
 
             var credentials = new ApiCredentials("testuser", "testkey");
 
-            string expectedHourlyUrl = ApiWebLinks.GetHourlyEarnings(fakeTime);
+            string expectedHourlyUrl = ApiWebLinks.HourlyEarningsOf(new DateOnly(2026, 7, 15));
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())

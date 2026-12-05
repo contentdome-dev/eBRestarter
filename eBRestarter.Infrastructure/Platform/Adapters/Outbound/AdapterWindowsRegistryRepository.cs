@@ -35,9 +35,14 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
         ArgumentNullException.ThrowIfNull(valueName);
 
-        using var key = Registry.LocalMachine.OpenSubKey(subKey, false);
+        using var machine = OpenLocalMachine();
+        using var key = machine.OpenSubKey(subKey, false);
         return key?.GetValue(valueName);
     }
+
+    // The 64-bit view also from a 32-bit build: otherwise Windows would redirect the system settings to WOW6432Node,
+    // where it does not read them.
+    private static RegistryKey OpenLocalMachine() => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
 
     public object? GetUserValue(string subKey, string valueName)
     {
@@ -78,7 +83,8 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
 
         try
         {
-            using var key = Registry.LocalMachine.CreateSubKey(subKey)
+            using var machine = OpenLocalMachine();
+            using var key = machine.CreateSubKey(subKey)
                 ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSystemSubKeyCompositeFormat, subKey));
 
             key.SetValue(name, value);

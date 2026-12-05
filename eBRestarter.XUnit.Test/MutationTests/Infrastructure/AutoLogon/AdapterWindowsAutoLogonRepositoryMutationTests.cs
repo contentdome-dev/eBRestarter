@@ -35,11 +35,11 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
 
         Received.InOrder(() =>
         {
-            _settings.SetWinlogonValue("AutoAdminLogon", "1");
+            _settings.StoreLsaSecret("DefaultPassword", Password);
+            _settings.DeleteWinlogonValue("DefaultPassword");
             _settings.SetWinlogonValue("DefaultUserName", Username);
             _settings.SetWinlogonValue("DefaultDomainName", "WORKGROUP");
-            _settings.DeleteWinlogonValue("DefaultPassword");
-            _settings.StoreLsaSecret("DefaultPassword", Password);
+            _settings.SetWinlogonValue("AutoAdminLogon", "1");
         });
         _settings.DidNotReceive().SetWinlogonValue("DefaultPassword", Arg.Any<string>());
     }
@@ -84,15 +84,50 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     }
 
     [Fact]
-    public void EnableAutoLogon_ShouldPassOnAMissingWinlogonKey_AsItIs()
+    public void EnableAutoLogon_ShouldLeaveTheSignInOffAndRemoveTheSecret_WhenAStepAfterThePasswordFails()
     {
         var missingKey = new InvalidOperationException("Winlogon Registry Key not found.");
-        _settings.When(settings => settings.SetWinlogonValue(Arg.Any<string>(), Arg.Any<string>())).Throw(missingKey);
+        _settings.When(settings => settings.SetWinlogonValue("DefaultUserName", Arg.Any<string>())).Throw(missingKey);
 
         var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
 
-        exception.ShouldBeSameAs(missingKey);
-        _settings.DidNotReceiveWithAnyArgs().StoreLsaSecret(default!, default);
+        exception.Message.ShouldBe("Failed to enable AutoLogon.");
+        exception.InnerException.ShouldBeSameAs(missingKey);
+        _settings.DidNotReceive().SetWinlogonValue("AutoAdminLogon", "1");
+        Received.InOrder(() =>
+        {
+            _settings.StoreLsaSecret("DefaultPassword", Password);
+            _settings.SetWinlogonValue("AutoAdminLogon", "0");
+            _settings.StoreLsaSecret("DefaultPassword", null);
+        });
+    }
+
+    [Fact]
+    public void EnableAutoLogon_ShouldChangeNothingElse_WhenThePasswordCannotBeStored()
+    {
+        var lsaFailure = new System.ComponentModel.Win32Exception(5);
+        _settings.When(settings => settings.StoreLsaSecret("DefaultPassword", Password)).Throw(lsaFailure);
+
+        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+
+        exception.InnerException.ShouldBeSameAs(lsaFailure);
+        _settings.DidNotReceive().SetWinlogonValue("AutoAdminLogon", "1");
+        _settings.DidNotReceive().SetWinlogonValue("DefaultUserName", Arg.Any<string>());
+        _settings.Received(1).SetWinlogonValue("AutoAdminLogon", "0");
+        _settings.DidNotReceive().StoreLsaSecret("DefaultPassword", null);
+    }
+
+    [Fact]
+    public void EnableAutoLogon_ShouldStillReportTheFailure_WhenTheRollbackFailsToo()
+    {
+        var missingKey = new InvalidOperationException("Winlogon Registry Key not found.");
+        _settings.When(settings => settings.SetWinlogonValue(Arg.Any<string>(), Arg.Any<string>())).Throw(missingKey);
+        _settings.When(settings => settings.StoreLsaSecret("DefaultPassword", null)).Throw(new System.ComponentModel.Win32Exception(5));
+
+        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+
+        exception.InnerException.ShouldBeSameAs(missingKey);
+        _logger.Collector.GetSnapshot().Count(entry => entry.Id.Id == LogEventIds.Security.AutoLogonConfigurationFailed).ShouldBe(2);
     }
 
     [Fact]
@@ -114,6 +149,7 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
         Received.InOrder(() =>
         {
             _settings.SetWinlogonValue("AutoAdminLogon", "0");
+            _settings.DeleteWinlogonValue("DefaultPassword");
             _settings.StoreLsaSecret("DefaultPassword", null);
         });
     }

@@ -1,3 +1,5 @@
+using eBRestarter.Core.Domain.Policies;
+
 namespace eBRestarter.Core.Domain.ValueObjects;
 
 /// <summary>
@@ -5,14 +7,17 @@ namespace eBRestarter.Core.Domain.ValueObjects;
 /// </summary>
 public sealed record ComputerRestartSettings
 {
+    public const int EarliestRestartHour = 1;
+    public const int LatestRestartHour = 23;
+
     public DateTime? NextRestartDate { get; init; }
 
     public int ComputerRestartIntervalDays { get; init; }
 
     /// <summary>
-    /// Hour of the day (0-23) at which the restart takes place.
+    /// Hour of the day (1-23) at which the restart takes place.
     /// </summary>
-    public int RestartClockTime { get; init; }
+    public int RestartClockTime { get; init; } = EarliestRestartHour;
 
     public bool IsEnabled => ComputerRestartIntervalDays > 0;
 
@@ -35,4 +40,13 @@ public sealed record ComputerRestartSettings
     }
 
     public ComputerRestartSettings WithNextRestartDate(DateTime? date) => this with { NextRestartDate = date };
+
+    /// <summary>
+    /// Moves interval and hour from an edited or older file into the ranges that the options offer.
+    /// </summary>
+    public ComputerRestartSettings Normalize() => this with
+    {
+        ComputerRestartIntervalDays = ScheduleIntervalPolicy.ToSupported(ComputerRestartIntervalDays),
+        RestartClockTime = Math.Clamp(RestartClockTime, EarliestRestartHour, LatestRestartHour),
+    };
 }

@@ -32,6 +32,9 @@ const ENGLISH_LABELS = {
 const GERMAN_CONFIG = { ...TEST_CONFIG, LANGUAGE: 'DE' };
 const GERMAN_INVALID_WAIT_TIME = 'Wartezeit: 1 bis 35791 ganze Minuten';
 const ENGLISH_INVALID_WAIT_TIME = 'Wait time: 1 to 35791 whole minutes';
+const GERMAN_INVALID_URL = 'Ziel-URL: gültige http(s)-Adresse';
+const ENGLISH_INVALID_URL = 'Target URL: valid http(s) address';
+const STORED_SETTINGS = Object.freeze({ useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 7 });
 
 async function openPopup(options) {
     const popup = loadPopup(options);
@@ -201,7 +204,7 @@ describe('popup', () => {
         });
 
         it('explains an invalid wait time in German when the popup is German', async () => {
-            const { document } = await openPopup({ config: GERMAN_CONFIG });
+            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: STORED_SETTINGS });
 
             document.getElementById('wartezeitMin').value = '0';
             document.getElementById('saveBtn').click();
@@ -211,21 +214,38 @@ describe('popup', () => {
         });
 
         it('explains an invalid stored wait time in German when the popup is German', async () => {
-            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 0 } });
+            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: { ...STORED_SETTINGS, customTimeMin: 0 } });
 
             assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
         });
 
-        it('stores nothing and explains the empty wait time in German when saving before the popup has read its settings', async () => {
-            const { browser, document } = loadPopup({ config: TEST_CONFIG });
+        it('explains an invalid URL in German when the popup is German', async () => {
+            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: STORED_SETTINGS });
+
+            document.getElementById('zielUrl').value = '';
+            document.getElementById('saveBtn').click();
+            await settle();
+
+            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_URL);
+        });
+
+        it('explains an invalid stored URL in German when the popup is German', async () => {
+            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: { ...STORED_SETTINGS, customUrl: '' } });
+
+            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_URL);
+        });
+
+        // Until then the form is empty with the custom settings switched off, and saving it would overwrite them.
+        it('stores nothing when saving before the popup has read its settings', async () => {
+            const { browser, document } = loadPopup({ config: TEST_CONFIG, storage: STORED_SETTINGS });
 
             document.getElementById('saveBtn').click();
             await settle();
 
-            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
-            assert.deepEqual(browser.storedValues(), {});
+            assert.deepEqual(browser.storedValues(), STORED_SETTINGS);
+            assert.equal(document.getElementById('status').textContent, '');
         });
     });
 
-    describeSettingsForm(loadPopup, { savedMessage: 'Saved!', invalidWaitTimeMessage: ENGLISH_INVALID_WAIT_TIME });
+    describeSettingsForm(loadPopup, { savedMessage: 'Saved!', invalidWaitTimeMessage: ENGLISH_INVALID_WAIT_TIME, invalidUrlMessage: ENGLISH_INVALID_URL });
 });

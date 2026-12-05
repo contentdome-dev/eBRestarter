@@ -4,6 +4,7 @@ using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
@@ -12,11 +13,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
 public sealed class ViewModelInfocenterTests
 {
     private readonly IClipboardService _clipboard = Substitute.For<IClipboardService>();
+    private readonly IDialogService _dialogService = Substitute.For<IDialogService>();
     private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
     private readonly IInboundPortSystemInformationProvider _systemInformation = Substitute.For<IInboundPortSystemInformationProvider>();
 
     public ViewModelInfocenterTests()
     {
+        _clipboard.TrySetText(Arg.Any<string>()).Returns(true);
         _localization.RetrieveString("Infocenter_ProcessorPrefix").Returns("Processor:");
         _localization.RetrieveString("Infocenter_GraphicsPrefix").Returns("Graphics Card:");
         _localization.RetrieveString("Infocenter_RamPrefix").Returns("Installed RAM:");
@@ -37,7 +40,7 @@ public sealed class ViewModelInfocenterTests
 
     private ViewModelInfocenter Create() => new(
         _clipboard,
-        Substitute.For<IDialogService>(),
+        _dialogService,
         _localization,
         NullLogger<ViewModelInfocenter>.Instance,
         _systemInformation,
@@ -50,7 +53,7 @@ public sealed class ViewModelInfocenterTests
 
         sut.CopyHardwareCommand.Execute(null);
 
-        _clipboard.Received(1).SetText(string.Join(
+        _clipboard.Received(1).TrySetText(string.Join(
             Environment.NewLine,
             "Processor: AMD Ryzen 7 7800X3D",
             "Graphics Card: NVIDIA GeForce RTX 4070",
@@ -64,11 +67,35 @@ public sealed class ViewModelInfocenterTests
 
         sut.CopyWindowsCommand.Execute(null);
 
-        _clipboard.Received(1).SetText(string.Join(
+        _clipboard.Received(1).TrySetText(string.Join(
             Environment.NewLine,
             "Edition: Windows 11 Pro",
             "Version: 25H2",
             "OS Build: 26300.1000",
             "Default Browser: Microsoft Edge"));
+    }
+
+    [Fact]
+    public async Task Copy_ShouldTellTheUser_WhenTheClipboardStaysBusy()
+    {
+        _clipboard.TrySetText(Arg.Any<string>()).Returns(false);
+        _localization.RetrieveString("General_Error").Returns("Error");
+        _localization.RetrieveString("General_CopyFailed").Returns("Copy failed");
+        var sut = Create();
+
+        await sut.CopyHardwareCommand.ExecuteAsync(null);
+        await sut.CopyWindowsCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(2).ShowMessageAsync("Error", "Copy failed", DialogIcon.Error);
+    }
+
+    [Fact]
+    public async Task Copy_ShouldShowNoMessage_WhenTheTextWasCopied()
+    {
+        var sut = Create();
+
+        await sut.CopyHardwareCommand.ExecuteAsync(null);
+
+        await _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
     }
 }

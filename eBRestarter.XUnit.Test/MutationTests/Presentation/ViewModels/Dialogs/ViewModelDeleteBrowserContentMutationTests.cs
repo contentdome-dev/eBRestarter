@@ -47,7 +47,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
             .Returns(call =>
             {
                 call.Arg<IProgress<int>>().Report(1);
-                return Task.CompletedTask;
+                return Task.FromResult(0);
             });
     }
 
@@ -148,6 +148,23 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
         sut.ProgressMaximum.ShouldBe(3);
         sut.IsBusy.ShouldBeFalse();
         await _browser.DidNotReceiveWithAnyArgs().CloseAsync(default);
+    }
+
+    [Fact]
+    public async Task StartCleaning_ShouldSayHowManyFilesStayed()
+    {
+        _localization.RetrieveString("Cleanup_FinishedWithLeftovers").Returns("{0} stayed");
+        _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.Arg<IProgress<int>>().Report(1);
+                return Task.FromResult(4);
+            });
+        var sut = Create();
+
+        await RunWithInlineProgressAsync(() => sut.StartCleaningCommand.ExecuteAsync(null));
+
+        sut.StatusText.ShouldBe("4 stayed");
     }
 
     [Fact]
@@ -256,7 +273,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task CancelCleaning_ShouldStopTheRunningCleanupAndReportTheCancellation()
     {
-        var deletion = new TaskCompletionSource();
+        var deletion = new TaskCompletionSource<int>();
         CancellationToken deletionToken = default;
         _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -282,5 +299,54 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
         sut.StatusText.ShouldBe("Cleanup_CanceledByUser");
         sut.IsBusy.ShouldBeFalse();
         sut.CancelCleaningCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void StartCleaning_ShouldBeBlocked_WhenTheSettingsNameAnUnknownBrowser()
+    {
+        var sut = Create("Netscape");
+
+        sut.StartCleaningCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task StartCleaning_ShouldCleanEdge_AsLongAsNoBrowserIsChosen()
+    {
+        _browserCatalog.Describe(BrowserType.Edge).Returns(new BrowserInfo { Name = "Microsoft Edge", IconPath = "edge.png" });
+        var sut = Create(string.Empty);
+
+        sut.BrowserName.ShouldBe("Microsoft Edge");
+        sut.StartCleaningCommand.CanExecute(null).ShouldBeTrue();
+        await RunWithInlineProgressAsync(() => sut.StartCleaningCommand.ExecuteAsync(null));
+
+        _browserFactory.Received().Create(BrowserType.Edge);
+    }
+
+    [Fact]
+    public void TryAllowClosing_ShouldLetTheDialogClose_WhenNoCleanupRuns()
+    {
+        Create().TryAllowClosing().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task TryAllowClosing_ShouldKeepTheDialogOpenAndCancelTheRunningCleanup()
+    {
+        var deletion = new TaskCompletionSource<int>();
+        CancellationToken deletionToken = default;
+        _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                deletionToken = call.Arg<CancellationToken>();
+                return deletion.Task;
+            });
+        var sut = Create();
+        var running = sut.StartCleaningCommand.ExecuteAsync(null);
+
+        sut.TryAllowClosing().ShouldBeFalse();
+
+        deletionToken.IsCancellationRequested.ShouldBeTrue();
+        deletion.SetCanceled(deletionToken);
+        await running;
+        sut.TryAllowClosing().ShouldBeTrue();
     }
 }

@@ -18,6 +18,7 @@ internal sealed class BrowserTestDoubles
         StoragePaths.RetrieveBrowserProfilesPath().Returns(ProfilesRoot);
         FileSystem.CombinePaths(Arg.Any<string[]>()).Returns(call => string.Join(@"\", call.Arg<string[]>()));
         ProcessService.FindProfileProcesses(Arg.Any<string>(), Arg.Any<string>()).Returns(new List<int>());
+        ProcessControl.OpenUrlInBrowser(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
     }
 
     public IOutboundPortOsProcessControl ProcessControl { get; } = Substitute.For<IOutboundPortOsProcessControl>();

@@ -59,4 +59,13 @@ public static partial class FileDeletionLogMessages
         this ILogger logger,
         Exception exception,
         string path);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheFilesNotDeleted,
+        Level = LogLevel.Warning,
+        Message = "{Count} files or folders in {Directory} could not be deleted; they may be in use or protected.")]
+    public static partial void LogFilesNotDeleted(
+        this ILogger logger,
+        int count,
+        string directory);
 }

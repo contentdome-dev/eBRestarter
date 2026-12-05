@@ -22,6 +22,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Program.cs is the entry point: it lets only one instance run. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <SupportedUICultures>de-DE;en-US</SupportedUICultures>
     <DefaultLanguage>en-US</DefaultLanguage>
     <EnableSonarAnalyzer>false</EnableSonarAnalyzer>

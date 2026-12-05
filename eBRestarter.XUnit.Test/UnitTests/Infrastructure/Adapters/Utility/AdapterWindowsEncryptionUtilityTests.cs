@@ -66,4 +66,26 @@ public class AdapterWindowsEncryptionUtilityTests
 
         decrypted.ShouldBe(string.Empty);
     }
+
+    [Fact]
+    public void Decrypt_ShouldStillReadAKeyOfAnOlderBuild()
+    {
+        byte[] protectedBytes = System.Security.Cryptography.ProtectedData.Protect(
+            "OldKey"u8.ToArray(),
+            "eBRestarter_Secure_Entropy_2024"u8.ToArray(),
+            System.Security.Cryptography.DataProtectionScope.CurrentUser);
+
+        _sut.Decrypt(Convert.ToBase64String(protectedBytes)).ShouldBe("OldKey");
+    }
+
+    [Fact]
+    public void Decrypt_ShouldReturnEmpty_WhenNeitherTheCurrentNorTheOlderEntropyFits()
+    {
+        byte[] protectedBytes = System.Security.Cryptography.ProtectedData.Protect(
+            "ForeignKey"u8.ToArray(),
+            "another application"u8.ToArray(),
+            System.Security.Cryptography.DataProtectionScope.CurrentUser);
+
+        _sut.Decrypt(Convert.ToBase64String(protectedBytes)).ShouldBeEmpty();
+    }
 }

@@ -40,7 +40,7 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
     const alarms = new Map();
     const calls = [];
     const nextFailures = new Map();
-    const stalledTabQueries = [];
+    const stalledCalls = { 'tabs.query': [], 'tabs.create': [], 'tabs.remove': [] };
     const uncheckedLastErrors = [];
     let nextTabId = 1;
     let lastError;
@@ -82,6 +82,23 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
         }
     }
 
+    /**
+     * Lets the next call of the API hang until the test answers it.
+     * @returns {() => void} Lets the call answer late; it then works on the tabs that are open by then.
+     */
+    function stallNextCall(api) {
+        let answer;
+        stalledCalls[api].push(new Promise((resolve) => {
+            answer = resolve;
+        }));
+        return answer;
+    }
+
+    /** Runs the operation at once, or once the test answers the stalled call. */
+    function afterStall(stall, operation) {
+        return stall === undefined ? operation() : stall.then(operation);
+    }
+
     function readValues(keys) {
         const names = keys === null || keys === undefined ? [...values.keys()] : [keys].flat();
         return Object.fromEntries(names.filter((name) => values.has(name)).map((name) => [name, toStoredValue(values.get(name))]));
@@ -95,6 +112,14 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
 
     function listTabs() {
         return tabs.map((tab) => ({ ...tab }));
+    }
+
+    function findTab(tabId) {
+        const tab = tabs.find((candidate) => candidate.id === tabId);
+        if (tab === undefined) {
+            throw new Error(`No tab with id: ${tabId}.`);
+        }
+        return { ...tab };
     }
 
     function openTab(url) {
@@ -193,26 +218,32 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
             },
         },
         tabs: {
+            get(tabId, callback) {
+                record('tabs.get', [tabId]);
+                return respond(callback, () => findTab(tabId));
+            },
             query(queryInfo, callback) {
                 record('tabs.query', [queryInfo]);
-                const stall = stalledTabQueries.shift();
+                const stall = stalledCalls['tabs.query'].shift();
                 return respond(callback, () => {
                     failIfRequested('tabs.query');
-                    return stall === undefined ? listTabs() : stall.then(listTabs);
+                    return afterStall(stall, listTabs);
                 });
             },
             create(createProperties, callback) {
                 record('tabs.create', [createProperties]);
+                const stall = stalledCalls['tabs.create'].shift();
                 return respond(callback, () => {
                     failIfRequested('tabs.create');
-                    return openTab(createProperties.url);
+                    return afterStall(stall, () => openTab(createProperties.url));
                 });
             },
             remove(tabIds, callback) {
                 record('tabs.remove', [tabIds]);
+                const stall = stalledCalls['tabs.remove'].shift();
                 return respond(callback, () => {
                     failIfRequested('tabs.remove');
-                    closeTabs(tabIds);
+                    return afterStall(stall, () => closeTabs(tabIds));
                 });
             },
             onCreated: new FakeEvent(),
@@ -221,6 +252,7 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
         },
         webNavigation: {
             onErrorOccurred: new FakeEvent(),
+            onCompleted: new FakeEvent(),
         },
     };
 
@@ -230,17 +262,28 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
         /** Opens a tab without an event, like a tab that a web page opened in the meantime. */
         openTab,
 
+        /** Closes a tab without an event; a test that needs onRemoved dispatches it itself. */
+        closeTab(tabId) {
+            closeTabs([tabId]);
+        },
+
         /**
          * The next tabs.query does not answer, as if the browser hangs.
          * @returns {() => void} Lets the query answer late, with the tabs that are open by then.
          */
-        stallNextTabQuery() {
-            let answer;
-            stalledTabQueries.push(new Promise((resolve) => {
-                answer = resolve;
-            }));
-            return answer;
-        },
+        stallNextTabQuery: () => stallNextCall('tabs.query'),
+
+        /**
+         * The next tabs.create does not answer, as if the browser hangs.
+         * @returns {() => void} Lets the browser open the tab late and answer.
+         */
+        stallNextTabCreation: () => stallNextCall('tabs.create'),
+
+        /**
+         * The next tabs.remove does not answer, as if the browser hangs.
+         * @returns {() => void} Lets the browser close the tabs late and answer.
+         */
+        stallNextTabRemoval: () => stallNextCall('tabs.remove'),
 
         /** The next tabs.query fails: a callback gets the message through runtime.lastError, a promise rejects. */
         failNextTabQuery(message) {

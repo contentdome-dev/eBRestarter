@@ -53,9 +53,10 @@
                                         VerticalAlignment="Center"
                                         Background="{x:Bind InstallStatusColor, Mode=OneWay}"
                                         CornerRadius="4">
+                                        <!--  Weiß: Der Hintergrund des Badges ist in beiden Designs dunkel (grau, grün oder rot).  -->
                                         <TextBlock
                                             FontWeight="SemiBold"
-                                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                            Foreground="White"
                                             Style="{StaticResource CaptionTextBlockStyle}"
                                             Text="{x:Bind InstallStatusText, Mode=OneWay}" />
                                     </Border>

@@ -24,10 +24,16 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
     private const long MaximumDownloadSizeBytes = 512L * 1024 * 1024;
 
     private const string SizeLimitExceededExceptionMessage = "The download exceeds the permitted maximum size of 512 MB and was aborted.";
+    private const string SourceRejectedExceptionMessage = "The download was redirected to an address that is not allowed: ";
+    private const string StalledExceptionMessage = "The download stalled: the server sent no data for 60 seconds.";
 
     public const string HttpClientName = "eBRestarter.DownloadHandler";
 
     private static readonly TimeSpan ProgressReportInterval = TimeSpan.FromMilliseconds(100);
+
+    // HttpClient.Timeout ends once the headers arrived; without a limit per read, a connection that stalls without being
+    // closed would keep the download (and the update button) waiting forever.
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(60);
 
     private readonly HttpClient? _httpClient;
     private readonly IHttpClientFactory? _httpClientFactory;
@@ -57,7 +63,8 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         string url,
         string destinationPath,
         IProgress<DownloadProgressStatus> progress,
-        CancellationToken cancel)
+        CancellationToken cancel,
+        Func<Uri, bool>? isAllowedSource = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(destinationPath);
@@ -68,7 +75,20 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
             throw new ArgumentException($"{InsecureSchemeExceptionMessage}{url}", nameof(url));
         }
 
-        return DownloadFileCoreAsync(url, destinationPath, progress, cancel);
+        return DownloadFileCoreAsync(url, destinationPath, progress, isAllowedSource, cancel);
+    }
+
+    private async Task<int> ReadWithTimeoutAsync(Stream contentStream, byte[] buffer, CancellationToken cancel)
+    {
+        try
+        {
+            return await contentStream.ReadAsync(buffer.AsMemory(0, BufferSizeBytes), cancel).AsTask()
+                .WaitAsync(ReadTimeout, _timeProvider, cancel).ConfigureAwait(false);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException(StalledExceptionMessage, exception);
+        }
     }
 
     private HttpClient CreateHttpClient()
@@ -91,12 +111,20 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         string url,
         string destinationPath,
         IProgress<DownloadProgressStatus> progress,
+        Func<Uri, bool>? isAllowedSource,
         CancellationToken cancel)
     {
         HttpClient httpClient = CreateHttpClient();
 
         using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
+
+        // The address after all redirects: a check of the first address alone would let a redirect lead anywhere.
+        Uri? source = response.RequestMessage?.RequestUri;
+        if (isAllowedSource is not null && (source is null || !isAllowedSource(source)))
+        {
+            throw new InvalidOperationException($"{SourceRejectedExceptionMessage}{source}");
+        }
 
         var totalBytes = response.Content.Headers.ContentLength ?? UnknownContentLength;
         var canReportProgress = totalBytes != UnknownContentLength;
@@ -121,7 +149,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
                     long startTimestamp = _timeProvider.GetTimestamp();
                     TimeSpan lastUpdate = TimeSpan.Zero;
 
-                    while ((bytesRead = await contentStream.ReadAsync(buffer.AsMemory(0, BufferSizeBytes), cancel).ConfigureAwait(false)) > 0)
+                    while ((bytesRead = await ReadWithTimeoutAsync(contentStream, buffer, cancel).ConfigureAwait(false)) > 0)
                     {
                         totalRead += bytesRead;
 

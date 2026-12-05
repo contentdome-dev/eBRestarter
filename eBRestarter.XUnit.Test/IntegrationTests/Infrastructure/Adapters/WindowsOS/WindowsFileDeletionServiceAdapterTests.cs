@@ -1,3 +1,4 @@
+using NSubstitute;
 using Shouldly;
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -17,11 +19,14 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
         private readonly AdapterWindowsFileDeletionService _sut;
         private readonly string _baseTestDir;
 
+        private readonly IOutboundPortOsAppPathProvider _pathProvider = Substitute.For<IOutboundPortOsAppPathProvider>();
+
         public WindowsFileDeletionServiceAdapterTests()
         {
-            _sut = new AdapterWindowsFileDeletionService(Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsFileDeletionService>.Instance);
             _baseTestDir = Path.Combine(Path.GetTempPath(), $"FileDeletionTest_{Guid.NewGuid()}");
             Directory.CreateDirectory(_baseTestDir);
+            _pathProvider.RetrieveAppDataPath().Returns(_baseTestDir);
+            _sut = new AdapterWindowsFileDeletionService(Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsFileDeletionService>.Instance, _pathProvider);
         }
 
         [Fact]
@@ -86,16 +91,17 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
         [Fact]
         public void DeleteSingleFile_ShouldNotThrow_IfFileDoesNotExist()
         {
-            const string nonExistentPath = @"C:\NonExistentFile.xyz";
+            // Inside the test folder: a test must never delete a file at a fixed path of the real machine.
+            string nonExistentPath = Path.Combine(_baseTestDir, "NonExistentFile.xyz");
 
-            Should.NotThrow(() => _sut.DeleteSingleFile(nonExistentPath));
+            Should.NotThrow(() => _sut.DeleteSingleFile(nonExistentPath)).ShouldBeTrue();
         }
 
         [Fact]
         public async Task DeleteFilesAsync_ShouldHandleUnreadableDirectoryAttributes_WithoutThrowing()
         {
             var fakeLogger = new Microsoft.Extensions.Logging.Testing.FakeLogger<AdapterWindowsFileDeletionService>();
-            var service = new AdapterWindowsFileDeletionService(fakeLogger);
+            var service = new AdapterWindowsFileDeletionService(fakeLogger, _pathProvider);
 
             string testDir = Path.Combine(_baseTestDir, "SafeCleanupDir");
             Directory.CreateDirectory(testDir);

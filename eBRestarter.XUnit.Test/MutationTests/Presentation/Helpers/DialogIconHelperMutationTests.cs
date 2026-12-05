@@ -33,8 +33,8 @@ public sealed class DialogIconHelperMutationTests
     }
 
     [Fact]
-    public void IconFontFamily_ShouldBeTheFontOfTheGlyphs()
+    public void IconFontFamily_ShouldFallBackToTheSymbolFontOfWindows10()
     {
-        DialogIconHelper.IconFontFamily.ShouldBe("Segoe Fluent Icons");
+        DialogIconHelper.IconFontFamily.ShouldBe("Segoe Fluent Icons,Segoe MDL2 Assets");
     }
 }

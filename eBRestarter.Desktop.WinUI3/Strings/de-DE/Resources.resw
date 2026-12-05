@@ -661,7 +661,7 @@
     <value>Ein unerwarteter Fehler ist aufgetreten: {0}</value>
   </data>
   <data name="Task_DefaultBrowser" xml:space="preserve">
-    <value>Nicht gewählt</value>
+    <value>Edge (Standard)</value>
   </data>
   <data name="Task_StatusReady" xml:space="preserve">
     <value>Bereit.</value>
@@ -882,7 +882,7 @@ Das Setup fordert dich auf, eBRestarter zu schließen. Starte die App nach der I
     <value>Neustart erforderlich</value>
   </data>
   <data name="Options_LanguageChanged_Restart_Message" xml:space="preserve">
-    <value>Die Sprache wurde geändert. Damit alle Texte aktualisiert werden, muss die Anwendung neu gestartet werden.
+    <value>Die Sprache wurde geändert. Sie gilt nach einem Neustart der Anwendung.
 
 Möchtest du die Anwendung jetzt neu starten?</value>
   </data>
@@ -1299,5 +1299,35 @@ Möchtest du die Anwendung jetzt neu starten?</value>
   </data>
   <data name="Go_to_API_options_Button.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Zu den API-Optionen</value>
+  </data>
+  <data name="General_CopyFailed" xml:space="preserve">
+    <value>Der Text konnte nicht kopiert werden, weil ein anderes Programm die Zwischenablage gerade benutzt. Bitte erneut versuchen.</value>
+  </data>
+  <data name="Settings_NotSaved_Title" xml:space="preserve">
+    <value>Einstellung nicht gespeichert</value>
+  </data>
+  <data name="Settings_NotSaved_Message" xml:space="preserve">
+    <value>Die Änderung gilt, konnte aber nicht in die Einstellungsdatei geschrieben werden, zum Beispiel weil ein Virenscanner oder eine Sicherung sie gerade sperrt. eBRestarter schreibt sie mit der nächsten Änderung, die gespeichert werden kann. Bis dahin geht sie beim Beenden verloren.</value>
+  </data>
+  <data name="Options_RestartFailed_Message" xml:space="preserve">
+    <value>eBRestarter konnte nicht neu gestartet werden. Bitte beende eBRestarter und starte es erneut, damit die neue Sprache gilt.</value>
+  </data>
+  <data name="General_EarningsLoadFailed" xml:space="preserve">
+    <value>Abruf der Punkte fehlgeschlagen. Nächster Versuch: {0}</value>
+  </data>
+  <data name="Install_FailedTitle" xml:space="preserve">
+    <value>Installation nicht abgeschlossen</value>
+  </data>
+  <data name="Install_FailedMessage" xml:space="preserve">
+    <value>Die Installation wurde abgebrochen oder ist fehlgeschlagen. Der Browser wurde nicht installiert.</value>
+  </data>
+  <data name="Options_AutoStartDisabledInTaskManager" xml:space="preserve">
+    <value>Windows startet eBRestarter nicht automatisch, weil der Autostart von eBRestarter im Task-Manager ausgeschaltet ist. Schalte ihn dort unter „Autostart-Apps“ ein.</value>
+  </data>
+  <data name="Options_AutoStartFailed" xml:space="preserve">
+    <value>Der Autostart konnte nicht geändert werden. Details stehen im Protokoll.</value>
+  </data>
+  <data name="Cleanup_FinishedWithLeftovers" xml:space="preserve">
+    <value>Bereinigung beendet. {0} Dateien oder Ordner konnten nicht gelöscht werden, weil sie gerade benutzt werden oder geschützt sind.</value>
   </data>
 </root>

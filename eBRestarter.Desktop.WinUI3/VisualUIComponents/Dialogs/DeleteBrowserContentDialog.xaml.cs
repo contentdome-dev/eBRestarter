@@ -16,6 +16,13 @@ public sealed partial class DeleteBrowserContentDialog : ContentDialog
         InitializeComponent();
 
         DataContext = ViewModelDeleteBrowserContent;
+
+        Closing += OnClosing;
+    }
+
+    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    {
+        args.Cancel = !ViewModelDeleteBrowserContent.TryAllowClosing();
     }
 
 }

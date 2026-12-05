@@ -22,6 +22,24 @@ public sealed class NavigationRouteProvider
     }
 
     /// <summary>
+    /// Returns the key <paramref name="pageType"/> is registered under, or <see langword="null"/> if it has none.
+    /// </summary>
+    public string? FindKey(Type pageType)
+    {
+        ArgumentNullException.ThrowIfNull(pageType);
+
+        foreach (var (key, registeredType) in _pages)
+        {
+            if (registeredType == pageType)
+            {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Returns the page to navigate to, or <see langword="false"/> if <paramref name="key"/> is unknown or its page
     /// is already shown.
     /// </summary>

@@ -6,6 +6,7 @@ using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Common.Ports.Outbound;
 using eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.Settings.Ports.Inbound;
 
 namespace eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
@@ -28,6 +29,7 @@ public sealed class ComputerRestartService(
     private readonly IOutboundPortOsProcessControl _processService = processService;
     private readonly TimeProvider _timeProvider = timeProvider;
 
+    private int _consecutiveFailedChecks;
     private bool _disposed;
 
     private Task? _backgroundTask;
@@ -131,7 +133,7 @@ public sealed class ComputerRestartService(
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                await CheckAndExecuteRestartAsync().ConfigureAwait(false);
+                await CheckOnceAsync().ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -146,6 +148,38 @@ public sealed class ComputerRestartService(
                 LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
                 ex,
                 "An unhandled fault occurred within the restart scheduler loop runtime.");
+        }
+    }
+
+    [ExceptionBoundary(ExceptionBoundaryKind.DegradationBoundary, Justification = "One failed check, such as a locked configuration file, must not stop the scheduler; it checks again at the next tick.")]
+    private async Task CheckOnceAsync()
+    {
+        try
+        {
+            await CheckAndExecuteRestartAsync().ConfigureAwait(false);
+
+            _consecutiveFailedChecks = 0;
+        }
+        catch (Exception ex)
+        {
+            _consecutiveFailedChecks++;
+
+            // The same failure at every tick would flood the log, so only the first one of a series is an error.
+            if (_consecutiveFailedChecks == 1)
+            {
+                _logger.LogError(
+                    LogEventIds.RestarterCycle.RestartCheckFailed,
+                    ex,
+                    "Checking the computer restart schedule failed; the scheduler checks again at the next tick.");
+            }
+            else
+            {
+                _logger.LogDebug(
+                    LogEventIds.RestarterCycle.RestartCheckFailed,
+                    "Checking the computer restart schedule failed again ({FailedChecks} times in a row): {Reason}",
+                    _consecutiveFailedChecks,
+                    ex.Message);
+            }
         }
     }
 
@@ -179,17 +213,24 @@ public sealed class ComputerRestartService(
             return;
         }
 
-        var restartDate = schedule.NextRestartDate.Value.Date;
-        bool isCorrectDay = restartDate == today;
-        bool isCorrectTime = now.Hour == schedule.RestartClockTime;
-
-        if (isCorrectDay && isCorrectTime)
+        // Within the restart window. The hour of "now" is not compared: on the day the clocks go forward, a restart at
+        // 2 o'clock falls into the hour after 3 o'clock.
+        // Schedule the following restart before rebooting, so the schedule is correct after the reboot.
+        try
         {
-            // Schedule the following restart before rebooting, so the schedule is correct after the reboot.
             SetNextRestartDate(today.AddDays(schedule.ComputerRestartIntervalDays).AddHours(schedule.RestartClockTime));
-
-            await ExecuteRestartSequenceAsync().ConfigureAwait(false);
         }
+        catch (SettingsNotSavedException exception)
+        {
+            // After the restart the old date would be read again and, within the tolerance, restart the computer once more.
+            _logger.LogError(
+                LogEventIds.RestarterCycle.RestartSequenceFailed,
+                exception,
+                "The date of the next computer restart could not be saved; this restart is skipped so that the computer does not restart again right after it.");
+            return;
+        }
+
+        await ExecuteRestartSequenceAsync().ConfigureAwait(false);
     }
 
     private void SetNextRestartDate(DateTime nextRestartDate)
@@ -214,7 +255,14 @@ public sealed class ComputerRestartService(
             _logger.LogInformation(
                 LogEventIds.RestarterCycle.RestartDispatchingReboot,
                 "Dispatching system level hardware reboot instruction sets...");
-            _processService.ShutdownComputer();
+            if (!_processService.ShutdownComputer())
+            {
+                _logger.LogError(
+                    LogEventIds.RestarterCycle.RestartRebootNotAccepted,
+                    null,
+                    "Windows did not accept the restart; eBRestarter keeps running.");
+                return;
+            }
 
             _applicationLifetime.ExitApplication(ApplicationExitSuccessCode);
         }

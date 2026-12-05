@@ -221,7 +221,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     }
 
     [Fact]
-    public async Task CheckForUpdateAsync_ShouldTakeTheFirstExecutableOrInstallerAsset()
+    public async Task CheckForUpdateAsync_ShouldTakeTheFirstSetupProgram_AndSkipMsiPackages()
     {
         const string assets = """
             [
@@ -236,7 +236,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
-        result.DownloadUrl.ShouldBe("https://github.com/eBRestarter.msi");
+        result.DownloadUrl.ShouldBe("https://github.com/eBRestarter.exe", "an .msi package cannot be started as Setup program");
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
 
-        await _download.Received(1).DownloadFileAsync(downloadUrl, Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>());
+        await _download.Received(1).DownloadFileAsync(downloadUrl, Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>(), Arg.Any<Func<Uri, bool>?>());
     }
 
     [Fact]
@@ -410,15 +410,97 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
-        _fileSystem.Received(1).DeleteFile(DownloadedFile());
+        _fileSystem.Received(1).DeleteDirectory(Path.GetDirectoryName(DownloadedFile())!);
         await _processControl.DidNotReceiveWithAnyArgs().StartExecutableAsync(default!);
         _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task DownloadAndInstallAsync_ShouldDeleteTheDownloadedSetup_AfterItRan(int? exitCode)
+    {
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(exitCode);
+
+        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        _fileSystem.Received().DeleteDirectory(Path.GetDirectoryName(DownloadedFile())!);
+    }
+
+    [Fact]
+    public async Task DownloadAndInstallAsync_ShouldDeleteTheFolderBeforeTheAppEnds_WhenSetupSucceeds()
+    {
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(0);
+
+        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        Received.InOrder(() =>
+        {
+            _fileSystem.DeleteDirectory(Arg.Any<string>());
+            _applicationLifetime.ExitApplication(0);
+        });
+    }
+
+    [Fact]
+    public async Task DownloadAndInstallAsync_ShouldKeepTheFileOpenFromTheCheckUntilSetupEnded()
+    {
+        var lockStream = Substitute.For<Stream>();
+        _fileSystem.OpenRead(Arg.Any<string>()).Returns(lockStream);
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(1);
+
+        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        Received.InOrder(() =>
+        {
+            _fileSystem.OpenRead(DownloadedFile());
+            _signatureVerifier.IsTrustedPublisher(DownloadedFile());
+            _processControl.StartExecutableAsync(DownloadedFile());
+            lockStream.Close();
+            _fileSystem.DeleteDirectory(Arg.Any<string>());
+        });
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public async Task DownloadAndInstallAsync_ShouldStillReportTheOutcome_WhenTheFolderCannotBeDeleted(Type exceptionType)
+    {
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(1);
+        _fileSystem.When(fileSystem => fileSystem.DeleteDirectory(Arg.Any<string>())).Throw((Exception)Activator.CreateInstance(exceptionType, "locked")!);
+
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        outcome.ShouldBe(UpdateInstallOutcome.InstallerNotCompleted);
+        _logger.Collector.GetSnapshot().ShouldContain(entry => entry.Id.Id == LogEventIds.Update.UpdateStagingCleanupFailed);
+    }
+
+    [Theory]
+    [InlineData("https://objects.githubusercontent.com/file", true)]
+    [InlineData("https://release-assets.githubusercontent.com/file", true)]
+    [InlineData("https://GitHub.com/file", true)]
+    [InlineData("https://evil.example/file", false)]
+    [InlineData("http://github.com/file", false)]
+    [InlineData("https://githubusercontent.com.evil.example/file", false)]
+    public async Task DownloadAndInstallAsync_ShouldOnlyAcceptGitHubAsTheSourceAfterRedirects(string source, bool expected)
+    {
+        Func<Uri, bool>? isAllowedSource = null;
+        _ = _download.DownloadFileAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<IProgress<DownloadProgressStatus>>(),
+            Arg.Any<CancellationToken>(),
+            Arg.Do<Func<Uri, bool>?>(check => isAllowedSource = check));
+
+        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        isAllowedSource.ShouldNotBeNull().Invoke(new Uri(source)).ShouldBe(expected);
     }
 
     [Fact]
     public async Task DownloadAndInstallAsync_ShouldWrapTheFailure_WhenTheDownloadFails()
     {
-        _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
+        _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>(), Arg.Any<Func<Uri, bool>?>())
             .ThrowsAsync(new IOException("disk full"));
 
         var exception = await Should.ThrowAsync<InvalidOperationException>(

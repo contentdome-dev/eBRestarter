@@ -79,15 +79,53 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 
             if (isEnabledInRegistry)
             {
-                fakeRegistryEntries.Add("eBRestarter", @"C:\Path\eB.exe");
+                fakeRegistryEntries.Add("eBRestarter", "\"C:\\Path\\eB.exe\"");
             }
             fakeRegistryEntries.Add("SomeOtherApp", @"C:\Other\app.exe");
 
+            _mockProcessInfo.GetCurrentExecutablePath().Returns(@"C:\Path\eB.exe");
             _mockRegistry.GetUserValues(RegistryPathRun).Returns(fakeRegistryEntries);
 
             bool result = await _sut.IsAutoStartEnabledAsync();
 
             result.ShouldBe(isEnabledInRegistry);
+        }
+
+        [Theory]
+        [InlineData(@"C:\Old\eB.exe", false)]
+        [InlineData(@"c:\path\EB.EXE", true)]
+        [InlineData(@"  C:\Path\eB.exe  ", true)]
+        [InlineData(@"C:\Path\eB.exe", true)]
+        public async Task IsAutoStartEnabledAsync_ShouldOnlyCountAnEntryForThisProgramFile(string command, bool expected)
+        {
+            _mockProcessInfo.GetCurrentExecutablePath().Returns(@"C:\Path\eB.exe");
+            _mockRegistry.GetUserValues(RegistryPathRun).Returns(new Dictionary<string, object> { ["eBRestarter"] = command });
+
+            (await _sut.IsAutoStartEnabledAsync()).ShouldBe(expected);
+        }
+
+        [Fact]
+        public async Task IsAutoStartEnabledAsync_ShouldNotCountAnEntryThatIsNoText()
+        {
+            _mockProcessInfo.GetCurrentExecutablePath().Returns(@"C:\Path\eB.exe");
+            _mockRegistry.GetUserValues(RegistryPathRun).Returns(new Dictionary<string, object> { ["eBRestarter"] = 42 });
+
+            (await _sut.IsAutoStartEnabledAsync()).ShouldBeFalse();
+        }
+
+        [Theory]
+        [InlineData(new byte[] { 0x03, 0, 0, 0 }, false)]
+        [InlineData(new byte[] { 0x07, 0, 0, 0 }, false)]
+        [InlineData(new byte[] { 0x02, 0, 0, 0 }, true)]
+        [InlineData(new byte[] { 0x06, 0, 0, 0 }, true)]
+        [InlineData(new byte[0], true)]
+        public async Task IsAutoStartEnabledAsync_ShouldRespectTheSwitchOfTheTaskManager(byte[] state, bool expected)
+        {
+            _mockProcessInfo.GetCurrentExecutablePath().Returns(@"C:\Path\eB.exe");
+            _mockRegistry.GetUserValues(RegistryPathRun).Returns(new Dictionary<string, object> { ["eBRestarter"] = @"C:\Path\eB.exe" });
+            _mockRegistry.GetUserValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", "eBRestarter").Returns(state);
+
+            (await _sut.IsAutoStartEnabledAsync()).ShouldBe(expected);
         }
 
         [Theory]

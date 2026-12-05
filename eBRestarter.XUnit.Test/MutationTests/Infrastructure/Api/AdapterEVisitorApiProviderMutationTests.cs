@@ -23,6 +23,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
 
     private static readonly ApiCredentials Credentials = new("surfer", "api-key");
 
+    private readonly FakeLogger<AdapterEVisitorApiProvider> _logger = new();
     private readonly IRestClient _restClient = Substitute.For<IRestClient>();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 7, 15, 14, 30, 0, TimeSpan.Zero));
 
@@ -41,20 +42,20 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     public async Task RetrieveEarningsAsync_ShouldRequestTodayTheMonthAndTheYearWithTheCredentials()
     {
         RespondToEverything(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.Error });
-        var now = _timeProvider.GetLocalNow().DateTime;
-        long nowSeconds = ((DateTimeOffset)now).ToUnixTimeSeconds();
-        long monthStartSeconds = ((DateTimeOffset)new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Local)).ToUnixTimeSeconds();
-        long yearStartSeconds = ((DateTimeOffset)new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Local)).ToUnixTimeSeconds();
+        // eBesucher counts days, months and years in Berlin time, in summer UTC+2 and in winter UTC+1.
+        long nowSeconds = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
+        long monthStartSeconds = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(2)).ToUnixTimeSeconds();
+        long yearStartSeconds = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(1)).ToUnixTimeSeconds();
 
         await CreateSut().RetrieveEarningsAsync(Credentials);
 
-        await ShouldHaveRequested(ApiWebLinks.GetHourlyEarnings(_timeProvider));
+        await ShouldHaveRequested(ApiWebLinks.HourlyEarningsOf(new DateOnly(2026, 7, 15)));
         await ShouldHaveRequested($"{ApiWebLinks.EarningsThisMonth}{monthStartSeconds}-{nowSeconds}");
         await ShouldHaveRequested($"{ApiWebLinks.EarningsThisMonth}{yearStartSeconds}-{nowSeconds}");
     }
 
     [Fact]
-    public async Task RetrieveEarningsAsync_ShouldIgnoreTheContentOfFailedResponses()
+    public async Task RetrieveEarningsAsync_ShouldReturnNothing_WhenTheRequestsFail()
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(call => new ApiResponse
@@ -66,7 +67,40 @@ public sealed class AdapterEVisitorApiProviderMutationTests
 
         var result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
-        ShouldBeEmptyEarnings(result);
+        result.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("hours", "hourly earnings")]
+    [InlineData("days", "daily earnings")]
+    [InlineData("months", "monthly earnings")]
+    public async Task RetrieveEarningsAsync_ShouldReturnNothing_AndNameTheFailedRequest_WhenOneOfTheRequestsFails(string failingRequest, string dataType)
+    {
+        long monthStartSeconds = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(2)).ToUnixTimeSeconds();
+        long yearStartSeconds = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(1)).ToUnixTimeSeconds();
+        string failingUrl = failingRequest switch
+        {
+            "hours" => ApiWebLinks.HourlyEarningsOf(new DateOnly(2026, 7, 15)),
+            "days" => $"{ApiWebLinks.EarningsThisMonth}{monthStartSeconds}-",
+            _ => $"{ApiWebLinks.EarningsThisMonth}{yearStartSeconds}-",
+        };
+        _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string url = call.Arg<ApiRequest>().Url;
+
+                return new ApiResponse
+                {
+                    IsSuccess = !url.StartsWith(failingUrl, StringComparison.Ordinal),
+                    StatusCode = ResponseCode.Success,
+                    Content = url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
+                };
+            });
+
+        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+
+        result.ShouldBeNull();
+        _logger.LatestRecord.Exception.ShouldBeOfType<HttpRequestException>().Message.ShouldBe($"The request for the {dataType} failed.");
     }
 
     [Theory]
@@ -161,7 +195,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
         result.YearlySum.ShouldBe(0.0);
     }
 
-    private AdapterEVisitorApiProvider CreateSut() => new(new FakeLogger<AdapterEVisitorApiProvider>(), _restClient, _timeProvider);
+    private AdapterEVisitorApiProvider CreateSut() => new(_logger, _restClient, _timeProvider);
 
     private void RespondToEverything(ApiResponse response) =>
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>()).Returns(response);

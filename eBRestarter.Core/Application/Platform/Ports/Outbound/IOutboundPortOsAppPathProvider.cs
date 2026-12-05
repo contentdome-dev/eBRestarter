@@ -4,6 +4,10 @@ public interface IOutboundPortOsAppPathProvider
 {
     string RetrieveAppDataPath();
 
+    /// <summary>
+    /// Folder for downloaded browser installers. Only eBRestarter writes into it, unlike the user's Downloads folder,
+    /// where other files could be loaded by an installer, and which the user may have moved.
+    /// </summary>
     string RetrieveDownloadsPath();
 
     string RetrieveConfigFilePath();

@@ -1,4 +1,5 @@
-﻿using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+﻿using eBRestarter.Core.Application.Browsers.BehavioralComponents.Helpers;
+using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Browsers.Ports.Outbound;
 using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Cleanup.UseCases;
@@ -9,6 +10,7 @@ using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Core.Domain.Services;
 using eBRestarter.Core.Domain.ValueObjects;
@@ -27,7 +29,6 @@ public sealed class RestarterCycleService(
     IOutboundPortApplicationValidator<ManageRestarterCycleRequest> validator) : IInboundPortRestarterCycleService
 {
     private const string CycleScopePropertyName = "RestarterCycleId";
-    private const BrowserType DefaultBrowser = BrowserType.Edge;
     private const int EmergencyCooldownSeconds = 5;
     private const int InitialDelaySeconds = 5;
     private const int SecondsPerHour = 3600;
@@ -50,12 +51,18 @@ public sealed class RestarterCycleService(
     private Task? _runTask;
     private IOutboundPortBrowser? _currentBrowser;
 
+    // Counts start requests as soon as they arrive, before they wait for the gate. A run that a newer start replaces
+    // must not report "stopped" at its end: that report would reach the UI after the new start and show the new run
+    // as stopped while it runs.
+    private int _startRequests;
+
     public event EventHandler<RestarterCycleProgress>? ProgressChanged;
 
     public bool IsRunning => Volatile.Read(ref _runTask) is { IsCompleted: false };
 
     public async Task StartAsync()
     {
+        int startRequest = Interlocked.Increment(ref _startRequests);
         Task run;
 
         await _lifecycleGate.WaitAsync().ConfigureAwait(false);
@@ -71,7 +78,7 @@ public sealed class RestarterCycleService(
 
             var cts = new CancellationTokenSource();
             _cts = cts;
-            run = RunAsync(cts.Token);
+            run = RunAsync(startRequest, cts.Token);
             Volatile.Write(ref _runTask, run);
         }
         finally
@@ -119,7 +126,7 @@ public sealed class RestarterCycleService(
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.BackgroundLoop, Justification = "Top-level boundary for the continuous restarter cycle execution loop.")]
-    private async Task RunAsync(CancellationToken cancellationToken)
+    private async Task RunAsync(int startRequest, CancellationToken cancellationToken)
     {
         using var cycleScope = _logger.BeginScope(CycleScopePropertyName, Guid.NewGuid().ToString("N"));
         var finalNotice = CycleNotice.None;
@@ -145,7 +152,11 @@ public sealed class RestarterCycleService(
         finally
         {
             await CloseCurrentBrowserAsync().ConfigureAwait(false);
-            ReportProgress(RestartTaskState.Idle, 0, finalNotice);
+
+            if (Volatile.Read(ref _startRequests) == startRequest)
+            {
+                ReportProgress(RestartTaskState.Idle, 0, finalNotice);
+            }
         }
     }
 
@@ -219,15 +230,7 @@ public sealed class RestarterCycleService(
             progress,
             cancellationToken).ConfigureAwait(false);
 
-        // Schedule the next run based on the latest settings: the user may have changed the interval meanwhile.
-        DateTime today = _timeProvider.GetLocalNow().Date;
-        _settingsStore.Update(config => config.Browser.DeleteBrowserCacheIntervalDays > 0
-            ? config with
-            {
-                Browser = config.Browser.WithNextCleanupDate(
-                    _browserCleanupScheduleService.CalculateNextCleanupDateAfterRun(today, config.Browser.DeleteBrowserCacheIntervalDays)),
-            }
-            : config);
+        ScheduleNextCleanup();
 
         string? failure = result switch
         {
@@ -250,6 +253,31 @@ public sealed class RestarterCycleService(
         return CycleNotice.CleanupFailed;
     }
 
+    private void ScheduleNextCleanup()
+    {
+        // Based on the latest settings: the user may have changed the interval meanwhile.
+        DateTime today = _timeProvider.GetLocalNow().Date;
+
+        try
+        {
+            _settingsStore.Update(config => config.Browser.IsCleanupEnabled
+                ? config with
+                {
+                    Browser = config.Browser.WithNextCleanupDate(
+                        _browserCleanupScheduleService.CalculateNextCleanupDateAfterRun(today, config.Browser.DeleteBrowserCacheIntervalDays)),
+                }
+                : config);
+        }
+        catch (SettingsNotSavedException exception)
+        {
+            // The new date applies anyway, so the cleanup does not repeat at every round.
+            _logger.LogWarning(
+                LogEventIds.Configuration.ConfigurationSaveFailed,
+                exception,
+                "The date of the next browser cleanup could not be saved; it applies until eBRestarter ends.");
+        }
+    }
+
     private bool TryCreateRequest(out ManageRestarterCycleRequest request)
     {
         request = CreateRequest(_settingsStore.Current);
@@ -269,7 +297,7 @@ public sealed class RestarterCycleService(
     }
 
     private static ManageRestarterCycleRequest CreateRequest(AppConfig config) => new(
-        BrowserType: Enum.TryParse<BrowserType>(config.Browser.Selected, ignoreCase: true, out var selected) ? selected : DefaultBrowser,
+        BrowserType: SurfBrowserHelper.TryResolve(config.Browser.Selected, out var selected) ? selected : SurfBrowserHelper.DefaultBrowser,
         Username: config.Username,
         RuntimeSeconds: config.Browser.RuntimeHours * SecondsPerHour,
         PauseSeconds: config.Browser.RuntimePauseSeconds,

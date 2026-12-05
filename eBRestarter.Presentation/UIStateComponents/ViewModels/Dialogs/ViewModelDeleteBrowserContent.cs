@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using eBRestarter.Core.Application.Browsers.BehavioralComponents.Helpers;
 using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Browsers.Ports.Inbound;
 using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
@@ -29,6 +30,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     private const string KeyConfigError = "Cleanup_ConfigError";
     private const string KeyFailed = "Cleanup_Failed";
     private const string KeyFinished = "Cleanup_Finished";
+    private const string KeyFinishedWithLeftovers = "Cleanup_FinishedWithLeftovers";
     private const string KeyLoading = "Cleanup_Loading";
     private const string KeyNoPaths = "Cleanup_NoPaths";
     private const string KeyReady = "Cleanup_Ready";
@@ -38,6 +40,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     private readonly ILocalizationProvider _localization;
     private readonly ILogger<ViewModelDeleteBrowserContent> _logger;
 
+    private readonly bool _isBrowserKnown;
     private BrowserType _selectedBrowserType;
     private CancellationTokenSource? _cancellationTokenSource;
 
@@ -62,7 +65,11 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
 
         string selectedBrowser = settingsStore.Current.Browser.Selected;
 
-        if (Enum.TryParse(selectedBrowser, ignoreCase: true, out BrowserType browserType))
+        // The same browser the surf cycle uses; an unknown name from an edited file blocks the cleanup instead of
+        // cleaning an arbitrary profile.
+        _isBrowserKnown = SurfBrowserHelper.TryResolve(selectedBrowser, out BrowserType browserType);
+
+        if (_isBrowserKnown)
         {
             _selectedBrowserType = browserType;
             var description = browserCatalog.Describe(browserType);
@@ -97,6 +104,23 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     [ObservableProperty] public partial double ProgressValue { get; set; }
     [ObservableProperty] public partial string StatusText { get; set; }
 
+    /// <summary>
+    /// Called when the dialog is about to close. A running cleanup is cancelled first and keeps the dialog open until it
+    /// has stopped: a hidden cleanup would go on unseen, and a reopened dialog could start a second one.
+    /// </summary>
+    /// <returns><see langword="true"/> if the dialog may close.</returns>
+    public bool TryAllowClosing()
+    {
+        if (!IsBusy)
+        {
+            return true;
+        }
+
+        CancelCleaning();
+
+        return false;
+    }
+
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void CancelCleaning()
     {
@@ -129,7 +153,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
 
     private bool CanCancel() => IsBusy;
 
-    private bool CanClean() => !IsBusy && (IsDeleteCookiesChecked || IsDeleteInternetCacheChecked);
+    private bool CanClean() => _isBrowserKnown && !IsBusy && (IsDeleteCookiesChecked || IsDeleteInternetCacheChecked);
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for browser cache cleanup execution.")]
     private async Task ExecuteCleaningAsync(bool forceClose)
@@ -152,6 +176,9 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
 
             switch (outcome)
             {
+                case DeleteBrowserContentSuccess { ItemsNotDeleted: > 0 } success:
+                    StatusText = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyFinishedWithLeftovers), success.ItemsNotDeleted);
+                    break;
                 case DeleteBrowserContentProcessConflict:
                     StatusText = _localization.RetrieveString(KeyBrowserRunning);
                     IsProcessConflict = true;

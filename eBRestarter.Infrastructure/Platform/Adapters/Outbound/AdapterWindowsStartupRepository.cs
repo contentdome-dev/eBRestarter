@@ -35,6 +35,8 @@ public sealed class AdapterWindowsStartupRepository : IOutboundPortAutoStartRepo
     private const string RegistryPathEdgePolicies = @"SOFTWARE\Policies\Microsoft\Edge";
     private const string RegistryPathPasswordLess = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device";
     private const string RegistryPathRun = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    private const string RegistryPathStartupApproved = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const byte StartupApprovedDisabledFlag = 0x01;
 
     private readonly ILogger<AdapterWindowsStartupRepository> _logger;
     private readonly IOutboundPortProcessInfoProvider _processInfo;
@@ -96,7 +98,11 @@ public sealed class AdapterWindowsStartupRepository : IOutboundPortAutoStartRepo
         try
         {
             var entries = RetrieveStartupEntries();
-            bool isEnabled = entries.ContainsKey(ApplicationAutostartKey);
+
+            bool isEnabled = entries.TryGetValue(ApplicationAutostartKey, out var command)
+                && NamesCurrentExecutable(command)
+                && !IsSwitchedOffInTaskManager();
+
             return Task.FromResult(isEnabled);
         }
         catch (Exception exception)
@@ -105,6 +111,19 @@ public sealed class AdapterWindowsStartupRepository : IOutboundPortAutoStartRepo
             return Task.FromResult(false);
         }
     }
+
+    // An entry of a moved or older eBRestarter would start another program file, or none at all.
+    private bool NamesCurrentExecutable(object? command)
+    {
+        string? path = (command as string)?.Trim().Trim('"');
+
+        return path is not null && string.Equals(path, _processInfo.GetCurrentExecutablePath(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The Task Manager keeps the entry and marks it as switched off in the first byte of this value.
+    private bool IsSwitchedOffInTaskManager() =>
+        _registry.GetUserValue(RegistryPathStartupApproved, ApplicationAutostartKey) is byte[] { Length: > 0 } state
+        && (state[0] & StartupApprovedDisabledFlag) != 0;
 
     public bool IsBrowserStartupBoostEnabled()
     {

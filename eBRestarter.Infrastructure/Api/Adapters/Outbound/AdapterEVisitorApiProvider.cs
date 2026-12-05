@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Net.Http;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
@@ -33,11 +34,11 @@ public sealed partial class AdapterEVisitorApiProvider(
 
         var username = credentials.Username;
         var apiKey = credentials.ApiKey;
-        var now = _timeProvider.GetLocalNow().DateTime;
+        var now = EVisitorApiClockUtility.Now(_timeProvider);
 
-        var startOfMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Local);
+        var startOfMonth = EVisitorApiClockUtility.StartOfDay(now.Year, now.Month, 1);
 
-        var startOfYear = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        var startOfYear = EVisitorApiClockUtility.StartOfDay(now.Year, 1, 1);
 
         try
         {
@@ -94,11 +95,11 @@ public sealed partial class AdapterEVisitorApiProvider(
     private async Task<double[]> RetrieveDailyEarningsRawAsync(
         string username,
         string apiKey,
-        DateTime start,
-        DateTime end)
+        DateTimeOffset start,
+        DateTimeOffset end)
     {
-        var unixStart = ((DateTimeOffset)start).ToUnixTimeSeconds();
-        var unixEnd = ((DateTimeOffset)end).ToUnixTimeSeconds();
+        var unixStart = start.ToUnixTimeSeconds();
+        var unixEnd = end.ToUnixTimeSeconds();
 
         string url = $"{ApiWebLinks.EarningsThisMonth}{unixStart}-{unixEnd}";
 
@@ -113,15 +114,11 @@ public sealed partial class AdapterEVisitorApiProvider(
         var daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
 
         var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
-
-        if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
-        {
-            return new double[daysInMonth];
-        }
+        EnsureSucceeded(response, "daily earnings");
 
         try
         {
-            return EVisitorApiResponseUtility.ParseDailyEarnings(response.Content, daysInMonth, _logger);
+            return EVisitorApiResponseUtility.ParseDailyEarnings(response.Content, start.Year, start.Month, _logger);
         }
         catch (Exception exception)
         {
@@ -134,18 +131,14 @@ public sealed partial class AdapterEVisitorApiProvider(
     {
         var request = new ApiRequest
         {
-            Url = ApiWebLinks.GetHourlyEarnings(_timeProvider),
+            Url = ApiWebLinks.HourlyEarningsOf(DateOnly.FromDateTime(EVisitorApiClockUtility.Now(_timeProvider).DateTime)),
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
             Username = username,
             Password = apiKey
         };
 
         var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
-
-        if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
-        {
-            return new double[HoursInDayCount];
-        }
+        EnsureSucceeded(response, "hourly earnings");
 
         try
         {
@@ -161,11 +154,11 @@ public sealed partial class AdapterEVisitorApiProvider(
     private async Task<double[]> RetrieveMonthlyEarningsRawAsync(
         string username,
         string apiKey,
-        DateTime start,
-        DateTime end)
+        DateTimeOffset start,
+        DateTimeOffset end)
     {
-        var unixStart = ((DateTimeOffset)start).ToUnixTimeSeconds();
-        var unixEnd = ((DateTimeOffset)end).ToUnixTimeSeconds();
+        var unixStart = start.ToUnixTimeSeconds();
+        var unixEnd = end.ToUnixTimeSeconds();
 
         string url = $"{ApiWebLinks.EarningsThisMonth}{unixStart}-{unixEnd}";
 
@@ -178,15 +171,11 @@ public sealed partial class AdapterEVisitorApiProvider(
         };
 
         var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
-
-        if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
-        {
-            return new double[MonthsInYearCount];
-        }
+        EnsureSucceeded(response, "monthly earnings");
 
         try
         {
-            return EVisitorApiResponseUtility.ParseMonthlyEarnings(response.Content, _logger);
+            return EVisitorApiResponseUtility.ParseMonthlyEarnings(response.Content, start.Year, _logger);
         }
         catch (Exception exception)
         {
@@ -195,6 +184,16 @@ public sealed partial class AdapterEVisitorApiProvider(
         }
     }
 
+
+    // A failed request must not look like a period without points: the whole retrieval fails, and the overview keeps
+    // the last values and says that the retrieval failed.
+    private static void EnsureSucceeded(ApiResponse response, string dataType)
+    {
+        if (!response.IsSuccess)
+        {
+            throw new HttpRequestException($"The request for the {dataType} failed.");
+        }
+    }
 
     [LoggerMessage(
         EventId = LogEventIds.Api.EarningsRetrievalFailed,

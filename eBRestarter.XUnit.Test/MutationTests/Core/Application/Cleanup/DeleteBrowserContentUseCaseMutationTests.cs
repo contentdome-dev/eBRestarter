@@ -71,6 +71,20 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
         _fileDeletion.Received(1).DeleteSingleFile(CookieFile);
     }
 
+    [Theory]
+    [InlineData(2, false, 3)]
+    [InlineData(2, true, 2)]
+    [InlineData(0, true, 0)]
+    public async Task ExecuteAsync_ShouldCountWhatStayed_InTheFoldersAndTheCookieFiles(int itemsLeftInFolders, bool cookieFileDeleted, int expected)
+    {
+        _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()).Returns(itemsLeftInFolders);
+        _fileDeletion.DeleteSingleFile(CookieFile).Returns(cookieFileDeleted);
+
+        var result = await ExecuteAsync(Request(cookies: true, cache: true));
+
+        (result is DeleteBrowserContentSuccess success && success.ItemsNotDeleted == expected).ShouldBeTrue();
+    }
+
     [Fact]
     public async Task ExecuteAsync_ShouldReportAnalyzingWithTheNumberOfDirectoriesAndThenFinished()
     {

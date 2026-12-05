@@ -34,6 +34,16 @@ public sealed class WmiQueryWrapperMutationTests
     }
 
     [Fact]
+    public void CreateQueryOptions_ShouldLimitEveryQueryToThirtySeconds_AndReadItOnlyOnce()
+    {
+        var options = WmiQueryWrapper.CreateQueryOptions();
+
+        options.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
+        options.ReturnImmediately.ShouldBeTrue();
+        options.Rewindable.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Query_ShouldThrowManagementException_WhenTheClassDoesNotExist()
     {
         Should.Throw<ManagementException>(() => _sut.Query("SELECT Name FROM Win32_eBRestarterNoSuchClass", new[] { "Name" }));

@@ -26,6 +26,10 @@ public sealed partial class AdapterEVRestarterConfigRepository(
 {
     private const string BackupSuffix = ".bak";
     private const string CorruptSuffixPattern = ".corrupt-{0:yyyyMMdd-HHmmss}";
+    private const int ReadAttempts = 3;
+
+    // A virus scanner or a backup may hold the file for a moment; reading it again soon usually works.
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(100);
 
     private readonly IOutboundPortFileSystem _fileSystem = fileSystem;
     private readonly ILogger<AdapterEVRestarterConfigRepository> _logger = logger;
@@ -86,7 +90,7 @@ public sealed partial class AdapterEVRestarterConfigRepository(
     {
         try
         {
-            var json = _fileSystem.ReadAllText(path);
+            var json = ReadWithRetry(path);
             var parsed = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig);
 
             if (parsed is not null)
@@ -104,13 +108,33 @@ public sealed partial class AdapterEVRestarterConfigRepository(
         return false;
     }
 
-    // Files written by older versions may contain explicit nulls for the nested sections.
+    private string ReadWithRetry(string path)
+    {
+        for (int attempt = 1; attempt < ReadAttempts; attempt++)
+        {
+            try
+            {
+                return _fileSystem.ReadAllText(path);
+            }
+            catch (IOException exception) when (exception is not FileNotFoundException and not DirectoryNotFoundException)
+            {
+                LogConfigurationReadRetried(exception, path);
+                Thread.Sleep(ReadRetryDelay);
+            }
+        }
+
+        // The last attempt passes a lasting failure on.
+        return _fileSystem.ReadAllText(path);
+    }
+
+    // Files written by older versions may contain explicit nulls for the nested sections, and edited files values the
+    // options do not offer. Normalizing them here lets the options show exactly the values the app works with.
     private static AppConfig Normalize(AppConfig config) => config with
     {
         Username = config.Username ?? string.Empty,
-        Browser = config.Browser ?? new BrowserSettings(),
-        Settings = config.Settings ?? new GeneralSettings(),
-        Computer = config.Computer ?? new ComputerRestartSettings(),
+        Browser = (config.Browser ?? new BrowserSettings()).Normalize(),
+        Settings = (config.Settings ?? new GeneralSettings()).Normalize(),
+        Computer = (config.Computer ?? new ComputerRestartSettings()).Normalize(),
     };
 
     private AppConfig RestoreFromBackup(AppConfig backup, string filePath)
@@ -141,6 +165,10 @@ public sealed partial class AdapterEVRestarterConfigRepository(
             LogCorruptFileNotMoved(exception, filePath);
         }
     }
+
+    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationReadRetried, Level = LogLevel.Debug,
+        Message = "The configuration file {Path} is locked; reading it again.")]
+    private partial void LogConfigurationReadRetried(Exception exception, string path);
 
     [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationSaved, Level = LogLevel.Debug,
         Message = "Configuration saved to {Path}.")]

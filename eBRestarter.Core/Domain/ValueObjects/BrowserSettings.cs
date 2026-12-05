@@ -1,3 +1,5 @@
+using eBRestarter.Core.Domain.Policies;
+
 namespace eBRestarter.Core.Domain.ValueObjects;
 
 /// <summary>
@@ -5,6 +7,11 @@ namespace eBRestarter.Core.Domain.ValueObjects;
 /// </summary>
 public sealed record BrowserSettings
 {
+    public const int MinimumRuntimeHours = 1;
+    public const int MaximumRuntimeHours = 12;
+    public const int MinimumPauseSeconds = 20;
+    public const int MaximumPauseSeconds = 60;
+
     public bool StartBrowserWithProgrammStart { get; init; }
 
     public bool CheckBrowserAliveRoutine { get; init; }
@@ -18,6 +25,8 @@ public sealed record BrowserSettings
     public int DeleteBrowserCacheIntervalDays { get; init; }
 
     public DateTime NextBrowserDeleteCacheDate { get; init; }
+
+    public bool IsCleanupEnabled => DeleteBrowserCacheIntervalDays > 0;
 
     /// <summary>
     /// Sets the cleanup interval and schedules the next cleanup <paramref name="intervalDays"/> days from today.
@@ -37,4 +46,15 @@ public sealed record BrowserSettings
     }
 
     public BrowserSettings WithNextCleanupDate(DateTime date) => this with { NextBrowserDeleteCacheDate = date };
+
+    /// <summary>
+    /// Moves the values of an edited or older file into the ranges that the options offer.
+    /// </summary>
+    public BrowserSettings Normalize() => this with
+    {
+        Selected = Selected ?? string.Empty,
+        RuntimeHours = Math.Clamp(RuntimeHours, MinimumRuntimeHours, MaximumRuntimeHours),
+        RuntimePauseSeconds = Math.Clamp(RuntimePauseSeconds, MinimumPauseSeconds, MaximumPauseSeconds),
+        DeleteBrowserCacheIntervalDays = ScheduleIntervalPolicy.ToSupported(DeleteBrowserCacheIntervalDays),
+    };
 }

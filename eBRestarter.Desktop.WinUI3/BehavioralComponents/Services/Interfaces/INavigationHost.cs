@@ -14,5 +14,8 @@ public interface INavigationHost : INavigationService
 
     void RegisterRoute(string key, Type pageType);
 
+    /// <summary>The key of <paramref name="pageType"/>, or <see langword="null"/> if the page is not registered.</summary>
+    string? FindRouteKey(Type pageType);
+
     bool NavigateTo(string key, object? parameter, NavigationTransitionInfo? transitionInfo);
 }

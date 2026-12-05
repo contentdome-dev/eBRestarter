@@ -1,6 +1,8 @@
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.Settings.Ports.Outbound;
 using eBRestarter.Core.Domain.ValueObjects;
 
@@ -84,5 +86,63 @@ public sealed class SettingsStoreServiceMutationTests
         exception.Message.ShouldNotBeNullOrWhiteSpace();
         _repository.DidNotReceiveWithAnyArgs().SaveConfig(default!);
         _changes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Update_ShouldApplyAndNotifyTheChange_AndReportThatItWasNotSaved_WhenTheFileCannotBeWritten()
+    {
+        var saveFailure = new InvalidOperationException("locked");
+        _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(saveFailure);
+
+        var exception = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
+
+        exception.InnerException.ShouldBeSameAs(saveFailure);
+        exception.Message.ShouldNotBeNullOrWhiteSpace();
+        _sut.Current.Username.ShouldBe("Changed");
+        _changes.ShouldHaveSingleItem().Username.ShouldBe("Changed");
+    }
+
+    [Fact]
+    public void Update_ShouldRaiseSaveFailed_AfterChanged_WithTheExceptionItThrows()
+    {
+        var events = new List<string>();
+        SettingsNotSavedException? reported = null;
+        _sut.Changed += (_, _) => events.Add("Changed");
+        _sut.SaveFailed += (_, exception) =>
+        {
+            events.Add("SaveFailed");
+            reported = exception;
+        };
+        _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(new InvalidOperationException("locked"));
+
+        var thrown = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
+
+        reported.ShouldBeSameAs(thrown);
+        events.ShouldBe(["Changed", "SaveFailed"]);
+    }
+
+    [Fact]
+    public void Update_ShouldNotRaiseSaveFailed_WhenTheFileIsWritten()
+    {
+        int failures = 0;
+        _sut.SaveFailed += (_, _) => failures++;
+
+        _sut.Update(config => config with { Username = "Changed" });
+
+        failures.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Update_ShouldKeepTheSettingsAndNotNotify_WhenSavingFailsUnexpectedly()
+    {
+        int failures = 0;
+        _sut.SaveFailed += (_, _) => failures++;
+        _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(new FormatException("bug"));
+
+        Should.Throw<FormatException>(() => _sut.Update(config => config with { Username = "Changed" }));
+
+        _sut.Current.Username.ShouldBe("Stored");
+        _changes.ShouldBeEmpty();
+        failures.ShouldBe(0);
     }
 }

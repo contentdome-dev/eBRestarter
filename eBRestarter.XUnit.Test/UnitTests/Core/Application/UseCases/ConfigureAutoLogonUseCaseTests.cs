@@ -4,6 +4,7 @@ using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Core.Application.AutoLogon.UseCases;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
@@ -161,7 +162,23 @@ public class ConfigureAutoLogonUseCaseTests
     }
 
     [Fact]
-    public void Execute_ShouldReturnDomainError_OnInvalidOperationException()
+    public void Execute_ShouldReturnDomainError_WhenTheDomainControllerIsUnreachable()
+    {
+        var request = new ConfigureAutoLogonRequest(
+            IsDeactivateAction: false,
+            Username: "u",
+            Domain: "d",
+            Password: "p");
+        _mockAutoLogonPort.IsPasswordlessAuthEnabled().Returns(false);
+        _mockCredentialValidationPort.ValidateCredentials("u", "d", "p").Returns(_ => throw new DomainControllerUnreachableException());
+
+        var outcome = _sut.Execute(request);
+
+        (outcome is AutoLogonDomainError).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Execute_ShouldReturnUnexpectedError_WhenTheSettingsCannotBeWritten()
     {
         var request = new ConfigureAutoLogonRequest(
             IsDeactivateAction: false,
@@ -172,11 +189,11 @@ public class ConfigureAutoLogonUseCaseTests
         _mockCredentialValidationPort.ValidateCredentials("u", "d", "p").Returns(true);
         _mockAutoLogonPort
             .When(x => x.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()))
-            .Do(_ => throw new InvalidOperationException());
+            .Do(_ => throw new InvalidOperationException("Failed to enable AutoLogon."));
 
         var outcome = _sut.Execute(request);
 
-        (outcome is AutoLogonDomainError).ShouldBeTrue();
+        (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
     }
 
     [Fact]

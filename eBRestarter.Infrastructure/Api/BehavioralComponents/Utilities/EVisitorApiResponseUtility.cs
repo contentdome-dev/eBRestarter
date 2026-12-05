@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
@@ -20,13 +21,16 @@ public static partial class EVisitorApiResponseUtility
     private const int MonthsInYearCount = 12;
     private const string ValuePropertyName = "value";
 
+    private static readonly CultureInfo GermanCulture = CultureInfo.GetCultureInfo("de-DE");
 
-    public static double[] ParseDailyEarnings(string jsonContent, int daysInMonth, ILogger logger)
+
+    /// <summary>The points of every day of <paramref name="month"/>; entries of other months are left out.</summary>
+    public static double[] ParseDailyEarnings(string? jsonContent, int year, int month, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        var dailyEarnings = new double[daysInMonth];
+        var dailyEarnings = new double[DateTime.DaysInMonth(year, month)];
 
-        if (string.IsNullOrWhiteSpace(jsonContent) || daysInMonth <= 0)
+        if (string.IsNullOrWhiteSpace(jsonContent))
         {
             return dailyEarnings;
         }
@@ -34,36 +38,26 @@ public static partial class EVisitorApiResponseUtility
         try
         {
             using var jsonDocument = JsonDocument.Parse(jsonContent);
-            var root = jsonDocument.RootElement;
 
-            if (root.ValueKind == JsonValueKind.Array)
+            foreach (var (date, value) in ReadHistoricalEntries(jsonDocument.RootElement))
             {
-                foreach (var jsonElement in root.EnumerateArray())
+                if (date.Year == year && date.Month == month)
                 {
-                    if (jsonElement.TryGetProperty(FromW3CPropertyName, out var dateProperty) &&
-                        dateProperty.GetString() is { Length: > 0 } dateString &&
-                        DateTime.TryParse(dateString, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date) &&
-                        date.Day - 1 is int dayIndex && dayIndex >= 0 && dayIndex < daysInMonth)
-                    {
-                        dailyEarnings[dayIndex] += RetrieveValueSafe(jsonElement);
-                    }
+                    dailyEarnings[date.Day - 1] += value;
                 }
             }
-
-            for (var index = 0; index < dailyEarnings.Length; index++)
-            {
-                dailyEarnings[index] = Math.Round(dailyEarnings[index], 2);
-            }
         }
-        catch (Exception exception)
+        catch (JsonException exception)
         {
             LogApiResponseParsingFailed(logger, exception, nameof(ParseDailyEarnings));
         }
 
+        RoundToCents(dailyEarnings);
+
         return dailyEarnings;
     }
 
-    public static double[] ParseHourlyEarnings(string jsonContent, ILogger logger)
+    public static double[] ParseHourlyEarnings(string? jsonContent, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         var hourly = new double[HoursInDayCount];
@@ -122,7 +116,8 @@ public static partial class EVisitorApiResponseUtility
         }
     }
 
-    public static double[] ParseMonthlyEarnings(string jsonContent, ILogger logger)
+    /// <summary>The points of every month of <paramref name="year"/>; entries of other years are left out.</summary>
+    public static double[] ParseMonthlyEarnings(string? jsonContent, int year, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         var monthlyEarnings = new double[MonthsInYearCount];
@@ -135,33 +130,53 @@ public static partial class EVisitorApiResponseUtility
         try
         {
             using var jsonDocument = JsonDocument.Parse(jsonContent);
-            var root = jsonDocument.RootElement;
 
-            if (root.ValueKind == JsonValueKind.Array)
+            foreach (var (date, value) in ReadHistoricalEntries(jsonDocument.RootElement))
             {
-                foreach (var jsonElement in root.EnumerateArray())
+                if (date.Year == year)
                 {
-                    if (jsonElement.TryGetProperty(FromW3CPropertyName, out var dateProperty) &&
-                        dateProperty.GetString() is { Length: > 0 } dateString &&
-                        DateTime.TryParse(dateString, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date) &&
-                        date.Month - 1 is int monthIndex && monthIndex >= 0 && monthIndex < MonthsInYearCount)
-                    {
-                        monthlyEarnings[monthIndex] += RetrieveValueSafe(jsonElement);
-                    }
+                    monthlyEarnings[date.Month - 1] += value;
                 }
             }
-
-            for (var index = 0; index < monthlyEarnings.Length; index++)
-            {
-                monthlyEarnings[index] = Math.Round(monthlyEarnings[index], 2);
-            }
         }
-        catch (Exception exception)
+        catch (JsonException exception)
         {
             LogApiResponseParsingFailed(logger, exception, nameof(ParseMonthlyEarnings));
         }
 
+        RoundToCents(monthlyEarnings);
+
         return monthlyEarnings;
+    }
+
+    // Every entry on its own: one that does not fit (no object, no text date, an odd value) is skipped and does not
+    // drop the entries after it. The date counts as the API writes it, with its own offset: converted to the time zone
+    // of this PC, the first of a month would land in the previous month on a PC that runs on UTC.
+    private static IEnumerable<(DateTimeOffset Date, double Value)> ReadHistoricalEntries(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var element in root.EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty(FromW3CPropertyName, out var dateProperty)
+                && dateProperty.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(dateProperty.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+            {
+                yield return (date, RetrieveValueSafe(element));
+            }
+        }
+    }
+
+    private static void RoundToCents(double[] values)
+    {
+        for (var index = 0; index < values.Length; index++)
+        {
+            values[index] = Math.Round(values[index], 2);
+        }
     }
 
     private static void ParseHourlyEarningsFromJsonArray(JsonElement root, double[] hourly)
@@ -209,25 +224,29 @@ public static partial class EVisitorApiResponseUtility
 
     private static double RetrieveValueSafe(JsonElement item)
     {
-        if (item.TryGetProperty(ValuePropertyName, out var valueProperty))
+        if (!item.TryGetProperty(ValuePropertyName, out var valueProperty))
         {
-            if (valueProperty.ValueKind == JsonValueKind.Number)
-            {
-                return valueProperty.GetDouble();
-            }
+            return 0.0;
+        }
 
-            if (valueProperty.ValueKind == JsonValueKind.String && valueProperty.GetString() is { Length: > 0 } valueString)
-            {
-                if (double.TryParse(valueString, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedValue))
-                {
-                    return parsedValue;
-                }
+        double value = valueProperty.ValueKind switch
+        {
+            JsonValueKind.Number when valueProperty.TryGetDouble(out var number) => number,
+            JsonValueKind.String => ParseNumberText(valueProperty.GetString()),
+            _ => 0.0,
+        };
 
-                if (double.TryParse(valueString.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedValueReplaced))
-                {
-                    return parsedValueReplaced;
-                }
-            }
+        return double.IsFinite(value) ? value : 0.0;
+    }
+
+    // "0.05" as well as the German "0,05" and "1.234,56". NumberStyles.Any took the comma for a thousands separator,
+    // so "0,05" became 5.
+    private static double ParseNumberText(string? text)
+    {
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            || double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, GermanCulture, out value))
+        {
+            return value;
         }
 
         return 0.0;

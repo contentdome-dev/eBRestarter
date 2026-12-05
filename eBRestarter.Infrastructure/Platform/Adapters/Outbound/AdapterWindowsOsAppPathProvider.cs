@@ -30,7 +30,7 @@ public sealed class AdapterWindowsOsAppPathProvider(
 
     public string RetrieveConfigFilePath() => Path.Combine(RetrieveAppDataPath(), ConfigFileName);
 
-    public string RetrieveDownloadsPath() => Path.Combine(_pathProvider.RetrieveUserProfileDirectory(), DownloadsFolderName);
+    public string RetrieveDownloadsPath() => Path.Combine(RetrieveAppDataPath(), DownloadsFolderName);
 
     public string RetrieveLogDirectoryPath() => Path.Combine(RetrieveAppDataPath(), LogFolderName);
 

@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -92,6 +94,60 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
         process.Received(1).Dispose();
     }
 
+    public static TheoryData<Exception> WaitFailures => new()
+    {
+        new Win32Exception(5),
+        new InvalidOperationException("No process is associated with this object."),
+        new NotSupportedException("remote"),
+    };
+
+    [Theory]
+    [MemberData(nameof(WaitFailures))]
+    public async Task CloseAllOpenProgramsAsync_ShouldSkipAProgramThatCannotBeWaitedFor_AndStillWaitForTheOthers(Exception failure)
+    {
+        using var window = MessageOnlyWindow.Create();
+        var elevated = CreateProcess("Taskmgr");
+        elevated.MainWindowHandle.Returns(window.Handle);
+        elevated.WaitForExitAsync().Returns(Task.FromException(failure));
+        var editor = CreateProcess("Editor");
+        editor.MainWindowHandle.Returns(window.Handle);
+        var editorExited = new TaskCompletionSource();
+        editor.WaitForExitAsync().Returns(editorExited.Task);
+        _processWrapper.GetProcesses().Returns([elevated, editor]);
+
+        var closing = CreateSut().CloseAllOpenProgramsAsync(5000);
+        var finishedBeforeTheEditorClosed = closing.IsCompleted;
+        editorExited.SetResult();
+        await closing;
+        while (window.TakeCloseMessage())
+        {
+        }
+
+        finishedBeforeTheEditorClosed.ShouldBeFalse();
+        elevated.Received(1).Dispose();
+        editor.Received(1).Dispose();
+        var warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Warning).ShouldHaveSingleItem();
+        warning.Id.Id.ShouldBe(LogEventIds.OperatingSystem.ProcessExitWaitFailed);
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldContain("Taskmgr");
+        warning.Exception.ShouldBeSameAs(failure);
+    }
+
+    [Fact]
+    public async Task CloseAllOpenProgramsAsync_ShouldFail_WhenWaitingFailsUnexpectedly()
+    {
+        using var window = MessageOnlyWindow.Create();
+        var process = CreateProcess("Editor");
+        process.MainWindowHandle.Returns(window.Handle);
+        process.WaitForExitAsync().Returns(Task.FromException(new FormatException("bug")));
+        _processWrapper.GetProcesses().Returns([process]);
+
+        await Should.ThrowAsync<FormatException>(() => CreateSut().CloseAllOpenProgramsAsync(5000));
+        window.TakeCloseMessage();
+
+        process.Received(1).Dispose();
+    }
+
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldReleaseAProgram_WhenItDoesNotCloseInTime()
     {
@@ -174,22 +230,81 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     }
 
     [Fact]
-    public void ShutdownComputer_ShouldStartShutdownThroughTheShell()
+    public void ShutdownComputer_ShouldStartShutdownThroughTheShell_AndReportTheAcceptedRestart()
     {
-        CreateSut().ShutdownComputer();
+        var shutdown = CreateProcess("shutdown");
+        shutdown.WaitForExit(10000).Returns(true);
+        shutdown.ExitCode.Returns(0);
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
+
+        CreateSut().ShutdownComputer().ShouldBeTrue();
 
         _processWrapper.Received(1).Start(Arg.Is<ProcessStartInfo>(info =>
             info.UseShellExecute
             && info.Arguments == "/r /f /t 0"
             && info.FileName.EndsWith(@"\shutdown.exe", StringComparison.OrdinalIgnoreCase)));
+        shutdown.Received(1).Dispose();
+        _logger.Collector.GetSnapshot().ShouldNotContain(entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Theory]
+    [InlineData(1190)]
+    [InlineData(5)]
+    public void ShutdownComputer_ShouldReportARefusedRestart_WithTheExitCode(int exitCode)
+    {
+        var shutdown = CreateProcess("shutdown");
+        shutdown.WaitForExit(10000).Returns(true);
+        shutdown.ExitCode.Returns(exitCode);
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
+
+        CreateSut().ShutdownComputer().ShouldBeFalse();
+
+        var error = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Error).ShouldHaveSingleItem();
+        error.Id.Id.ShouldBe(LogEventIds.OperatingSystem.ProcessShutdownFailed);
+        error.Message.ShouldContain(exitCode.ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]
-    public void ShutdownComputer_ShouldNotThrow_WhenTheStartFails()
+    public void ShutdownComputer_ShouldReportARefusedRestart_WhenShutdownDoesNotEndInTime()
+    {
+        var shutdown = CreateProcess("shutdown");
+        shutdown.WaitForExit(10000).Returns(false);
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
+
+        CreateSut().ShutdownComputer().ShouldBeFalse();
+
+        _ = shutdown.DidNotReceive().ExitCode;
+        _logger.Collector.GetSnapshot().ShouldContain(entry => entry.Level == LogLevel.Error && entry.Id.Id == LogEventIds.OperatingSystem.ProcessShutdownFailed);
+    }
+
+    [Fact]
+    public void ShutdownComputer_ShouldReportARefusedRestart_WhenNoProcessStarts()
+    {
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns((IProcess?)null);
+
+        CreateSut().ShutdownComputer().ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShutdownComputer_ShouldReportARefusedRestart_WhenTheStartFails()
     {
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Throws(new InvalidOperationException("denied"));
 
-        Should.NotThrow(() => CreateSut().ShutdownComputer());
+        CreateSut().ShutdownComputer().ShouldBeFalse();
+    }
+
+    [Fact]
+    public void OpenUrlInBrowser_ShouldReportTheStart()
+    {
+        CreateSut().OpenUrlInBrowser(@"C:\Browser\browser.exe", "https://example.com").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void OpenUrlInBrowser_ShouldReportAFailedStart()
+    {
+        _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Throws(new Win32Exception(1260));
+
+        CreateSut().OpenUrlInBrowser(@"C:\Browser\browser.exe", "https://example.com").ShouldBeFalse();
     }
 
     [Theory]

@@ -230,7 +230,7 @@ $packages = @(
 foreach ($package in $packages) {
     $packagePath = "$($package.Id)\$($package.Version)".ToLowerInvariant()
     $packageFolder = Join-Path $buildProperties.NuGetPackageRoot $packagePath
-    if (-not (Test-Path $packageFolder)) {
+    if (-not (Test-Path -LiteralPath $packageFolder)) {
         throw "$($package.Id) $($package.Version) is not in the NuGet cache. Publish the app once, self-contained."
     }
     $package | Add-Member Folder $packageFolder
@@ -265,7 +265,7 @@ foreach ($component in $components) {
     }
 
     $texts = @(foreach ($package in $component['Packages']) {
-        foreach ($file in Get-ChildItem $package.Folder -File) {
+        foreach ($file in Get-ChildItem -LiteralPath $package.Folder -File) {
             if ($file.Name -match '^(license|notice|third-?party)') {
                 [pscustomobject]@{
                     Package = $package.Id
@@ -277,10 +277,17 @@ foreach ($component in $components) {
         }
     })
 
-    if (Test-Path $folder) {
-        Remove-Item $folder -Recurse
+    # A package without a license text must not leave the folder empty: the texts are checked before anything is
+    # replaced, and the new folder is built next to the old one.
+    if (-not ($texts | Where-Object Name -Match 'license')) {
+        throw "No license text was found for $($component.Name); $folder was left unchanged."
     }
-    $null = New-Item $folder -ItemType Directory
+
+    $staging = "$folder.new"
+    if (Test-Path -LiteralPath $staging) {
+        Remove-Item -LiteralPath $staging -Recurse
+    }
+    $null = New-Item -Path $staging -ItemType Directory
 
     # Identical texts are stored once. Different texts with the same name get the package as prefix.
     foreach ($sameName in $texts | Group-Object Name) {
@@ -288,9 +295,14 @@ foreach ($component in $components) {
         foreach ($variant in $variants) {
             $text = $variant.Group[0]
             $fileName = if ($variants.Count -eq 1) { $text.Name } else { "$($text.Package).$($text.Name)" }
-            Copy-Item $text.Path (Join-Path $folder $fileName)
+            Copy-Item -LiteralPath $text.Path -Destination (Join-Path $staging $fileName)
         }
     }
+
+    if (Test-Path -LiteralPath $folder) {
+        Remove-Item -LiteralPath $folder -Recurse
+    }
+    Rename-Item -LiteralPath $staging -NewName (Split-Path -Leaf $folder)
 }
 
 # --- Overview -------------------------------------------------------------------------------------
@@ -316,7 +328,7 @@ $lines.AddRange([string[]]@(
 
 foreach ($component in $components) {
     $folder = Join-Path $licensesFolder $component.Folder
-    $texts = @(Get-ChildItem $folder -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    $texts = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue | Sort-Object Name)
     if (-not ($texts | Where-Object Name -Match 'license')) {
         throw "$folder contains no license text for $($component.Name)."
     }

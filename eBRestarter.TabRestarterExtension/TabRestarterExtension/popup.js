@@ -16,6 +16,7 @@ const dict = {
         timeLabel: "Wartezeit (Minuten):",
         saveBtn: "Einstellungen Speichern",
         savedMsg: "Gespeichert!",
+        invalidUrlMsg: "Ziel-URL: gültige http(s)-Adresse",
         invalidTimeMsg: `Wartezeit: 1 bis ${MAX_WAIT_MINUTES} ganze Minuten`
     },
     "EN": {
@@ -31,12 +32,13 @@ const dict = {
         timeLabel: "Wait time (minutes):",
         saveBtn: "Save Settings",
         savedMsg: "Saved!",
+        invalidUrlMsg: "Target URL: valid http(s) address",
         invalidTimeMsg: `Wait time: 1 to ${MAX_WAIT_MINUTES} whole minutes`
     }
 };
 
-let currentLang = "DE"; // Aktuelle Anzeigesprache
 let configLang = "DE";  // Die Sprache, die in der config.json steht
+let currentLang = configLang; // Aktuelle Anzeigesprache
 
 // Nur Sprachen mit Übersetzung zählen; hasOwn, damit geerbte Namen wie "constructor" nicht als Sprache gelten
 function isKnownLanguage(lang) {
@@ -95,7 +97,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('useCustom').checked = data.useCustom || false;
     document.getElementById('zielUrl').value = data.customUrl || "";
     showStoredWaitTime(data.useCustom, data.customTimeMin);
+    // Wie bei der Wartezeit: Mit einer ungültigen Ziel-URL nutzt der Hintergrund stillschweigend die Config-Datei.
+    // Ältere Versionen speicherten auch eine leere URL.
+    if (data.useCustom && parseTargetUrl(data.customUrl) === null) {
+        showStatus(dict[currentLang].invalidUrlMsg, true);
+    }
     toggleFields();
+
+    // Speichern erst jetzt: Vorher zeigt das Formular noch nicht die gespeicherten Werte, und ein Klick überschriebe
+    // sie mit dem leeren Formular.
+    document.getElementById('saveBtn').addEventListener('click', saveSettings);
 });
 
 // Zeigt eine gültige gespeicherte Wartezeit, sonst 3 Minuten. Ältere Versionen speicherten auch leere, 0,
@@ -161,6 +172,21 @@ function parseWaitTime(value) {
     return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_WAIT_MINUTES ? minutes : null;
 }
 
+// Ziel-URL aus dem Feld oder dem Speicher: Ohne Schema gilt https://, das Schema darf auch groß geschrieben sein.
+// Nur gültige http- und https-Adressen, so geschrieben, wie auch der Browser die URL eines Tabs meldet; sonst null.
+// Der Hintergrund nutzt dieselbe Regel.
+function parseTargetUrl(value) {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : 'https://' + text;
+    try {
+        const url = new URL(withScheme);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch (error) {
+        return null;
+    }
+}
+
 let statusTimer; // Blendet die Erfolgsmeldung wieder aus
 
 // Erfolg verschwindet nach 2 Sekunden, ein Fehler bleibt bis zum nächsten Speichern stehen.
@@ -176,23 +202,35 @@ function showStatus(text, isError) {
 }
 
 // Speichern
-document.getElementById('saveBtn').addEventListener('click', () => {
+function saveSettings() {
     const useCustom = document.getElementById('useCustom').checked;
-    let customUrl = document.getElementById('zielUrl').value.trim();
-    const customTimeMin = parseWaitTime(document.getElementById('wartezeitMin').value);
 
-    // Ungültige Wartezeit nicht speichern: Der Hintergrund würde die eigenen Werte sonst stillschweigend ignorieren
+    // Ohne manuelle Werte nur den Schalter speichern: Die eigenen Werte bleiben gespeichert, wie sie sind, und eine
+    // alte ungültige Wartezeit verhindert das Ausschalten nicht.
+    if (!useCustom) {
+        storeSettings({ useCustom });
+        return;
+    }
+
+    // Ungültige Werte nicht speichern: Der Hintergrund würde die eigenen Werte sonst stillschweigend ignorieren
+    const urlField = document.getElementById('zielUrl');
+    const customUrl = parseTargetUrl(urlField.value);
+    if (customUrl === null) {
+        showStatus(dict[currentLang].invalidUrlMsg, true);
+        return;
+    }
+    const customTimeMin = parseWaitTime(document.getElementById('wartezeitMin').value);
     if (customTimeMin === null) {
         showStatus(dict[currentLang].invalidTimeMsg, true);
         return;
     }
 
-    if (customUrl && !customUrl.startsWith('http://') && !customUrl.startsWith('https://')) {
-        customUrl = 'https://' + customUrl;
-        document.getElementById('zielUrl').value = customUrl;
-    }
+    urlField.value = customUrl;
+    storeSettings({ useCustom, customUrl, customTimeMin });
+}
 
-    chrome.storage.local.set({ useCustom, customUrl, customTimeMin }, () => {
+function storeSettings(settings) {
+    chrome.storage.local.set(settings, () => {
         showStatus(dict[currentLang].savedMsg, false);
     });
-});
+}

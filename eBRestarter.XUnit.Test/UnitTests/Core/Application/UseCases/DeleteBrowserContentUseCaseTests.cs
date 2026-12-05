@@ -136,7 +136,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     {
         _fileDeletion
             .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new IOException("locked")));
+            .Returns(Task.FromException<int>(new IOException("locked")));
 
         var result = await ExecuteAsync(Request());
 
@@ -150,7 +150,7 @@ public sealed class DeleteBrowserContentUseCaseTests
         await cts.CancelAsync();
         _fileDeletion
             .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromCanceled(cts.Token));
+            .Returns(Task.FromCanceled<int>(cts.Token));
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
             _sut.ExecuteAsync(Request(), new Progress<DeleteBrowserContentProgress>(), cts.Token));

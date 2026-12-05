@@ -31,6 +31,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
     private const string PasswordLessModeChangedLogMessage = "Windows Hello Passwordless Mode changed to {State} ({Value}).";
     private const string PasswordLessPermissionExceptionMessage = "Insufficient permissions to modify the PasswordLess registry key. The application must be run as Administrator.";
     private const string PasswordLessUnexpectedExceptionMessage = "An unexpected error occurred while writing the PasswordLess registry key.";
+    private const string RollbackFailedLogMessage = "Switching the automatic sign-in off again after a failed activation failed.";
 
     private readonly ILogger<AdapterWindowsAutoLogonRepository> _logger;
     private readonly IWindowsLogonSettingsWrapper _logonSettings;
@@ -49,6 +50,9 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         {
             _logonSettings.SetWinlogonValue(AutoAdminLogonKey, AutoAdminLogonDisabledValue);
 
+            // Other tools write the password in plain text, readable by every local user; it goes as well.
+            _logonSettings.DeleteWinlogonValue(DefaultPasswordKey);
+
             _logonSettings.StoreLsaSecret(DefaultPasswordKey, null);
 
             _logger.LogInformation(LogEventIds.Security.AutoLogonDisabled, AutoLogonDisabledLogMessage);
@@ -64,9 +68,18 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         ArgumentNullException.ThrowIfNull(username);
         ArgumentNullException.ThrowIfNull(password);
 
+        // The password comes first and the switch last: if a step fails, Windows must not try an automatic sign-in
+        // without a valid password at the next start.
+        bool secretStored = false;
+
         try
         {
-            _logonSettings.SetWinlogonValue(AutoAdminLogonKey, AutoAdminLogonEnabledValue);
+            _logonSettings.StoreLsaSecret(DefaultPasswordKey, password);
+            secretStored = true;
+
+            // The password is only kept as LSA secret; a plain text value in the registry is removed.
+            _logonSettings.DeleteWinlogonValue(DefaultPasswordKey);
+
             _logonSettings.SetWinlogonValue(DefaultUserNameKey, username);
 
             if (string.IsNullOrWhiteSpace(domain))
@@ -78,19 +91,45 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
                 _logonSettings.SetWinlogonValue(DefaultDomainNameKey, domain);
             }
 
-            // The password is only kept as LSA secret; a plain text value in the registry is removed first.
-            _logonSettings.DeleteWinlogonValue(DefaultPasswordKey);
-
-            _logonSettings.StoreLsaSecret(DefaultPasswordKey, password);
+            _logonSettings.SetWinlogonValue(AutoAdminLogonKey, AutoAdminLogonEnabledValue);
 
             if (_logger.IsEnabled(LogLevel.Information))
             {
                 _logger.LogInformation(LogEventIds.Security.AutoLogonEnabled, AutoLogonEnabledLogMessage, LogRedaction.MaskIdentifier(username));
             }
         }
-        catch (Exception ex) when (ex is not InvalidOperationException)
+        catch (Exception ex)
         {
+            RollBackActivation(secretStored);
+
             throw new InvalidOperationException(EnableAutoLogonFailedExceptionMessage, ex);
+        }
+    }
+
+    // Leaves the automatic sign-in off; each step on its own, so one failure does not stop the others.
+    private void RollBackActivation(bool secretStored)
+    {
+        try
+        {
+            _logonSettings.SetWinlogonValue(AutoAdminLogonKey, AutoAdminLogonDisabledValue);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(LogEventIds.Security.AutoLogonConfigurationFailed, exception, RollbackFailedLogMessage);
+        }
+
+        if (!secretStored)
+        {
+            return;
+        }
+
+        try
+        {
+            _logonSettings.StoreLsaSecret(DefaultPasswordKey, null);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(LogEventIds.Security.AutoLogonConfigurationFailed, exception, RollbackFailedLogMessage);
         }
     }
 

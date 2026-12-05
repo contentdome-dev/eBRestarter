@@ -1,5 +1,6 @@
 ﻿using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Core.Domain.Policies;
 
 namespace eBRestarter.Core.Application.Cleanup.UseCases;
 
@@ -8,12 +9,6 @@ namespace eBRestarter.Core.Application.Cleanup.UseCases;
 /// </summary>
 public sealed class ScheduleBrowserCleanupUseCase(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider)
 {
-    private const int DisabledIntervalDays = 0;
-    private const int IntervalBiWeeklyDays = 14;
-    private const int IntervalDailyDays = 1;
-    private const int IntervalThreeDays = 3;
-    private const int IntervalWeeklyDays = 7;
-
     private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -21,20 +16,17 @@ public sealed class ScheduleBrowserCleanupUseCase(IInboundPortSettingsStore sett
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var isActive = IsIntervalAllowed(request.IntervalDays);
-        var intervalDays = isActive ? request.IntervalDays : DisabledIntervalDays;
+        var intervalDays = ScheduleIntervalPolicy.IsSupported(request.IntervalDays)
+            ? request.IntervalDays
+            : ScheduleIntervalPolicy.DisabledIntervalDays;
 
-        var config = _settingsStore.Update(current => current with
-        {
-            Browser = current.Browser.WithCleanupInterval(intervalDays, _timeProvider),
-        });
+        // An unchanged interval keeps the scheduled date, so a cleanup that is due is not pushed back.
+        var config = _settingsStore.Update(current => current.Browser.DeleteBrowserCacheIntervalDays == intervalDays
+            ? current
+            : current with { Browser = current.Browser.WithCleanupInterval(intervalDays, _timeProvider) });
+
+        var isActive = config.Browser.IsCleanupEnabled;
 
         return new ScheduleBrowserCleanupResponse(isActive, isActive ? config.Browser.NextBrowserDeleteCacheDate : null);
     }
-
-    private static bool IsIntervalAllowed(int days) => days switch
-    {
-        IntervalDailyDays or IntervalThreeDays or IntervalWeeklyDays or IntervalBiWeeklyDays => true,
-        _ => false
-    };
 }

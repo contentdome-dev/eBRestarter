@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 
 using Microsoft.Extensions.Configuration;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 using Serilog;
 using Serilog.Events;
+using Serilog.Formatting.Display;
 
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Presentation.BehavioralComponents.Helpers;
@@ -33,23 +35,30 @@ public static class LoggingServiceExtensions
 
         // Logging starts before the service provider exists, so the path adapters are created here directly.
         var logDirectory = new AdapterWindowsOsAppPathProvider(new AdapterWindowsAppPathProvider()).RetrieveLogDirectoryPath();
-        Directory.CreateDirectory(logDirectory);
-
-        var logFilePath = Path.Combine(logDirectory, LogFileNameTemplate);
         var minimumLevel = LogLevelHelper.ParseMinimumLevel(configuration[MinimumLevelConfigurationKey]);
 
-        var serilogLogger = new LoggerConfiguration()
+        var loggerConfiguration = new LoggerConfiguration()
             .MinimumLevel.Is(ToSerilogLevel(minimumLevel))
-            .Enrich.FromLogContext()
-            .WriteTo.File(
-                path: logFilePath,
-                outputTemplate: OutputTemplate,
+            .Enrich.FromLogContext();
+
+        // Without a log folder the app still has to start: it must keep surfing and restarting, only without a log file.
+        if (TryCreateDirectory(logDirectory))
+        {
+            var formatter = new UserProfileMaskingFormatter(
+                new MessageTemplateTextFormatter(OutputTemplate, CultureInfo.InvariantCulture),
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+            loggerConfiguration.WriteTo.File(
+                formatter,
+                path: Path.Combine(logDirectory, LogFileNameTemplate),
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: DefaultFileSizeLimitBytes,
                 rollOnFileSizeLimit: true,
                 retainedFileCountLimit: DefaultRetainedFileCount,
-                shared: true)
-            .CreateLogger();
+                shared: true);
+        }
+
+        var serilogLogger = loggerConfiguration.CreateLogger();
 
         services.AddLogging(builder =>
         {
@@ -61,6 +70,19 @@ public static class LoggingServiceExtensions
         });
 
         return services;
+    }
+
+    private static bool TryCreateDirectory(string directory)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static LogEventLevel ToSerilogLevel(LogLevel level) => level switch

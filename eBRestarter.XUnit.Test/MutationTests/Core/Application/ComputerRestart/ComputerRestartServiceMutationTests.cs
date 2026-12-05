@@ -1,9 +1,12 @@
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Common.Ports.Outbound;
 using eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.Settings.Ports.Outbound;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.MutationTests.Core.TestDoubles;
@@ -27,6 +30,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IOutboundPortApplicationLifetime _applicationLifetime = Substitute.For<IOutboundPortApplicationLifetime>();
+    private readonly IOutboundPortApplicationLogger<ComputerRestartService> _logger = Substitute.For<IOutboundPortApplicationLogger<ComputerRestartService>>();
     private readonly IOutboundPortOsProcessControl _processControl = Substitute.For<IOutboundPortOsProcessControl>();
     private readonly IOutboundPortEVisitorConfigRepository _repository = Substitute.For<IOutboundPortEVisitorConfigRepository>();
     private readonly TrackingTimeProvider _timeProvider = new();
@@ -38,12 +42,13 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     public ComputerRestartServiceMutationTests()
     {
         _applicationLifetime.When(lifetime => lifetime.ExitApplication(Arg.Any<int>())).Do(_ => _applicationExited.TrySetResult());
+        _processControl.ShutdownComputer().Returns(true);
         _store = new SettingsStoreService(_repository);
 
         _sut = new ComputerRestartService(
             _applicationLifetime,
             _store,
-            Substitute.For<IOutboundPortApplicationLogger<ComputerRestartService>>(),
+            _logger,
             _processControl,
             _timeProvider);
     }
@@ -202,6 +207,148 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         await _processControl.Received(2).CloseAllOpenProgramsAsync(CloseTimeoutMilliseconds);
         _processControl.Received(1).ShutdownComputer();
         _applicationLifetime.Received(1).ExitApplication(0);
+    }
+
+    [Fact]
+    public async Task Tick_ShouldKeepTheApplicationRunning_WhenWindowsDoesNotAcceptTheRestart()
+    {
+        var shutdownRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _processControl.ShutdownComputer().Returns(_ =>
+        {
+            shutdownRequested.TrySetResult();
+            return false;
+        });
+        UseSchedule(Schedule(Target));
+        StartSchedulerAt(Target);
+
+        _timeProvider.Clock.Advance(TickInterval);
+        await shutdownRequested.Task.WaitAsync(WaitTimeout);
+        await _sut.StopSchedulerAsync();
+
+        _applicationLifetime.DidNotReceive().ExitApplication(Arg.Any<int>());
+        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartRebootNotAccepted, null, Arg.Any<string>());
+        _store.Current.Computer.NextRestartDate.ShouldBe(Target.AddDays(IntervalDays));
+    }
+
+    [Fact]
+    public async Task Tick_ShouldSkipTheRestart_WhenTheNextDateCannotBeSaved()
+    {
+        UseSchedule(Schedule(Target));
+        _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(new InvalidOperationException("locked"));
+
+        await RunSingleTickAtAsync(Target);
+
+        await _processControl.DidNotReceive().CloseAllOpenProgramsAsync(Arg.Any<int>());
+        _processControl.DidNotReceive().ShutdownComputer();
+        _applicationLifetime.DidNotReceive().ExitApplication(Arg.Any<int>());
+        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartSequenceFailed, Arg.Any<SettingsNotSavedException>(), Arg.Any<string>());
+        _store.Current.Computer.NextRestartDate.ShouldBe(Target.AddDays(IntervalDays));
+    }
+
+    [Fact]
+    public async Task Tick_ShouldCheckAgainAtTheNextTick_WhenACheckFails()
+    {
+        using var loads = new SemaphoreSlim(0);
+        var calls = 0;
+        _repository.LoadConfig().Returns(_ =>
+        {
+            loads.Release();
+
+            if (Interlocked.Increment(ref calls) <= 2)
+            {
+                throw new IOException("The configuration is locked.");
+            }
+
+            return new AppConfig { Computer = Schedule(Target) };
+        });
+        StartSchedulerAt(Target);
+
+        for (var tick = 0; tick < 3; tick++)
+        {
+            _timeProvider.Clock.Advance(TickInterval);
+            (await loads.WaitAsync(WaitTimeout)).ShouldBeTrue();
+        }
+
+        await _applicationExited.Task.WaitAsync(WaitTimeout);
+        await _sut.StopSchedulerAsync();
+
+        _processControl.Received(1).ShutdownComputer();
+        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<IOException>(), Arg.Any<string>());
+        _logger.Received(1).LogDebug(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<string>(), Arg.Any<object?[]>());
+    }
+
+    [Fact]
+    public async Task Tick_ShouldReportTheFirstFailureOfANewSeriesAsAnError_AfterASuccessfulCheck()
+    {
+        using var loads = new SemaphoreSlim(0);
+        var saveAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        _repository.LoadConfig().Returns(_ =>
+        {
+            loads.Release();
+
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                throw new IOException("The configuration is locked.");
+            }
+
+            return new AppConfig { Computer = Schedule(Target) };
+        });
+        _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Do(_ =>
+        {
+            saveAttempted.TrySetResult();
+            throw new InvalidOperationException("locked");
+        });
+        StartSchedulerAt(Target.AddHours(-1));
+
+        _timeProvider.Clock.Advance(TickInterval);
+        (await loads.WaitAsync(WaitTimeout)).ShouldBeTrue();
+        _timeProvider.Clock.Advance(TickInterval);
+        (await loads.WaitAsync(WaitTimeout)).ShouldBeTrue();
+        _timeProvider.Clock.Advance(TimeSpan.FromHours(2));
+        await saveAttempted.Task.WaitAsync(WaitTimeout);
+        await _sut.StopSchedulerAsync();
+
+        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<IOException>(), Arg.Any<string>());
+        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<SettingsNotSavedException>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Tick_ShouldRestart_WhenTheRestartHourDoesNotExistBecauseTheClocksGoForward()
+    {
+        if (FindSkippedHour() is not { } skippedHour)
+        {
+            Assert.Skip("The time zone of this machine does not move its clocks forward.");
+            return;
+        }
+
+        UseSchedule(new ComputerRestartSettings
+        {
+            ComputerRestartIntervalDays = IntervalDays,
+            RestartClockTime = skippedHour.Hour,
+            NextRestartDate = skippedHour.Date,
+        });
+
+        // The hour after the skipped one starts at the same instant as the skipped hour would have.
+        await RunSingleTickAtAsync(skippedHour.AddHours(1).AddMinutes(1));
+
+        _processControl.Received(1).ShutdownComputer();
+        _store.Current.Computer.NextRestartDate.ShouldBe(skippedHour.Date.AddDays(IntervalDays).AddHours(skippedHour.Hour));
+    }
+
+    private static DateTime? FindSkippedHour()
+    {
+        for (var hour = new DateTime(2027, 1, 1, 1, 0, 0); hour.Year == 2027; hour = hour.AddHours(1))
+        {
+            if (hour.Hour is >= ComputerRestartSettings.EarliestRestartHour and < ComputerRestartSettings.LatestRestartHour
+                && TimeZoneInfo.Local.IsInvalidTime(hour)
+                && !TimeZoneInfo.Local.IsInvalidTime(hour.AddHours(1)))
+            {
+                return hour;
+            }
+        }
+
+        return null;
     }
 
     [Fact]

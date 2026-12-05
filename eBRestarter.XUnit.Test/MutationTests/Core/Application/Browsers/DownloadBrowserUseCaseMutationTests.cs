@@ -50,6 +50,18 @@ public sealed class DownloadBrowserUseCaseMutationTests
         await _download.Received(1).DownloadFileAsync(DownloadUrl, InstallerPath, _progress, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task DownloadInstallerAsync_ShouldCreateTheDownloadsFolderBeforeTheDownload()
+    {
+        await _sut.DownloadInstallerAsync("Firefox", DownloadUrl, _progress, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            _fileSystem.CreateDirectory(DownloadsFolder);
+            _download.DownloadFileAsync(DownloadUrl, InstallerPath, _progress, CancellationToken.None);
+        });
+    }
+
     [Theory]
     [InlineData("", DownloadUrl)]
     [InlineData("  ", DownloadUrl)]
@@ -71,14 +83,57 @@ public sealed class DownloadBrowserUseCaseMutationTests
     }
 
     [Fact]
-    public async Task StartInstallerAsync_ShouldStartATrustedInstaller()
+    public async Task StartInstallerAsync_ShouldStartATrustedInstaller_AndDeleteItAfterwards()
     {
         _signatureVerifier.IsTrustedPublisher(InstallerPath).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(0);
 
-        await _sut.StartInstallerAsync(InstallerPath);
+        bool installed = await _sut.StartInstallerAsync(InstallerPath);
 
-        await _processControl.Received(1).StartExecutableAsync(InstallerPath);
-        _fileSystem.DidNotReceiveWithAnyArgs().DeleteFile(default!);
+        installed.ShouldBeTrue();
+        Received.InOrder(() =>
+        {
+            _processControl.StartExecutableAsync(InstallerPath);
+            _fileSystem.DeleteFile(InstallerPath);
+        });
+    }
+
+    [Theory]
+    [InlineData(1602)]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task StartInstallerAsync_ShouldReportAnInstallationThatDidNotComplete(int? exitCode)
+    {
+        _signatureVerifier.IsTrustedPublisher(InstallerPath).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(exitCode);
+
+        bool installed = await _sut.StartInstallerAsync(InstallerPath);
+
+        installed.ShouldBeFalse();
+        _fileSystem.Received(1).DeleteFile(InstallerPath);
+    }
+
+    [Fact]
+    public async Task StartInstallerAsync_ShouldDeleteTheInstaller_WhenItCannotBeStarted()
+    {
+        _signatureVerifier.IsTrustedPublisher(InstallerPath).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(Task.FromException<int?>(new InvalidOperationException("cancelled")));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => _sut.StartInstallerAsync(InstallerPath));
+
+        _fileSystem.Received(1).DeleteFile(InstallerPath);
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public async Task StartInstallerAsync_ShouldStillReportTheResult_WhenTheInstallerCannotBeDeleted(Type exceptionType)
+    {
+        _signatureVerifier.IsTrustedPublisher(InstallerPath).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(0);
+        _fileSystem.When(fileSystem => fileSystem.DeleteFile(InstallerPath)).Throw((Exception)Activator.CreateInstance(exceptionType, "locked")!);
+
+        (await _sut.StartInstallerAsync(InstallerPath)).ShouldBeTrue();
     }
 
     [Fact]

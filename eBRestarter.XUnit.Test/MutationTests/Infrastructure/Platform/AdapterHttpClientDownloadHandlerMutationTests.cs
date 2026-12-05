@@ -194,6 +194,49 @@ public sealed class AdapterHttpClientDownloadHandlerMutationTests : IDisposable
         new FileInfo(_destination).Length.ShouldBe(3000);
     }
 
+    [Fact]
+    public async Task DownloadFileAsync_ShouldGiveUp_WhenTheServerSendsNoDataForAMinute()
+    {
+        var stream = new StallingStream();
+        var sut = CreateSut(new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) }));
+
+        var download = sut.DownloadFileAsync(Url, _destination, null!, TestContext.Current.CancellationToken);
+        await stream.ReadStarted.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        _time.Advance(TimeSpan.FromSeconds(59));
+        download.IsCompleted.ShouldBeFalse();
+        _time.Advance(TimeSpan.FromSeconds(1));
+
+        var exception = await Should.ThrowAsync<TimeoutException>(() => download);
+
+        exception.Message.ShouldContain("60 seconds");
+    }
+
+    [Theory]
+    [InlineData("https://downloads.test.invalid/redirected.exe", true)]
+    [InlineData("https://other.test.invalid/redirected.exe", false)]
+    public async Task DownloadFileAsync_ShouldCheckTheAddressTheFileFinallyComesFrom(string finalAddress, bool allowed)
+    {
+        var sut = CreateSut(new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("payload"),
+            RequestMessage = new HttpRequestMessage(HttpMethod.Get, finalAddress),
+        }));
+
+        var download = sut.DownloadFileAsync(Url, _destination, null!, TestContext.Current.CancellationToken, source => source.Host == "downloads.test.invalid");
+
+        if (allowed)
+        {
+            await download;
+            File.ReadAllText(_destination).ShouldBe("payload");
+        }
+        else
+        {
+            var exception = await Should.ThrowAsync<InvalidOperationException>(() => download);
+            exception.Message.ShouldContain(finalAddress);
+            File.Exists(_destination).ShouldBeFalse();
+        }
+    }
+
     private static RecordingHttpMessageHandler AnnouncingLength(long announcedLength) => new(_ =>
     {
         var content = new ByteArrayContent("payload"u8.ToArray());
@@ -222,6 +265,45 @@ public sealed class AdapterHttpClientDownloadHandlerMutationTests : IDisposable
 
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     });
+
+    /// <summary>A response whose first read never returns, like a connection that stalls without being closed.</summary>
+    private sealed class StallingStream : Stream
+    {
+        private readonly TaskCompletionSource _readStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task ReadStarted => _readStarted.Task;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _readStarted.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 
     /// <summary>
     /// Returns one chunk of <see cref="ChunkSize"/> bytes per read and advances the fake clock by the time the chunk took.

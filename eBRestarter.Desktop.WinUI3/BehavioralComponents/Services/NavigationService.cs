@@ -36,4 +36,6 @@ public sealed class NavigationService : INavigationHost
     }
 
     public void RegisterRoute(string key, Type pageType) => _routes.RegisterRoute(key, pageType);
+
+    public string? FindRouteKey(Type pageType) => _routes.FindKey(pageType);
 }

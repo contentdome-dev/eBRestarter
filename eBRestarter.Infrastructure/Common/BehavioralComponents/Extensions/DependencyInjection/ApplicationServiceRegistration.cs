@@ -20,7 +20,6 @@ using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
 using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.Validators;
 
 namespace eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 
@@ -54,8 +53,6 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<DownloadBrowserUseCase>();
         services.AddSingleton<ScheduleBrowserCleanupUseCase>();
         services.AddSingleton<IInboundPortEVisitorAccountService, EVisitorAccountService>();
-
-        services.AddSingleton<ICacheDeletionIntervalValidator, CacheDeletionIntervalValidator>();
 
         return services;
     }

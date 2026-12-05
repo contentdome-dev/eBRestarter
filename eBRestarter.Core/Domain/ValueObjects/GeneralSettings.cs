@@ -7,6 +7,9 @@ namespace eBRestarter.Core.Domain.ValueObjects;
 /// </summary>
 public sealed record GeneralSettings
 {
+    public const int GermanLanguageIndex = 0;
+    public const int EnglishLanguageIndex = 1;
+
     public string Theme { get; init; } = "Light";
 
     /// <summary>
@@ -30,6 +33,13 @@ public sealed record GeneralSettings
     public GeneralSettings WithApiCredentials(string username, string apiKey) => this with { ApiUsername = username, ApiKey = apiKey };
 
     public GeneralSettings WithoutApiCredentials() => this with { ApiUsername = string.Empty, ApiKey = string.Empty };
+
+    /// <summary>
+    /// Replaces an unknown language index from an edited or older file with German, the language the options then show.
+    /// </summary>
+    public GeneralSettings Normalize() => Language is GermanLanguageIndex or EnglishLanguageIndex
+        ? this
+        : this with { Language = GermanLanguageIndex };
 
     // Keeps the API key out of ToString() output (logs, debugger displays).
     private bool PrintMembers(StringBuilder builder)

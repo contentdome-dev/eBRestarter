@@ -16,6 +16,7 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
     private const string BrowserNotInstalledKey = "Addon_BrowserNotInstalled";
     private const string EdgeDisplayName = "Microsoft Edge";
     private const string EdgeStartupBoostSettingsUrl = "edge://settings/?search=Startup-Boost";
+    private const string CopyFailedKey = "General_CopyFailed";
     private const string CopyMessageKey = "StartupBoostDialog_CopyMessage";
     private const string ErrorMessageKey = "StartupBoostDialog_ErrorMessage";
     private const string ErrorTitleKey = "StartupBoostDialog_ErrorTitle";
@@ -88,8 +89,14 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
     {
         if (_toggleEdgeStartupBoostUseCase.IsEdgeInstalled())
         {
-            _clipboard.SetText(EdgeStartupBoostSettingsUrl);
-            ShowInfoBar(NoticeSeverity.Success, SuccessTitleKey, _localization.RetrieveString(CopyMessageKey));
+            if (_clipboard.TrySetText(EdgeStartupBoostSettingsUrl))
+            {
+                ShowInfoBar(NoticeSeverity.Success, SuccessTitleKey, _localization.RetrieveString(CopyMessageKey));
+            }
+            else
+            {
+                ShowInfoBar(NoticeSeverity.Error, ErrorTitleKey, _localization.RetrieveString(CopyFailedKey));
+            }
         }
         else
         {

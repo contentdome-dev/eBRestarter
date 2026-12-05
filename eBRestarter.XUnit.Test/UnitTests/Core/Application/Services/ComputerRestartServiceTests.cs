@@ -80,21 +80,31 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
         }
 
         [Fact]
-        public async Task LoopAsync_WhenTickThrowsUnexpectedException_LogsFault()
+        public async Task LoopAsync_WhenATickFails_LogsTheFailureAndKeepsTheLoopRunning()
         {
-            _configServiceMock.LoadConfig().Returns(_ => throw new InvalidOperationException("Config database unavailable"));
+            // Signalled by the configuration load itself, so the test does not depend on how fast the loop runs.
+            var loadAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _configServiceMock.LoadConfig().Returns(_ =>
+            {
+                loadAttempted.TrySetResult();
+                throw new InvalidOperationException("Config database unavailable");
+            });
 
             _sut.StartScheduler();
 
             _fakeTimeProvider.Advance(TimeSpan.FromSeconds(31));
-            await Task.Delay(50);
+            await loadAttempted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             await _sut.StopSchedulerAsync();
 
             _loggerMock.Received(1).LogError(
-                LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
+                LogEventIds.RestarterCycle.RestartCheckFailed,
                 Arg.Any<InvalidOperationException>(),
-                Arg.Is<string>(msg => msg.Contains("An unhandled fault occurred within the restart scheduler loop runtime.")));
+                Arg.Any<string>());
+            _loggerMock.DidNotReceive().LogError(
+                LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
+                Arg.Any<Exception>(),
+                Arg.Any<string>());
         }
 
         public void Dispose()

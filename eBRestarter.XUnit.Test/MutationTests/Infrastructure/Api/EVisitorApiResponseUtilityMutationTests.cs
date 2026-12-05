@@ -16,7 +16,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseDailyEarnings_ShouldThrowArgumentNullException_WhenTheLoggerIsNull()
     {
-        Should.Throw<ArgumentNullException>(() => EVisitorApiResponseUtility.ParseDailyEarnings("[]", DaysInNovember, null!));
+        Should.Throw<ArgumentNullException>(() => EVisitorApiResponseUtility.ParseDailyEarnings("[]", 2026, 11, null!));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseMonthlyEarnings_ShouldThrowArgumentNullException_WhenTheLoggerIsNull()
     {
-        Should.Throw<ArgumentNullException>(() => EVisitorApiResponseUtility.ParseMonthlyEarnings("[]", null!));
+        Should.Throw<ArgumentNullException>(() => EVisitorApiResponseUtility.ParseMonthlyEarnings("[]", 2026, null!));
     }
 
     [Theory]
@@ -43,18 +43,34 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("   ")]
     public void ParseDailyEarnings_ShouldReturnZerosForEveryDay_WhenTheContentIsMissing(string? content)
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(content!, DaysInNovember, _logger);
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(content!, 2026, 11, _logger);
 
         result.Length.ShouldBe(DaysInNovember);
         result.ShouldAllBe(value => value == 0.0);
     }
 
-    [Fact]
-    public void ParseDailyEarnings_ShouldReturnAnEmptyArray_WhenTheMonthHasNoDays()
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "from_w3c": "2026-11-03T08:00:00Z", "value": 4.5 }""")]
+    [InlineData("42")]
+    [InlineData("\"text\"")]
+    public void ParseDailyAndMonthlyEarnings_ShouldReturnZeros_WhenTheContentIsNoList(string content)
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings("""[{ "from_w3c": "2026-11-01T08:00:00Z", "value": 1 }]""", 0, _logger);
+        var daily = EVisitorApiResponseUtility.ParseDailyEarnings(content, 2026, 11, _logger);
+        var monthly = EVisitorApiResponseUtility.ParseMonthlyEarnings(content, 2026, _logger);
 
-        result.ShouldBeEmpty();
+        daily.Length.ShouldBe(DaysInNovember);
+        daily.ShouldAllBe(value => value == 0.0);
+        monthly.Length.ShouldBe(12);
+        monthly.ShouldAllBe(value => value == 0.0);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(13)]
+    public void ParseDailyEarnings_ShouldRejectAMonthThatDoesNotExist(int month)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => EVisitorApiResponseUtility.ParseDailyEarnings("[]", 2026, month, _logger));
     }
 
     [Fact]
@@ -68,7 +84,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, DaysInNovember, _logger);
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result.Length.ShouldBe(DaysInNovember);
         result[0].ShouldBe(1.23);
@@ -81,12 +97,13 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         const string json = """
             [
-              { "from_w3c": "2026-12-31T08:00:00Z", "value": 5 },
-              { "from_w3c": "2026-12-02T08:00:00Z", "value": 1.5 }
+              { "from_w3c": "2026-10-31T08:00:00Z", "value": 5 },
+              { "from_w3c": "2025-11-02T08:00:00Z", "value": 7 },
+              { "from_w3c": "2026-11-02T08:00:00Z", "value": 1.5 }
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, DaysInNovember, _logger);
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[1].ShouldBe(1.5);
         result.Sum().ShouldBe(1.5);
@@ -104,7 +121,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         string json = $$"""[{ "from_w3c": "2026-11-03T08:00:00Z", "value": {{jsonValue}} }]""";
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, DaysInNovember, _logger);
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[2].ShouldBe(expected);
     }
@@ -112,7 +129,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseDailyEarnings_ShouldCountZero_WhenAnEntryHasNoValue()
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings("""[{ "from_w3c": "2026-11-03T08:00:00Z" }]""", DaysInNovember, _logger);
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings("""[{ "from_w3c": "2026-11-03T08:00:00Z" }]""", 2026, 11, _logger);
 
         result.ShouldAllBe(value => value == 0.0);
     }
@@ -230,7 +247,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("   ")]
     public void ParseMonthlyEarnings_ShouldReturnZerosForEveryMonth_WhenTheContentIsMissing(string? content)
     {
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(content!, _logger);
+        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(content!, 2026, _logger);
 
         result.Length.ShouldBe(12);
         result.ShouldAllBe(value => value == 0.0);
@@ -247,7 +264,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, _logger);
+        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
 
         result.Length.ShouldBe(12);
         result[0].ShouldBe(1.23);
@@ -267,9 +284,93 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, _logger);
+        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
 
         result[2].ShouldBe(1.0);
         result.Sum().ShouldBe(1.0);
+    }
+
+    [Theory]
+    [InlineData("\"0,05\"", 0.05)]
+    [InlineData("\"1,5\"", 1.5)]
+    [InlineData("\"1.234,56\"", 1234.56)]
+    [InlineData("\" 2.5 \"", 2.5)]
+    [InlineData("1e400", 0.0)]
+    [InlineData("\"1e400\"", 0.0)]
+    public void ParseDailyEarnings_ShouldReadGermanNumbersAndSkipValuesThatAreTooLarge(string jsonValue, double expected)
+    {
+        string json = $$"""[{ "from_w3c": "2026-11-03T08:00:00Z", "value": {{jsonValue}} }]""";
+
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+
+        result[2].ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ParseDailyEarnings_ShouldSkipEntriesThatDoNotFit_AndKeepTheOthers()
+    {
+        const string json = """
+            [
+              1,
+              "text",
+              { "from_w3c": 20261104, "value": 9 },
+              { "from_w3c": "2026-11-04T08:00:00Z", "value": 2 },
+              null,
+              { "from_w3c": "2026-11-05T08:00:00Z", "value": 3 }
+            ]
+            """;
+
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+
+        result[3].ShouldBe(2.0);
+        result[4].ShouldBe(3.0);
+        result.Sum().ShouldBe(5.0);
+    }
+
+    [Theory]
+    [InlineData("2026-12-01T00:00:00+01:00", 12, 0)]
+    [InlineData("2026-11-30T23:30:00+01:00", 11, 29)]
+    [InlineData("2026-12-01T00:30:00+01:00", 12, 0)]
+    public void ParseDailyEarnings_ShouldBookAnEntryOnTheDayWrittenByTheApi_WhateverTheTimeZoneOfThisPc(string date, int month, int dayIndex)
+    {
+        string json = $$"""[{ "from_w3c": "{{date}}", "value": 4 }]""";
+
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, month, _logger);
+
+        result[dayIndex].ShouldBe(4.0);
+    }
+
+    [Fact]
+    public void ParseDailyEarnings_ShouldReturnZeros_WhenTheJsonIsBroken()
+    {
+        var result = EVisitorApiResponseUtility.ParseDailyEarnings("[{ broken", 2026, 11, _logger);
+
+        result.Length.ShouldBe(30);
+        result.ShouldAllBe(value => value == 0.0);
+    }
+
+    [Fact]
+    public void ParseMonthlyEarnings_ShouldSkipEntriesOfAnotherYear()
+    {
+        const string json = """
+            [
+              { "from_w3c": "2025-12-15T08:00:00Z", "value": 8 },
+              { "from_w3c": "2027-01-15T08:00:00Z", "value": 8 },
+              { "from_w3c": "2026-02-15T08:00:00Z", "value": 1 }
+            ]
+            """;
+
+        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
+
+        result[1].ShouldBe(1.0);
+        result.Sum().ShouldBe(1.0);
+    }
+
+    [Fact]
+    public void ParseMonthlyEarnings_ShouldBookTheFirstOfAMonthInThatMonth_WhenTheApiWritesTheGermanOffset()
+    {
+        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings("""[{ "from_w3c": "2026-03-01T00:00:00+01:00", "value": 6 }]""", 2026, _logger);
+
+        result[2].ShouldBe(6.0);
     }
 }

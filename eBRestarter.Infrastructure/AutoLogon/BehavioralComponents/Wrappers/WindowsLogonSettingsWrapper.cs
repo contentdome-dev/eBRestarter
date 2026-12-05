@@ -20,12 +20,15 @@ public sealed class WindowsLogonSettingsWrapper : IWindowsLogonSettingsWrapper
 
     [ActivatorUtilitiesConstructor]
     public WindowsLogonSettingsWrapper(ILsaSecretWrapper lsaSecrets)
-        : this(lsaSecrets, Registry.LocalMachine, WinLogonPath, PasswordLessDevicePath)
+        : this(lsaSecrets, RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64), WinLogonPath, PasswordLessDevicePath)
     {
     }
 
     /// <param name="lsaSecrets">Stores the LSA secrets.</param>
-    /// <param name="root">The key both paths are relative to: <see cref="Registry.LocalMachine"/> for the real settings.</param>
+    /// <param name="root">
+    /// The key both paths are relative to: the 64-bit view of HKEY_LOCAL_MACHINE for the real settings, so that a 32-bit
+    /// build does not write to WOW6432Node.
+    /// </param>
     /// <param name="winlogonPath">Path of the Winlogon key below <paramref name="root"/>.</param>
     /// <param name="passwordLessDevicePath">Path of the passwordless key of Windows Hello below <paramref name="root"/>.</param>
     public WindowsLogonSettingsWrapper(ILsaSecretWrapper lsaSecrets, RegistryKey root, string winlogonPath, string passwordLessDevicePath)

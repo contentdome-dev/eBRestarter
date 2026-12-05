@@ -237,7 +237,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     }
 
     [Theory]
-    [InlineData(HourView, "Chart_TitleHourly 10.03.2026")]
+    [InlineData(HourView, "Chart_TitleHourly 03/10/2026")]
     [InlineData(DayView, "Chart_TitleDaily March")]
     [InlineData(MonthView, "Chart_TitleYearly 2026")]
     [InlineData(3, "Chart_TitleOverview {0}")]
@@ -252,9 +252,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     }
 
     [Theory]
-    [InlineData(true, false, "Chart_TitleHourly 10.03.2026")]
-    [InlineData(true, true, "Chart_TitleHourly 10.03.2026 (demo)")]
-    [InlineData(false, true, "Chart_TitleHourly 10.03.2026 (demo)")]
+    [InlineData(true, false, "Chart_TitleHourly 03/10/2026")]
+    [InlineData(true, true, "Chart_TitleHourly 03/10/2026 (demo)")]
+    [InlineData(false, true, "Chart_TitleHourly 03/10/2026 (demo)")]
     [InlineData(false, false, "API_isNotEnabled {0}")]
     public void ChartTitle_ShouldDependOnTheApiAndTheDemoMode(bool isConnected, bool useDemoData, string expectedTitle)
     {
@@ -425,9 +425,58 @@ public sealed class ViewModelGeneralOverviewMutationTests
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         _store.Update(config => config with { Settings = config.Settings with { Theme = "Dark" } });
+        _dispatcher.RunPending();
 
-        _dispatcher.PendingCount.ShouldBe(0);
         changedProperties.ShouldBeEmpty();
+        await _account.Received(1).RetrieveEarningsAsync();
+    }
+
+    [Fact]
+    public async Task OtherCredentials_ShouldReplaceThePointsOfThePreviousAccount()
+    {
+        var sut = await CreateLoadedAsync();
+        _account.RetrieveEarningsAsync().Returns(new EarningsData(new double[24], new double[31], new double[12], 0, 0, 0));
+
+        _store.Update(config => config with { Settings = config.Settings.WithApiCredentials("OtherUser", "other-secret") });
+        _dispatcher.RunPending();
+
+        sut.EarningsThisDaySum.ShouldBe("-");
+        ChartNumbers(sut).ShouldBe(new double[24]);
+        await _dispatcher.RunNextAsync();
+        await _account.Received(2).RetrieveEarningsAsync();
+        sut.EarningsThisDaySum.ShouldBe("0");
+    }
+
+    [Fact]
+    public async Task FailedRetrieval_ShouldKeepTheLastPointsAndSayThatTheRetrievalFailed()
+    {
+        var sut = await CreateLoadedAsync();
+        string daySum = sut.EarningsThisDaySum;
+        _account.RetrieveEarningsAsync().Returns((EarningsData?)null);
+        _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 11, 5, 0, TimeSpan.Zero));
+
+        Timer.Fire();
+        await _dispatcher.RunNextAsync();
+
+        sut.EarningsThisDaySum.ShouldBe(daySum);
+        ChartNumbers(sut).ShouldBe(Hourly);
+        sut.ClockNextEarningsRefresh.ShouldStartWith("General_EarningsLoadFailed");
+
+        sut.SelectedPivotIndex = DayView;
+
+        ChartNumbers(sut).ShouldBe(Daily);
+    }
+
+    [Fact]
+    public async Task LoadedData_ShouldRefreshTheChartTitle()
+    {
+        var sut = Create();
+        var changedProperties = new List<string?>();
+        sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
+
+        await _dispatcher.RunNextAsync();
+
+        changedProperties.ShouldContain(nameof(ViewModelGeneralOverview.ChartTitle));
     }
 
     [Fact]
@@ -457,10 +506,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     }
 
     [Theory]
-    [InlineData(5, 1)]
-    [InlineData(6, 0)]
     [InlineData(4, 0)]
-    public async Task Tick_ShouldNotReload_AtOtherTimes(int minute, int second)
+    [InlineData(4, 59)]
+    public async Task Tick_ShouldNotReload_BeforeTheRefreshIsDue(int minute, int second)
     {
         await CreateLoadedAsync();
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 11, minute, second, TimeSpan.Zero));
@@ -471,6 +519,37 @@ public sealed class ViewModelGeneralOverviewMutationTests
         await _dispatcher.RunNextAsync();
 
         await _account.Received(2).RetrieveEarningsAsync();
+    }
+
+    [Theory]
+    [InlineData(5, 1)]
+    [InlineData(6, 0)]
+    [InlineData(59, 59)]
+    public async Task Tick_ShouldReloadOnceAnHour_WhenTheTickAtTheRefreshTimeWasSkipped(int minute, int second)
+    {
+        await CreateLoadedAsync();
+        _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 11, minute, second, TimeSpan.Zero));
+        Timer.Fire();
+        await _dispatcher.RunNextAsync();
+
+        Timer.Fire();
+        _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 12, 4, 59, TimeSpan.Zero));
+        Timer.Fire();
+
+        await _account.Received(2).RetrieveEarningsAsync();
+    }
+
+    [Fact]
+    public async Task Tick_ShouldEmptyTheChartBeforeReloading_WhenTheFirstRefreshOfANewDayComesLate()
+    {
+        var sut = await CreateLoadedAsync();
+        _time.SetUtcNow(new DateTimeOffset(2026, 3, 11, 8, 0, 0, TimeSpan.Zero));
+
+        Timer.Fire();
+
+        ChartNumbers(sut).ShouldBe(new double[24]);
+        await _dispatcher.RunNextAsync();
+        ChartNumbers(sut).ShouldBe(Hourly);
     }
 
     [Fact]

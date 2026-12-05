@@ -7,6 +7,9 @@ public interface IOutboundPortFileSystem
     string CombinePaths(params string[] paths);
     string ResolveEnvironmentPath(string variable);
     void DeleteFile(string path);
+
+    /// <summary>Deletes the folder with everything in it; a missing folder is no error.</summary>
+    void DeleteDirectory(string path);
     void WriteAllText(string path, string content);
 
     /// <summary>
@@ -22,6 +25,10 @@ public interface IOutboundPortFileSystem
     string[] ReadAllLines(string path);
     void CreateDirectory(string path);
     string? GetDirectoryName(string path);
+    /// <summary>
+    /// Opens the file for reading. While the stream is open, other programs can read the file but neither change nor
+    /// delete it.
+    /// </summary>
     Stream OpenRead(string path);
     string[] GetDirectories(string path, string searchPattern);
 }

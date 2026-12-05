@@ -74,6 +74,41 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
     }
 
     [Fact]
+    public void IsRunning_ShouldCountAnUnknownStateAsRunning()
+    {
+        _doubles.ProcessService.FindProfileProcesses(Arg.Any<string>(), Arg.Any<string>()).Returns((IReadOnlyList<int>?)null);
+
+        CreateChrome().IsRunning.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task CloseAsync_ShouldCloseNothing_WhenTheProcessesCannotBeListed()
+    {
+        _doubles.ProcessService.FindProfileProcesses(Arg.Any<string>(), Arg.Any<string>()).Returns((IReadOnlyList<int>?)null);
+
+        await CreateChrome().CloseAsync(TestContext.Current.CancellationToken);
+
+        await _doubles.ProcessService.DidNotReceiveWithAnyArgs().CloseAsync(default!, default, default);
+    }
+
+    [Fact]
+    public void Start_ShouldReturnFalse_WhenWindowsRefusesToStartTheBrowser()
+    {
+        _doubles.FileSystem.FileExists(Executable).Returns(true);
+        _doubles.ProcessControl.OpenUrlInBrowser(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+
+        CreateChrome().Start("https://example.com").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Start_ShouldReturnTrue_WhenWindowsStartedTheBrowser()
+    {
+        _doubles.FileSystem.FileExists(Executable).Returns(true);
+
+        CreateChrome().Start("https://example.com").ShouldBeTrue();
+    }
+
+    [Fact]
     public void Start_ShouldTrimAndQuoteTheUrl()
     {
         _doubles.FileSystem.FileExists(Executable).Returns(true);

@@ -87,4 +87,30 @@ public sealed class NavigationRouteProviderMutationTests
 
         Should.Throw<ArgumentNullException>(() => sut.RegisterRoute("Options", null!));
     }
+
+    [Fact]
+    public void FindKey_ShouldReturnTheKeyOfARegisteredPage()
+    {
+        var sut = new NavigationRouteProvider();
+        sut.RegisterRoute("Overview", typeof(OverviewPage));
+        sut.RegisterRoute("Options", typeof(OptionsPage));
+
+        sut.FindKey(typeof(OptionsPage)).ShouldBe("Options");
+        sut.FindKey(typeof(OverviewPage)).ShouldBe("Overview");
+    }
+
+    [Fact]
+    public void FindKey_ShouldReturnNothing_ForAPageWithoutRoute()
+    {
+        var sut = new NavigationRouteProvider();
+        sut.RegisterRoute("Overview", typeof(OverviewPage));
+
+        sut.FindKey(typeof(OptionsPage)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void FindKey_ShouldRejectAMissingPage()
+    {
+        Should.Throw<ArgumentNullException>(() => new NavigationRouteProvider().FindKey(null!));
+    }
 }

@@ -35,6 +35,16 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
         }
     }
 
+    public void DeleteDirectory(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
     public bool DirectoryExists(string path) => Directory.Exists(path);
 
     public void MoveFile(string sourcePath, string destinationPath, bool overwrite)

@@ -8,7 +8,8 @@ namespace eBRestarter.Presentation.BehavioralComponents.Helpers;
 /// </summary>
 public static class DialogIconHelper
 {
-    public const string IconFontFamily = "Segoe Fluent Icons";
+    // Windows 10 has no Segoe Fluent Icons; all glyphs below also exist in Segoe MDL2 Assets.
+    public const string IconFontFamily = "Segoe Fluent Icons,Segoe MDL2 Assets";
 
     private const string GlyphError = "\uE783";
     private const string GlyphInformation = "\uE946";

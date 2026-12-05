@@ -13,10 +13,18 @@ internal sealed class InMemoryAppConfigRepository(AppConfig? initial = null) : I
 
     public int SaveCount { get; private set; }
 
+    /// <summary>Makes every write fail like a locked file; the repository then reports it as the real one does.</summary>
+    public bool FailSaves { get; set; }
+
     public AppConfig LoadConfig() => Stored;
 
     public void SaveConfig(AppConfig config)
     {
+        if (FailSaves)
+        {
+            throw new InvalidOperationException("The configuration file is locked.");
+        }
+
         Stored = config;
         SaveCount++;
     }

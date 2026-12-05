@@ -171,7 +171,7 @@ public sealed class ViewModelActivateApiMutationTests
         sut.Username.ShouldBe("LegacyUser");
         sut.ApiKey.ShouldBe("legacy-key");
         sut.StatusMessage.ShouldBe("ActivateApi_ImportSuccess");
-        sut.StatusColor.ShouldBe("{ThemeResource SystemFillColorSuccessBrush}");
+        sut.StatusColor.ShouldBe("#7ED422");
     }
 
     public static TheoryData<Exception> ReadFailures() => new()

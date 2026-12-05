@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Api.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
@@ -34,7 +35,7 @@ public sealed class AdapterEVisitorApiAuthenticationProvider : IOutboundPortApiA
     {
         var request = new ApiRequest
         {
-            Url = ApiWebLinks.HourlyEarnings,
+            Url = ApiWebLinks.HourlyEarningsOf(DateOnly.FromDateTime(EVisitorApiClockUtility.Now(TimeProvider.System).DateTime)),
             Username = username,
             Password = apiKey,
             TimeoutSeconds = RequestTimeoutSeconds

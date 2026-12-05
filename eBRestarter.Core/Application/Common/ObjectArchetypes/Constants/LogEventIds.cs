@@ -11,6 +11,7 @@ public static class LogEventIds
         public const int ConfigurationLoadFailed = 1003;
         public const int ConfigurationReset = 1004;
         public const int ConfigurationRestored = 1005;
+        public const int ConfigurationReadRetried = 1006;
         public const int ApiKeyDecryptionFailed = 1010;
         public const int ApiKeyEncryptionFailed = 1011;
         public const int ApiKeyNotDecryptable = 1012;
@@ -39,6 +40,7 @@ public static class LogEventIds
         public const int BrowserCacheSingleFileDeletionFailed = 2025;
         public const int BrowserCacheReparsePointEvaluationFailed = 2027;
         public const int BrowserCleanupFailed = 2028;
+        public const int BrowserCacheFilesNotDeleted = 2029;
     }
 
     public static class RestarterCycle
@@ -51,6 +53,8 @@ public static class LogEventIds
         public const int RestartClosingApplications = 3011;
         public const int RestartDispatchingReboot = 3012;
         public const int RestartSequenceFailed = 3013;
+        public const int RestartRebootNotAccepted = 3014;
+        public const int RestartCheckFailed = 3015;
         public const int CycleFaulted = 3020;
         public const int FireAndForgetTaskFaulted = 3021;
     }
@@ -63,6 +67,7 @@ public static class LogEventIds
         public const int UpdateDownloaded = 4003;
         public const int UpdatePayloadTooLarge = 4004;
         public const int UpdateInstallerNotCompleted = 4005;
+        public const int UpdateStagingCleanupFailed = 4006;
         public const int BrowserInstallerCleanupFailed = 4010;
     }
 
@@ -77,6 +82,7 @@ public static class LogEventIds
         public const int ProcessTerminated = 5006;
         public const int ProcessesClosedGracefully = 5007;
         public const int ProcessCloseTimeout = 5008;
+        public const int ProcessExitWaitFailed = 5009;
         public const int ExplorerOpened = 5010;
         public const int ExplorerOpenFailed = 5011;
         public const int InstallerOutputReceived = 5020;
@@ -115,6 +121,9 @@ public static class LogEventIds
         public const int UnhandledUiException = 7004;
         public const int UnhandledAppDomainException = 7005;
         public const int UnhandledAppDomainObject = 7006;
+        public const int UiExceptionRecovered = 7007;
+        public const int AppSettingsFileUnreadable = 7008;
+        public const int AppRestartRefused = 7009;
         public const int LocalizationLookupFailed = 7010;
         public const int ViewModelOperationFailed = 7020;
         public const int ExtensionConfigReadFailed = 7030;

@@ -43,7 +43,7 @@ public sealed class RunBrowserPhaseHandler(IInboundPortSettingsStore settingsSto
 
             // Read on every tick: the user may change the cleanup schedule while the browser runs.
             var browserSettings = _settingsStore.Current.Browser;
-            if (browserSettings.DeleteBrowserCacheIntervalDays > 0
+            if (browserSettings.IsCleanupEnabled
                 && _timeProvider.GetLocalNow().DateTime >= browserSettings.NextBrowserDeleteCacheDate)
             {
                 return BrowserPhaseResult.CleanupDue;

@@ -46,4 +46,48 @@ public sealed class BrowserSettingsMutationTests
     {
         Should.Throw<ArgumentNullException>(() => new BrowserSettings().WithCleanupInterval(7, null!));
     }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void IsCleanupEnabled_ShouldBeTrue_OnlyForAPositiveInterval(int intervalDays, bool expected)
+    {
+        new BrowserSettings { DeleteBrowserCacheIntervalDays = intervalDays }.IsCleanupEnabled.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(0, 19, 2, 1, 20, 3)]
+    [InlineData(1, 20, 0, 1, 20, 0)]
+    [InlineData(12, 60, 14, 12, 60, 14)]
+    [InlineData(13, 61, 30, 12, 60, 14)]
+    [InlineData(-3, -1, -7, 1, 20, 0)]
+    [InlineData(6, 45, 7, 6, 45, 7)]
+    public void Normalize_ShouldMoveTheValuesIntoTheOfferedRanges(
+        int runtimeHours, int pauseSeconds, int intervalDays, int expectedHours, int expectedPause, int expectedInterval)
+    {
+        var nextCleanup = new DateTime(2027, 1, 20);
+
+        var normalized = new BrowserSettings
+        {
+            Selected = "Brave",
+            RuntimeHours = runtimeHours,
+            RuntimePauseSeconds = pauseSeconds,
+            DeleteBrowserCacheIntervalDays = intervalDays,
+            NextBrowserDeleteCacheDate = nextCleanup,
+        }.Normalize();
+
+        normalized.RuntimeHours.ShouldBe(expectedHours);
+        normalized.RuntimePauseSeconds.ShouldBe(expectedPause);
+        normalized.DeleteBrowserCacheIntervalDays.ShouldBe(expectedInterval);
+        normalized.Selected.ShouldBe("Brave");
+        normalized.NextBrowserDeleteCacheDate.ShouldBe(nextCleanup);
+    }
+
+    [Fact]
+    public void Normalize_ShouldReplaceAMissingBrowserWithNone()
+    {
+        new BrowserSettings { Selected = null! }.Normalize().Selected.ShouldBe(string.Empty);
+    }
 }

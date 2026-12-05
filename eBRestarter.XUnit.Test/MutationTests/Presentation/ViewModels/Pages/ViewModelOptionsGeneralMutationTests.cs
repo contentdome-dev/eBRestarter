@@ -1,8 +1,10 @@
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Core.Application.AutoLogon.UseCases;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
@@ -35,6 +37,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     private readonly IOutboundPortAutoStartRepository _autoStart = Substitute.For<IOutboundPortAutoStartRepository>();
     private readonly IDialogService _dialogService = Substitute.For<IDialogService>();
     private readonly ILanguageHandler _languageHandler = Substitute.For<ILanguageHandler>();
+    private readonly FakeLogger<ViewModelOptionsGeneral> _logger = new();
     private readonly ILocalizationProvider _localization = Substitute.For<ILocalizationProvider>();
     private readonly IUIOptionsProvider _options = Substitute.For<IUIOptionsProvider>();
     private readonly IOutboundPortSystemInfoProvider _systemInfo = Substitute.For<IOutboundPortSystemInfoProvider>();
@@ -72,7 +75,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
             _dialogService,
             _languageHandler,
             _localization,
-            NullLogger<ViewModelOptionsGeneral>.Instance,
+            _logger,
             new OpenSettingsFolderUseCase(Substitute.For<IOutboundPortOsAppPathProvider>(), Substitute.For<IOutboundPortOsProcessControl>()),
             new ScheduleComputerRestartUseCase(_store, _time),
             _store,
@@ -123,7 +126,6 @@ public sealed class ViewModelOptionsGeneralMutationTests
         Create(new AppConfig { Settings = new GeneralSettings { Language = 1 } });
 
         _repository.SaveCount.ShouldBe(0);
-        _languageHandler.DidNotReceiveWithAnyArgs().SetLanguageOption(default!);
         _dialogService.DidNotReceiveWithAnyArgs().ShowConfirmationAsync(default!, default!, default, default);
     }
 
@@ -135,7 +137,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
         var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
 
         sut.IsRestartSliderVisible.ShouldBeTrue();
-        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+        sut.RestartStatusText.ShouldBe("Restart on 03/13/2026 at 04");
     }
 
     [Fact]
@@ -196,7 +198,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
 
         _repository.Stored.Computer.RestartClockTime.ShouldBe(5);
         _repository.Stored.Computer.NextRestartDate.ShouldBe(new DateTime(2026, 3, 13, 5, 0, 0));
-        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 05");
+        sut.RestartStatusText.ShouldBe("Restart on 03/13/2026 at 05");
     }
 
     [Theory]
@@ -223,7 +225,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
 
         _repository.Stored.Computer.ComputerRestartIntervalDays.ShouldBe(3);
         sut.IsRestartSliderVisible.ShouldBeTrue();
-        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+        sut.RestartStatusText.ShouldBe("Restart on 03/13/2026 at 04");
     }
 
     [Fact]
@@ -235,7 +237,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
 
         sut.SelectedComputerRestartOption = sut.ComputerRestartList.Single(option => option.Days == 3);
 
-        sut.RestartStatusText.ShouldBe("Restart on 13.03.2026 at 04");
+        sut.RestartStatusText.ShouldBe("Restart on 03/13/2026 at 04");
     }
 
     [Fact]
@@ -247,7 +249,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
         _store.Update(config => config with { Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 1, RestartClockTime = 6, NextRestartDate = new DateTime(2026, 3, 11, 6, 0, 0) } });
 
         sut.IsRestartSliderVisible.ShouldBeTrue();
-        sut.RestartStatusText.ShouldBe("Restart on 11.03.2026 at 06");
+        sut.RestartStatusText.ShouldBe("Restart on 03/11/2026 at 06");
     }
 
     [Fact]
@@ -272,9 +274,9 @@ public sealed class ViewModelOptionsGeneralMutationTests
     }
 
     [Theory]
-    [InlineData(1, "en-US")]
-    [InlineData(0, "de-DE")]
-    public void SelectingALanguage_ShouldStoreAndApplyIt(int index, string expectedCode)
+    [InlineData(1)]
+    [InlineData(0)]
+    public void SelectingALanguage_ShouldStoreItForTheNextStartAndOfferARestart(int index)
     {
         _languageHandler.CurrentLanguageCode.Returns(index == 0 ? "en-US" : "de-DE");
         var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 - index } });
@@ -282,8 +284,21 @@ public sealed class ViewModelOptionsGeneralMutationTests
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == index);
 
         _repository.Stored.Settings.Language.ShouldBe(index);
-        _languageHandler.Received(1).SetLanguageOption(expectedCode);
         _dialogService.Received(1).ShowConfirmationAsync("Options_LanguageChanged_Restart_Title", "Options_LanguageChanged_Restart_Message");
+    }
+
+    [Fact]
+    public void SelectingALanguage_ShouldNotOfferARestart_WhenTheLanguageCannotBeSaved()
+    {
+        _languageHandler.CurrentLanguageCode.Returns("de-DE");
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 0 } });
+        _repository.FailSaves = true;
+
+        sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
+
+        _dialogService.DidNotReceiveWithAnyArgs().ShowConfirmationAsync(default!, default!, default, default);
+        _appRestarter.DidNotReceive().TryRestart();
+        _logger.Collector.GetSnapshot().ShouldNotContain(entry => entry.Level == LogLevel.Error);
     }
 
     [Fact]
@@ -294,7 +309,6 @@ public sealed class ViewModelOptionsGeneralMutationTests
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 0);
 
         _repository.Stored.Settings.Language.ShouldBe(0);
-        _languageHandler.DidNotReceiveWithAnyArgs().SetLanguageOption(default!);
         _dialogService.DidNotReceiveWithAnyArgs().ShowConfirmationAsync(default!, default!, default, default);
     }
 
@@ -308,7 +322,21 @@ public sealed class ViewModelOptionsGeneralMutationTests
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
 
-        _appRestarter.Received(expectedRestarts).Restart();
+        _appRestarter.Received(expectedRestarts).TryRestart();
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void SelectingALanguage_ShouldReportARefusedRestart(bool restarted, int expectedMessages)
+    {
+        _dialogService.ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>()).Returns(true);
+        _appRestarter.TryRestart().Returns(restarted);
+        var sut = Create();
+
+        sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
+
+        _dialogService.Received(expectedMessages).ShowMessageAsync("Options_LanguageChanged_Restart_Title", "Options_RestartFailed_Message", DialogIcon.Warning);
     }
 
     [Fact]
@@ -366,7 +394,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public async Task ConfigureAutoLogon_ShouldReportADomainError_WithTheErrorIcon()
     {
         _credentials.ValidateCredentials(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-            .Returns(_ => throw new InvalidOperationException("The domain controller cannot be reached."));
+            .Returns(_ => throw new DomainControllerUnreachableException("The domain controller cannot be reached."));
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "DOMAIN", "secret")));
         var sut = Create();
@@ -412,5 +440,59 @@ public sealed class ViewModelOptionsGeneralMutationTests
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
         await _dialogService.Received(1).ShowMessageAsync("General_Error", "Options_AdminRequired", DialogIcon.Error);
+    }
+
+    [Fact]
+    public void ToggleStartWithWindows_ShouldShowOff_WhenTheTaskManagerKeepsTheAutostartOff()
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(false);
+        var sut = Create();
+
+        sut.StartWithWindows = true;
+
+        sut.StartWithWindows.ShouldBeFalse();
+        _autoStart.Received(1).EnableAutoStartAsync();
+        _dialogService.Received(1).ShowMessageAsync("General_Info", "Options_AutoStartDisabledInTaskManager", DialogIcon.Information);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToggleStartWithWindows_ShouldReturnTheSwitch_WhenWindowsRefusesTheChange(bool enable)
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(!enable);
+        _autoStart.EnableAutoStartAsync().Returns(Task.FromException(new InvalidOperationException("denied")));
+        _autoStart.DisableAutoStartAsync().Returns(Task.FromException(new InvalidOperationException("denied")));
+        var sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
+
+        sut.StartWithWindows = enable;
+
+        sut.StartWithWindows.ShouldBe(!enable);
+        _dialogService.Received(1).ShowMessageAsync("General_Error", "Options_AutoStartFailed", DialogIcon.Error);
+    }
+
+    [Fact]
+    public void ToggleStartWithWindows_ShouldKeepTheSwitch_AndLeaveTheMessageToTheSettingsStore_WhenTheSettingIsNotSaved()
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(false);
+        var sut = Create();
+        _repository.FailSaves = true;
+
+        sut.StartWithWindows = true;
+
+        sut.StartWithWindows.ShouldBeTrue();
+        _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public void ToggleStartWithWindows_ShouldShowNoMessage_WhenWindowsStartsTheAppAsChosen()
+    {
+        _autoStart.IsAutoStartEnabledAsync().Returns(false, true);
+        var sut = Create();
+
+        sut.StartWithWindows = true;
+
+        sut.StartWithWindows.ShouldBeTrue();
+        _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
     }
 }

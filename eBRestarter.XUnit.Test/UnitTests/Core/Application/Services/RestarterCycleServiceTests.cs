@@ -7,12 +7,14 @@ using eBRestarter.Core.Application.Browsers.Ports.Outbound;
 using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
 using eBRestarter.Core.Application.Cleanup.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Common.Ports.Outbound;
 using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
 using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Services;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Domain.Services;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
@@ -42,11 +44,13 @@ public sealed class RestarterCycleServiceTests
     private readonly SemaphoreSlim _waitingInRunPhase = new(0);
     private readonly List<RestarterCycleProgress> _progress = [];
     private readonly SettingsStoreService _settings;
+    private readonly InMemoryAppConfigRepository _repository;
+    private readonly IOutboundPortApplicationLogger<RestarterCycleService> _logger = Substitute.For<IOutboundPortApplicationLogger<RestarterCycleService>>();
     private readonly RestarterCycleService _sut;
 
     public RestarterCycleServiceTests()
     {
-        (_settings, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        (_settings, _repository) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
             Username = "TestUser",
             Browser = new BrowserSettings { Selected = "Firefox", RuntimeHours = 1, RuntimePauseSeconds = 20 },
@@ -90,7 +94,7 @@ public sealed class RestarterCycleServiceTests
             _delayPhase,
             _runPhase,
             deleteUseCase,
-            Substitute.For<IOutboundPortApplicationLogger<RestarterCycleService>>(),
+            _logger,
             _timeProvider,
             new AdapterFluentValidationWrapper<ManageRestarterCycleRequest>(new ManageRestarterCycleValidator()));
 
@@ -112,6 +116,10 @@ public sealed class RestarterCycleServiceTests
     private async Task WaitForRunPhaseAsync()
     {
         (await _waitingInRunPhase.WaitAsync(TimeSpan.FromSeconds(5))).ShouldBeTrue("the cycle did not reach the run phase");
+
+        // The substituted phases complete at once, so the run reaches the run phase before StartAsync has stored it as
+        // the running cycle. In the app the initial delay of 5 seconds lies in between.
+        SpinWait.SpinUntil(() => _sut.IsRunning, TimeSpan.FromSeconds(5)).ShouldBeTrue("the cycle was not stored as running");
     }
 
     /// <summary>
@@ -326,5 +334,73 @@ public sealed class RestarterCycleServiceTests
 
         await _sut.StopAsync();
         await secondCycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StartAsync_ShouldNotReportTheReplacedRunAsStopped()
+    {
+        var firstCycle = await StartAndWaitForRunPhaseAsync();
+
+        var secondCycle = _sut.StartAsync();
+        await firstCycle.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitForRunPhaseAsync();
+
+        lock (_progress)
+        {
+            _progress.ShouldNotContain(progress => progress.State == RestartTaskState.Idle);
+        }
+
+        await _sut.StopAsync();
+        await secondCycle;
+        _progress[^1].State.ShouldBe(RestartTaskState.Idle);
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task StartAsync_ShouldNotReportTheStoppedRunAsStopped_WhenAStartFollowsWhileTheBrowserCloses()
+    {
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _browser.CloseAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            closeStarted.TrySetResult();
+            return closing.Task;
+        });
+        var firstCycle = await StartAndWaitForRunPhaseAsync();
+
+        var stopping = _sut.StopAsync();
+        await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var secondCycle = _sut.StartAsync();
+        _browser.CloseAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        closing.SetResult();
+        await stopping;
+        await firstCycle;
+        await WaitForRunPhaseAsync();
+
+        lock (_progress)
+        {
+            _progress.ShouldNotContain(progress => progress.State == RestartTaskState.Idle);
+        }
+
+        _sut.IsRunning.ShouldBeTrue();
+        await _sut.StopAsync();
+        await secondCycle;
+    }
+
+    [Fact(Timeout = TestTimeoutMilliseconds)]
+    public async Task Cycle_ShouldKeepTheNextCleanupDate_WhenItCannotBeSaved()
+    {
+        ScheduleCleanupWithRealRules(new DateTime(2026, 11, 28));
+        _repository.FailSaves = true;
+        _runResults.Enqueue(BrowserPhaseResult.Completed);
+
+        var cycle = await StartAndWaitForRunPhaseAsync();
+
+        await _fileDeletion.Received(1).DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>());
+        _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(new DateTime(2026, 11, 29));
+        _logger.Received(1).LogWarning(LogEventIds.Configuration.ConfigurationSaveFailed, Arg.Any<SettingsNotSavedException>(), Arg.Any<string>());
+        _sut.IsRunning.ShouldBeTrue();
+
+        await _sut.StopAsync();
+        await cycle;
     }
 }

@@ -2,10 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.Globalization;
 using System;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using eBRestarter.Core.Application.Common.Attributes;
@@ -48,9 +50,30 @@ public sealed partial class App : Application
     {
         InitializeComponent();
 
-        AppHost = CreateHostBuilder().Build();
+        AppHost = BuildHost(out Exception? settingsFileError);
 
         RegisterGlobalExceptionHandlers();
+
+        if (settingsFileError is not null)
+        {
+            LogSettingsFileUnreadable(AppHost.Services.GetRequiredService<ILogger<App>>(), settingsFileError);
+        }
+    }
+
+    // A broken appsettings.json (for example after a manual change of the log level) must not stop every start without
+    // a trace: the app then starts with the default settings and logs the problem.
+    private static IHost BuildHost(out Exception? settingsFileError)
+    {
+        try
+        {
+            settingsFileError = null;
+            return CreateHostBuilder(useSettingsFile: true).Build();
+        }
+        catch (InvalidDataException exception)
+        {
+            settingsFileError = exception;
+            return CreateHostBuilder(useSettingsFile: false).Build();
+        }
     }
 
 
@@ -58,6 +81,9 @@ public sealed partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var logger = AppHost!.Services.GetRequiredService<ILogger<App>>();
+
+        // Before the scheduler starts: its first check can already write the settings.
+        AppHost.Services.GetRequiredService<UnhandledUiExceptionHandler>().StartReportingFailedSaves();
 
         StartupDisplayPreferences? launchConfig = null;
 
@@ -124,6 +150,27 @@ public sealed partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Shows the main window in front, for example when eBRestarter is started a second time.
+    /// </summary>
+    internal static void BringMainWindowToFront()
+    {
+        AppDispatcherQueue?.TryEnqueue(() =>
+        {
+            if (MainWindoweBRestarter is not { } window)
+            {
+                return;
+            }
+
+            if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            {
+                presenter.Restore();
+            }
+
+            window.Activate();
+        });
+    }
+
     private static void ApplyLanguage(string languageCode)
     {
         CultureInfo culture = new(languageCode);
@@ -144,6 +191,16 @@ public sealed partial class App : Application
 
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs args)
     {
+        // A failure of the surroundings (a locked settings file, a lost connection) must not end the surf cycle and the
+        // restart scheduler along with the window; the handler shows a message instead.
+        if (args.Exception is not null
+            && AppHost?.Services.GetService<UnhandledUiExceptionHandler>() is { } handler
+            && handler.TryHandle(args.Exception))
+        {
+            args.Handled = true;
+            return;
+        }
+
         var logger = AppHost?.Services.GetService<ILogger<App>>();
         if (logger is not null)
         {
@@ -221,6 +278,12 @@ public sealed partial class App : Application
     private static partial void LogStartupConfigurationFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(
+        EventId = LogEventIds.UserInterface.AppSettingsFileUnreadable,
+        Level = LogLevel.Warning,
+        Message = "appsettings.json could not be read; the app uses its default settings.")]
+    private static partial void LogSettingsFileUnreadable(ILogger logger, Exception exception);
+
+    [LoggerMessage(
         EventId = LogEventIds.UserInterface.SchedulerStartFailed,
         Level = LogLevel.Error,
         Message = "Starting the computer restart scheduler failed; scheduled restarts will not run.")]
@@ -268,14 +331,19 @@ public sealed partial class App : Application
         Message = "Disposing the application host during shutdown failed.")]
     private static partial void LogHostDisposeFailed(ILogger logger, Exception exception);
 
-    private static IHostBuilder CreateHostBuilder()
+    private static IHostBuilder CreateHostBuilder(bool useSettingsFile)
     {
         return Host.CreateDefaultBuilder()
             .ConfigureAppConfiguration((_, cfg) =>
             {
                 cfg.Sources.Clear();
                 cfg.SetBasePath(AppContext.BaseDirectory);
-                cfg.AddJsonFile(AppSettingsFileName, optional: false, reloadOnChange: true);
+
+                // Read once: the log level applies at the start, and a reload of a broken file would end the app.
+                if (useSettingsFile)
+                {
+                    cfg.AddJsonFile(AppSettingsFileName, optional: true, reloadOnChange: false);
+                }
             })
             .ConfigureServices((context, services) =>
             {
@@ -291,6 +359,7 @@ public sealed partial class App : Application
 
                 services.AddSingleton<ILanguageHandler, LanguageHandler>();
                 services.AddSingleton<SchedulerStartFailureHandler>();
+                services.AddSingleton<UnhandledUiExceptionHandler>();
                 services.AddSingleton<IStringResourceSource, WinUIStringResourceWrapper>();
                 services.AddSingleton<ILocalizationProvider, LocalizationProvider>();
                 services.AddSingleton<IUIOptionsProvider, UIOptionsProvider>();

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -95,6 +96,24 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
     }
 
     [Fact]
+    public void LoadConfig_ShouldMoveEditedValuesIntoTheOfferedRanges()
+    {
+        GivenFile(ConfigPath, """
+            {
+              "Browser": { "Selected": "Brave", "RuntimeHours": 99, "RuntimePauseSeconds": 5, "DeleteBrowserCacheIntervalDays": 2 },
+              "Settings": { "Language": 7 },
+              "Computer": { "ComputerRestartIntervalDays": 30, "RestartClockTime": 24 }
+            }
+            """);
+
+        var config = CreateSut().LoadConfig();
+
+        config.Browser.ShouldBe(new BrowserSettings { Selected = "Brave", RuntimeHours = 12, RuntimePauseSeconds = 20, DeleteBrowserCacheIntervalDays = 3 });
+        config.Settings.Language.ShouldBe(GeneralSettings.GermanLanguageIndex);
+        config.Computer.ShouldBe(new ComputerRestartSettings { ComputerRestartIntervalDays = 14, RestartClockTime = 23 });
+    }
+
+    [Fact]
     public void LoadConfig_ShouldRestoreAndRewriteTheBackup_WhenTheFileIsMissing()
     {
         GivenFile(BackupPath, """{ "Username": "FromBackup" }""");
@@ -138,5 +157,68 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
     {
         _fileSystem.FileExists(path).Returns(true);
         _fileSystem.ReadAllText(path).Returns(content);
+    }
+
+    [Fact]
+    public void LoadConfig_ShouldReadTheFileAgain_WhenAnotherProgramHoldsItForAMoment()
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Returns(
+            _ => throw new IOException("The file is in use."),
+            _ => """{ "Username": "AfterTheLock" }""");
+
+        var config = CreateSut().LoadConfig();
+
+        config.Username.ShouldBe("AfterTheLock");
+        _fileSystem.Received(2).ReadAllText(ConfigPath);
+        _fileSystem.DidNotReceiveWithAnyArgs().MoveFile(default!, default!, default);
+    }
+
+    [Fact]
+    public void LoadConfig_ShouldWaitBrieflyBeforeReadingTheFileAgain()
+    {
+        long firstAttempt = 0;
+        long secondAttempt = 0;
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Returns(
+            _ =>
+            {
+                firstAttempt = Stopwatch.GetTimestamp();
+                throw new IOException("The file is in use.");
+            },
+            _ =>
+            {
+                secondAttempt = Stopwatch.GetTimestamp();
+                return """{ "Username": "AfterTheLock" }""";
+            });
+
+        CreateSut().LoadConfig();
+
+        // 100 ms; Windows may end a wait up to one tick of its clock (about 16 ms) early.
+        Stopwatch.GetElapsedTime(firstAttempt, secondAttempt).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(80));
+    }
+
+    [Fact]
+    public void LoadConfig_ShouldGiveUpAfterThreeAttempts_WithoutReplacingTheSettings()
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Returns(_ => throw new IOException("The file is in use."));
+
+        Should.Throw<IOException>(() => CreateSut().LoadConfig());
+
+        _fileSystem.Received(3).ReadAllText(ConfigPath);
+        _fileSystem.DidNotReceiveWithAnyArgs().WriteAllTextAtomic(default!, default!, default!);
+        _fileSystem.DidNotReceiveWithAnyArgs().MoveFile(default!, default!, default);
+    }
+
+    [Fact]
+    public void LoadConfig_ShouldNotWait_WhenTheFileIsGone()
+    {
+        _fileSystem.FileExists(ConfigPath).Returns(true);
+        _fileSystem.ReadAllText(ConfigPath).Returns(_ => throw new FileNotFoundException("gone"));
+
+        Should.Throw<FileNotFoundException>(() => CreateSut().LoadConfig());
+
+        _fileSystem.Received(1).ReadAllText(ConfigPath);
     }
 }

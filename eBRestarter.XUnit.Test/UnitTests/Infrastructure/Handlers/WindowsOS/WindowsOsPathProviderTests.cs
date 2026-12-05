@@ -34,12 +34,12 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Handlers.WindowsOS
         }
 
         [Fact]
-        public void GetDownloadsPath_ShouldCombineUserProfile_WithDownloadsFolder()
+        public void GetDownloadsPath_ShouldUseAFolderOfTheAppInsteadOfTheUsersDownloads()
         {
-            string fakeUserProfile = @"C:\FakeUsers\Max";
-            _mockPathProvider.RetrieveUserProfileDirectory().Returns(fakeUserProfile);
+            string fakeLocalAppData = @"C:\FakeUsers\Max\AppData\Local";
+            _mockPathProvider.RetrieveLocalAppDataDirectory().Returns(fakeLocalAppData);
 
-            string expectedPath = Path.Combine(fakeUserProfile, "Downloads");
+            string expectedPath = Path.Combine(fakeLocalAppData, "Skylar", "eBRestarter", "Downloads");
 
             string actualPath = _sut.RetrieveDownloadsPath();
 

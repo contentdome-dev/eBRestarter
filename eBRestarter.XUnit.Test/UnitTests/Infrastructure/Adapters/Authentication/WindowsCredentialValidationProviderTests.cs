@@ -7,6 +7,7 @@ using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
@@ -84,7 +85,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
         }
 
         [Fact]
-        public void ValidateCredentials_ShouldThrowInvalidOperationException_WhenServerIsDown()
+        public void ValidateCredentials_ShouldReportAnUnreachableDomainController_WhenServerIsDown()
         {
             var mockAdService = Substitute.For<IOutboundPortActiveDirectoryProvider>();
 
@@ -96,7 +97,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
                 mockAdService,
                 new FakeLogger<AdapterWindowsCredentialValidationProvider>());
 
-            var exception = Should.Throw<InvalidOperationException>(() =>
+            var exception = Should.Throw<DomainControllerUnreachableException>(() =>
             {
                 useCase.ValidateCredentials("TestUser", "DOMAIN", "Password");
             });

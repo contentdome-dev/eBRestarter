@@ -15,6 +15,10 @@ public sealed class AdapterWindowsEncryptionUtility(
 
     private static readonly byte[] Entropy = "eBRestarter_Secure_Entropy_2026"u8.ToArray();
 
+    // Builds from January to April 2026 protected the key with this value. Reading it keeps such a key usable; the
+    // next save protects it with the current value.
+    private static readonly byte[] LegacyEntropy = "eBRestarter_Secure_Entropy_2024"u8.ToArray();
+
 
     private readonly ILogger<AdapterWindowsEncryptionUtility> _logger = logger;
 
@@ -48,15 +52,15 @@ public sealed class AdapterWindowsEncryptionUtility(
 
         try
         {
-            var plainBytes = ProtectedData.Unprotect(encryptedBytes, Entropy, DataProtectionScope.CurrentUser);
+            if (TryUnprotect(encryptedBytes, Entropy, out byte[]? plainBytes, out CryptographicException? failure)
+                || TryUnprotect(encryptedBytes, LegacyEntropy, out plainBytes, out _))
+            {
+                return Encoding.UTF8.GetString(plainBytes);
+            }
 
-            return Encoding.UTF8.GetString(plainBytes);
-        }
-        catch (CryptographicException exception)
-        {
             _logger.LogWarning(
                 LogEventIds.Configuration.ApiKeyDecryptionFailed,
-                exception,
+                failure,
                 "DPAPI could not unprotect the stored value; the profile was most likely copied from another machine or user.");
 
             return string.Empty;
@@ -90,6 +94,28 @@ public sealed class AdapterWindowsEncryptionUtility(
         catch (Exception exception)
         {
             throw new InvalidOperationException(EncryptionFailedExceptionMessage, exception);
+        }
+    }
+
+    private static bool TryUnprotect(
+        byte[] encryptedBytes,
+        byte[] entropy,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out byte[]? plainBytes,
+        out CryptographicException? failure)
+    {
+        try
+        {
+            plainBytes = ProtectedData.Unprotect(encryptedBytes, entropy, DataProtectionScope.CurrentUser);
+            failure = null;
+
+            return true;
+        }
+        catch (CryptographicException exception)
+        {
+            plainBytes = null;
+            failure = exception;
+
+            return false;
         }
     }
 }

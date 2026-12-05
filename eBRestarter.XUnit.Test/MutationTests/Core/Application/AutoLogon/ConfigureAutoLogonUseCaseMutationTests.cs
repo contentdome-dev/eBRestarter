@@ -126,11 +126,11 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     {
         AllowSwitchingWindowsHello();
         _autoLogon.When(port => port.SetPasswordlessAuth(true)).Throw(new UnauthorizedAccessException("Access denied."));
-        _autoLogon.When(port => port.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new InvalidOperationException("Domain unreachable."));
+        _autoLogon.When(port => port.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new InvalidOperationException("Failed to enable AutoLogon."));
 
         var outcome = _sut.Execute(Activation(disablePasswordless: true));
 
-        (outcome is AutoLogonDomainError).ShouldBeTrue();
+        (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
         _autoLogon.Received(1).SetPasswordlessAuth(true);
     }
 

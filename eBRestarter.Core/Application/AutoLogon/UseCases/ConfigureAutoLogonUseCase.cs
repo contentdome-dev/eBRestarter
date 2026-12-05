@@ -1,5 +1,6 @@
 ﻿using System;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Common.Ports.Outbound;
@@ -58,7 +59,7 @@ public sealed class ConfigureAutoLogonUseCase(
                 ? HandleDeactivation(request)
                 : HandleActivation(request);
         }
-        catch (InvalidOperationException exception)
+        catch (DomainControllerUnreachableException exception)
         {
             _logger.LogError(
                 LogEventIds.Security.AutoLogonConfigurationFailed,

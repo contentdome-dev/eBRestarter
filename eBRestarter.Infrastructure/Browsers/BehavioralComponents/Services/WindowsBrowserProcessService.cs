@@ -26,12 +26,15 @@ public sealed partial class WindowsBrowserProcessService(
 
     private static readonly string[] QueriedProperties = [ProcessIdProperty, CommandLineProperty];
 
+    // Kill only starts the termination; the cleanup checks right afterwards whether the browser still runs.
+    private static readonly TimeSpan TerminationWaitTime = TimeSpan.FromSeconds(5);
+
     private readonly ILogger<WindowsBrowserProcessService> _logger = logger;
     private readonly IProcessWrapper _processWrapper = processWrapper;
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly IWmiQueryWrapper _wmiQuery = wmiQuery;
 
-    public IReadOnlyList<int> FindProfileProcesses(string executableName, string profileDirectory)
+    public IReadOnlyList<int>? FindProfileProcesses(string executableName, string profileDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executableName);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
@@ -56,7 +59,7 @@ public sealed partial class WindowsBrowserProcessService(
         catch (Exception exception) when (exception is ManagementException or COMException or UnauthorizedAccessException)
         {
             LogProcessQueryFailed(exception, executableName);
-            return [];
+            return null;
         }
     }
 
@@ -96,10 +99,9 @@ public sealed partial class WindowsBrowserProcessService(
                 // Grace period elapsed - the remaining processes are terminated below.
             }
 
-            foreach (var process in processes)
-            {
-                TryKill(process);
-            }
+            List<IProcess> terminated = [.. processes.Where(TryKill)];
+
+            await WaitForTerminationAsync(terminated, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -163,7 +165,8 @@ public sealed partial class WindowsBrowserProcessService(
         }
     }
 
-    private void TryKill(IProcess process)
+    /// <returns><see langword="true"/> if the process was told to terminate.</returns>
+    private bool TryKill(IProcess process)
     {
         try
         {
@@ -171,6 +174,8 @@ public sealed partial class WindowsBrowserProcessService(
             {
                 process.Kill(entireProcessTree: true);
                 LogForceTerminated(process.Id);
+
+                return true;
             }
         }
         catch (InvalidOperationException)
@@ -180,6 +185,27 @@ public sealed partial class WindowsBrowserProcessService(
         catch (Win32Exception exception)
         {
             LogTerminationFailed(exception, process.Id);
+        }
+
+        return false;
+    }
+
+    private async Task WaitForTerminationAsync(List<IProcess> terminated, CancellationToken cancellationToken)
+    {
+        using var waitCts = new CancellationTokenSource(TerminationWaitTime, _timeProvider);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waitCts.Token);
+
+        try
+        {
+            await Task.WhenAll(terminated.Select(process => process.WaitForExitAsync(linkedCts.Token))).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Still ending after the wait: the caller's check finds it running and reports it.
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            // A process that cannot be waited for is left to the caller's check as well.
         }
     }
 

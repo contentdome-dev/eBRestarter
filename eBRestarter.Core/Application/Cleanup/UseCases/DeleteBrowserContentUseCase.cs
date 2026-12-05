@@ -92,21 +92,19 @@ public sealed class DeleteBrowserContentUseCase(
             var directoryProgress = progress.Convert<int, DeleteBrowserContentProgress>(completed =>
                 new DeleteBrowserContentProgress(CleanupStage.Deleting, completed, totalSteps));
 
-            await _fileDeletionService.DeleteFilesAsync(directoriesToDelete, directoryProgress, cancellationToken).ConfigureAwait(false);
+            int itemsNotDeleted = await _fileDeletionService.DeleteFilesAsync(directoriesToDelete, directoryProgress, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
 
             if (request.DeleteCookies)
             {
-                foreach (string cookieFile in browserPaths.CookieFiles)
-                {
-                    _fileDeletionService.DeleteSingleFile(cookieFile);
-                }
+                // Every file is deleted; only the ones that stay are counted.
+                itemsNotDeleted += browserPaths.CookieFiles.Count(cookieFile => !_fileDeletionService.DeleteSingleFile(cookieFile));
             }
 
             progress.Report(new DeleteBrowserContentProgress(CleanupStage.Finished, totalSteps, totalSteps));
 
-            return new DeleteBrowserContentSuccess();
+            return new DeleteBrowserContentSuccess(itemsNotDeleted);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -3,7 +3,6 @@ using Shouldly;
 using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.Validators;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -22,7 +21,6 @@ public sealed class RestartTaskDisplayStateHandlerMutationTests
         });
         var sut = new RestartTaskDisplayStateHandler(
             new BrowserCleanupScheduleService(new FakeTimeProvider(new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero))),
-            new CacheDeletionIntervalValidator(),
             store);
 
         var state = sut.RetrieveCurrentState();

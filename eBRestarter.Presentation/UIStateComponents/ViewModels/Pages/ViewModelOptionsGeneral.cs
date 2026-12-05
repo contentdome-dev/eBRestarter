@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.AutoLogon.UseCases;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.ComputerRestart.UseCases;
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.Settings.Ports.Inbound;
 using eBRestarter.Core.Application.Settings.UseCases;
 using eBRestarter.Core.Domain.ValueObjects;
@@ -32,6 +34,8 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     private const string GeneralInfoKey = "General_Info";
     private const string GeneralSuccessKey = "General_Success";
     private const string KeyAdminRequired = "Options_AdminRequired";
+    private const string KeyAutoStartDisabledInTaskManager = "Options_AutoStartDisabledInTaskManager";
+    private const string KeyAutoStartFailed = "Options_AutoStartFailed";
     private const string KeyAutoLogonActivated = "Options_AutoLogon_Success";
     private const string KeyAutoLogonDeactivated = "Options_AutoLogon_Deactivated";
     private const string KeyAutoLogonDomainError = "Options_AutoLogon_DomainError";
@@ -40,6 +44,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     private const string KeyAutoLogonWindowsHelloErrorTitle = "Options_AutoLogon_WindowsHelloErrorTitle";
     private const string KeyLanguageChangedRestartMessage = "Options_LanguageChanged_Restart_Message";
     private const string KeyLanguageChangedRestartTitle = "Options_LanguageChanged_Restart_Title";
+    private const string KeyRestartFailedMessage = "Options_RestartFailed_Message";
     private const string KeyRestartStatusNone = "Options_RestartStatus_None";
     private const string KeyRestartStatusScheduled = "Options_RestartStatus_Scheduled";
     private const string KeyUnexpectedErrorSeeLog = "General_UnexpectedErrorSeeLog";
@@ -140,7 +145,52 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     {
         if (!_isInitializing)
         {
-            _toggleAppAutoStartUseCase.ToggleAsync(value).Forget(_logger, nameof(ToggleAppAutoStartUseCase.ToggleAsync));
+            ToggleAutoStartAsync(value).Forget(_logger, nameof(ToggleAutoStartAsync));
+        }
+    }
+
+    // The switch shows what Windows will do: after a failed change, or while the Task Manager keeps the autostart of
+    // eBRestarter switched off, it would otherwise stay on without any effect.
+    private async Task ToggleAutoStartAsync(bool shouldEnable)
+    {
+        bool isEnabled;
+        (string TitleKey, string MessageKey, DialogIcon Icon)? notice = null;
+
+        try
+        {
+            isEnabled = await _toggleAppAutoStartUseCase.ToggleAsync(shouldEnable);
+
+            if (shouldEnable && !isEnabled)
+            {
+                notice = (GeneralInfoKey, KeyAutoStartDisabledInTaskManager, DialogIcon.Information);
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            _logger.LogError(LogEventIds.OperatingSystem.AutoStartOperationFailed, exception, "Changing the autostart of eBRestarter failed.");
+            isEnabled = !shouldEnable;
+            notice = (GeneralErrorKey, KeyAutoStartFailed, DialogIcon.Error);
+        }
+        catch (SettingsNotSavedException)
+        {
+            // Windows starts eBRestarter as chosen; only the setting is not written yet, which the settings store
+            // already reported to the user.
+            isEnabled = shouldEnable;
+        }
+
+        if (isEnabled != shouldEnable)
+        {
+            _uiDispatcher.TryEnqueue(() =>
+            {
+                _isInitializing = true;
+                StartWithWindows = isEnabled;
+                _isInitializing = false;
+            });
+        }
+
+        if (notice is { } shown)
+        {
+            await _dialogService.ShowMessageAsync(_localization.RetrieveString(shown.TitleKey), _localization.RetrieveString(shown.MessageKey), shown.Icon);
         }
     }
 
@@ -229,7 +279,15 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     private async Task ChangeLanguageAsync(LanguageOption option)
     {
-        _settingsStore.Update(config => config with { Settings = config.Settings with { Language = option.Index } });
+        try
+        {
+            _settingsStore.Update(config => config with { Settings = config.Settings with { Language = option.Index } });
+        }
+        catch (SettingsNotSavedException)
+        {
+            // A restart would read the old language from the file; the settings store already reported the failure.
+            return;
+        }
 
         string newLanguageCode = option.Index == GermanLanguageIndex ? LanguageCodeGerman : LanguageCodeEnglish;
 
@@ -238,15 +296,18 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             return;
         }
 
-        _languageHandler.SetLanguageOption(newLanguageCode);
-
+        // The new language applies at the next start. Switching it now would change only the texts built in code,
+        // while the pages already shown and the date and number formats would keep the old language.
         bool restartNow = await _dialogService.ShowConfirmationAsync(
             _localization.RetrieveString(KeyLanguageChangedRestartTitle),
             _localization.RetrieveString(KeyLanguageChangedRestartMessage));
 
-        if (restartNow)
+        if (restartNow && !_appRestarter.TryRestart())
         {
-            _appRestarter.Restart();
+            await _dialogService.ShowMessageAsync(
+                _localization.RetrieveString(KeyLanguageChangedRestartTitle),
+                _localization.RetrieveString(KeyRestartFailedMessage),
+                DialogIcon.Warning);
         }
     }
 
@@ -266,7 +327,9 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     {
         if (!_disposed)
         {
-            _uiDispatcher.TryEnqueue(() => UpdateRestartUiState(config.Computer));
+            // Read the latest settings on the UI thread: two changes on different threads can raise their events in the
+            // opposite order, so the snapshot of this event may already be outdated.
+            _uiDispatcher.TryEnqueue(() => UpdateRestartUiState(_settingsStore.Current.Computer));
         }
     }
 
@@ -294,7 +357,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         RestartStatusText = string.Format(
             CultureInfo.CurrentCulture,
             _localization.RetrieveString(KeyRestartStatusScheduled),
-            nextRestart.ToString("dd.MM.yyyy", CultureInfo.CurrentCulture),
+            nextRestart.ToString("d", CultureInfo.CurrentCulture),
             nextRestart.ToString("HH", CultureInfo.InvariantCulture));
     }
 }

@@ -48,4 +48,26 @@ public sealed class GeneralSettingsMutationTests
         text.ShouldBe("GeneralSettings { Theme = Light, Language = 1, StartWithWindows = True, StartRestarterWithProgramStart = False, HasApiCredentials = True }");
         text.ShouldNotContain(ApiKey);
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 0)]
+    [InlineData(-1, 0)]
+    public void Normalize_ShouldReplaceAnUnknownLanguageWithGerman(int language, int expected)
+    {
+        var settings = new GeneralSettings { Language = language, ApiUsername = "user", ApiKey = "key" };
+
+        var normalized = settings.Normalize();
+
+        normalized.ShouldBe(settings with { Language = expected });
+    }
+
+    [Fact]
+    public void Normalize_ShouldReturnTheSameSettings_WhenTheLanguageIsKnown()
+    {
+        var settings = new GeneralSettings { Language = GeneralSettings.EnglishLanguageIndex };
+
+        settings.Normalize().ShouldBeSameAs(settings);
+    }
 }

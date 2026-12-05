@@ -1,12 +1,11 @@
 ﻿using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Logging;
 
 namespace eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
@@ -14,45 +13,46 @@ namespace eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletion
 {
     private const string AllFilesSearchPattern = "*";
-    private const int InitialCounterValue = 0;
     private const string ProtectedFirefoxExtensionFilter = "moz-extension";
 
-    // Junctions and symbolic links are skipped: following one could reach and delete files outside the folder.
-    private static readonly EnumerationOptions FilesBelowFolderOptions = new()
+    // One level at a time, so that a folder that cannot be read only skips itself. Junctions and symbolic links are
+    // skipped: following one could reach and delete files outside the folder.
+    private static readonly EnumerationOptions SingleLevelOptions = new()
     {
-        RecurseSubdirectories = true,
+        RecurseSubdirectories = false,
         AttributesToSkip = FileAttributes.ReparsePoint,
         IgnoreInaccessible = false,
     };
 
-
     private readonly ILogger<AdapterWindowsFileDeletionService> _logger;
+    private readonly IOutboundPortOsAppPathProvider _pathProvider;
 
 
-
-    public AdapterWindowsFileDeletionService(ILogger<AdapterWindowsFileDeletionService> logger)
+    public AdapterWindowsFileDeletionService(ILogger<AdapterWindowsFileDeletionService> logger, IOutboundPortOsAppPathProvider pathProvider)
     {
         _logger = logger;
+        _pathProvider = pathProvider;
     }
 
 
-    public Task DeleteFilesAsync(IReadOnlyList<string> directories, IProgress<int> completedDirectoriesReporter, CancellationToken token)
+    public Task<int> DeleteFilesAsync(IReadOnlyList<string> directories, IProgress<int> completedDirectoriesReporter, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(directories);
         ArgumentNullException.ThrowIfNull(completedDirectoriesReporter);
 
         return Task.Run(() =>
         {
-            int completedDirectories = InitialCounterValue;
+            int completedDirectories = 0;
+            int filesNotDeleted = 0;
 
             foreach (var dir in directories)
             {
                 if (token.IsCancellationRequested)
                 {
-                    return;
+                    return filesNotDeleted;
                 }
 
-                ProcessDirectory(dir, token, _logger);
+                filesNotDeleted += ProcessDirectory(dir, token);
 
                 completedDirectories++;
                 completedDirectoriesReporter.Report(completedDirectories);
@@ -60,105 +60,178 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
 
             completedDirectoriesReporter.Report(directories.Count);
 
+            return filesNotDeleted;
         }, token);
     }
 
-    public void DeleteSingleFile(string filePath)
+    public bool DeleteSingleFile(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        if (File.Exists(filePath))
+        if (!File.Exists(filePath))
         {
-            try
-            {
-                File.Delete(filePath);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogSingleFileDeletionFailed(exception, filePath);
-            }
+            return true;
+        }
+
+        try
+        {
+            File.Delete(filePath);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogSingleFileDeletionFailed(exception, filePath);
+            return false;
         }
     }
 
-    private static void ProcessDirectory(string dir, CancellationToken token, ILogger logger)
+    /// <returns>The number of files and folders whose content could not be deleted.</returns>
+    private int ProcessDirectory(string root, CancellationToken token)
     {
-        if (!Directory.Exists(dir))
+        if (!Directory.Exists(root))
         {
-            return;
+            return 0;
         }
 
-        if (IsReparsePoint(dir, logger))
+        if (LeadsOutOfItsFolder(root))
         {
-            logger.LogReparsePointSkipped(dir);
+            _logger.LogReparsePointSkipped(root);
 
-            return;
+            return 0;
         }
 
-        IEnumerable<string> files;
+        int notDeleted = 0;
+        var pending = new Stack<string>();
+        pending.Push(root);
 
-        try
+        while (pending.Count > 0)
         {
-            files = Directory.EnumerateFiles(dir, AllFilesSearchPattern, FilesBelowFolderOptions);
-        }
-        catch (Exception exception)
-        {
-            logger.LogDirectoryEnumerationFailed(exception, dir);
+            string folder = pending.Pop();
 
-            return;
-        }
-
-        foreach (var file in files)
-        {
-            if (token.IsCancellationRequested)
+            // A folder that cannot be listed counts once; it yields no files and no subfolders.
+            if (!TryListFolder(folder, out string[] files, out string[] subfolders))
             {
-                return;
+                notDeleted++;
             }
 
-            ProcessFile(file, logger);
+            foreach (var file in files)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return notDeleted;
+                }
+
+                if (!TryDeleteFile(file))
+                {
+                    notDeleted++;
+                }
+            }
+
+            foreach (var subfolder in subfolders)
+            {
+                pending.Push(subfolder);
+            }
         }
 
-        if (token.IsCancellationRequested)
+        if (notDeleted > 0)
         {
-            return;
+            _logger.LogFilesNotDeleted(notDeleted, root);
         }
 
         try
         {
-            Directory.Delete(dir, recursive: false);
+            Directory.Delete(root, recursive: false);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            logger.LogDirectoryNotRemoved(exception, dir);
+            _logger.LogDirectoryNotRemoved(exception, root);
+        }
+
+        return notDeleted;
+    }
+
+    private bool TryListFolder(string folder, out string[] files, out string[] subfolders)
+    {
+        try
+        {
+            files = Directory.GetFiles(folder, AllFilesSearchPattern, SingleLevelOptions);
+            subfolders = Directory.GetDirectories(folder, AllFilesSearchPattern, SingleLevelOptions);
+
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDirectoryEnumerationFailed(exception, folder);
+            files = [];
+            subfolders = [];
+
+            return false;
         }
     }
 
-    private static bool IsReparsePoint(string path, ILogger logger)
+    // A link in the folder itself, or in a folder between it and eBRestarter's own data folder, would lead the cleanup
+    // elsewhere. Folders outside eBRestarter's data folder are only checked themselves.
+    private bool LeadsOutOfItsFolder(string directory)
+    {
+        if (IsReparsePoint(directory))
+        {
+            return true;
+        }
+
+        string appDataPath = _pathProvider.RetrieveAppDataPath();
+
+        if (string.IsNullOrWhiteSpace(appDataPath))
+        {
+            return false;
+        }
+
+        string ownRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDataPath));
+
+        for (string? parent = Path.GetDirectoryName(Path.GetFullPath(directory)); parent is not null && IsBelow(parent, ownRoot); parent = Path.GetDirectoryName(parent))
+        {
+            if (IsReparsePoint(parent))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsBelow(string path, string root) =>
+        path.Length > root.Length
+        && path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+        && path[root.Length] is '\\' or '/';
+
+    private bool IsReparsePoint(string path)
     {
         try
         {
             return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            logger.LogReparsePointCheckFailed(exception, path);
+            _logger.LogReparsePointCheckFailed(exception, path);
             return true;
         }
     }
 
-    private static void ProcessFile(string file, ILogger logger)
+    private bool TryDeleteFile(string file)
     {
+        if (file.Contains(ProtectedFirefoxExtensionFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         try
         {
-            if (file.Contains(ProtectedFirefoxExtensionFilter, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
             File.Delete(file);
+            return true;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            logger.LogFileDeletionFailed(exception, file);
+            _logger.LogFileDeletionFailed(exception, file);
+            return false;
         }
     }
 }

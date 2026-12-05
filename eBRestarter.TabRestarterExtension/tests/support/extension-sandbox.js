@@ -93,6 +93,8 @@ function createEnvironment({ storage, tabs, alarms, config = TEST_CONFIG } = {})
         setTimeout: clock.setTimeout,
         clearTimeout: clock.clearTimeout,
         console: silentConsole,
+        // A web API that every extension page and service worker has; a V8 context has only the JavaScript built-ins.
+        URL,
     };
     return { clock, browser, globals };
 }

@@ -9,7 +9,11 @@ public interface IBrowserProcessService
     /// Ids of the running <paramref name="executableName"/> processes whose command line contains
     /// <paramref name="profileDirectory"/>.
     /// </summary>
-    IReadOnlyList<int> FindProfileProcesses(string executableName, string profileDirectory);
+    /// <returns>
+    /// <see langword="null"/> if Windows could not list the command lines (WMI failed): then it is unknown whether the
+    /// browser runs.
+    /// </returns>
+    IReadOnlyList<int>? FindProfileProcesses(string executableName, string profileDirectory);
 
     /// <summary>
     /// Asks the processes to close their main window and terminates the process trees that are still

@@ -59,8 +59,9 @@ public sealed class EVisitorAccountService(
 
             return new ApiCredentials(reader.ReadString(), reader.ReadString());
         }
-        catch (EndOfStreamException exception)
+        catch (Exception exception) when (exception is EndOfStreamException or FormatException)
         {
+            // A broken length prefix makes ReadString throw FormatException; the port promises IOException for a bad file.
             throw new IOException("The credentials file has an unexpected format.", exception);
         }
     }

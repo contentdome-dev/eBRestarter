@@ -216,8 +216,9 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
             return;
         }
 
-        string username = config.Username;
-        _uiDispatcher.TryEnqueue(() => SavedUsername = username);
+        // Read the latest settings on the UI thread: two changes on different threads can raise their events in the
+        // opposite order, so the snapshot of this event may already be outdated.
+        _uiDispatcher.TryEnqueue(() => SavedUsername = _settingsStore.Current.Username);
     }
 
     private void UpdateBrowserSettings(Func<BrowserSettings, BrowserSettings> change)

@@ -180,12 +180,40 @@ public sealed class ViewModelBrowserItemMutationTests
     public async Task ToggleDownload_ShouldStartTheTrustedInstaller_WhenTheUserAgrees()
     {
         _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(0);
         var sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         await _processControl.Received(1).StartExecutableAsync(InstallerPath);
-        await _dialogService.Received(1).ShowMessageAsync("Install_FinishedTitle", "Install_FinishedMessage", Arg.Any<DialogIcon>());
+        await _dialogService.Received(1).ShowMessageAsync("Install_FinishedTitle", "Install_FinishedMessage", DialogIcon.Success);
+    }
+
+    [Theory]
+    [InlineData(1602)]
+    [InlineData(null)]
+    public async Task ToggleDownload_ShouldSayThatTheBrowserWasNotInstalled_WhenTheInstallerDoesNotComplete(int? exitCode)
+    {
+        _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(exitCode);
+        var sut = Create(Chrome(isInstalled: false));
+
+        await sut.ToggleDownloadCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Install_FailedTitle", "Install_FailedMessage", DialogIcon.Error);
+        await _dialogService.DidNotReceive().ShowMessageAsync("Install_FinishedTitle", Arg.Any<string>(), Arg.Any<DialogIcon>());
+    }
+
+    [Fact]
+    public async Task ToggleDownload_ShouldSayThatTheBrowserWasNotInstalled_WhenTheInstallerCannotRun()
+    {
+        _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
+        _processControl.StartExecutableAsync(InstallerPath).Returns(Task.FromException<int?>(new InvalidOperationException("The operation was canceled by the user.")));
+        var sut = Create(Chrome(isInstalled: false));
+
+        await sut.ToggleDownloadCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Install_FailedTitle", "Install_FailedMessage", DialogIcon.Error);
     }
 
     [Fact]

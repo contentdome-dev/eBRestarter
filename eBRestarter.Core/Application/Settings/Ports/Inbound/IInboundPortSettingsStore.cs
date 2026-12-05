@@ -1,3 +1,4 @@
+using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Domain.ValueObjects;
 
 namespace eBRestarter.Core.Application.Settings.Ports.Inbound;
@@ -21,10 +22,25 @@ public interface IInboundPortSettingsStore
     /// <paramref name="change"/> may run while other threads wait, so it must be quick and must not call
     /// back into the store.
     /// </remarks>
+    /// <exception cref="SettingsNotSavedException">
+    /// The change applies and <see cref="Changed"/> and <see cref="SaveFailed"/> were raised, but the file could not
+    /// be written.
+    /// </exception>
     AppConfig Update(Func<AppConfig, AppConfig> change);
 
     /// <summary>
-    /// Raised after a change was persisted. The handler runs on the thread that called <see cref="Update"/>.
+    /// Raised after a change was applied, also when writing the file failed. The handler runs on the thread that
+    /// called <see cref="Update"/>.
     /// </summary>
     event EventHandler<AppConfig>? Changed;
+
+    /// <summary>
+    /// Raised when a change applies but the file could not be written, after <see cref="Changed"/> and with the
+    /// exception that <see cref="Update"/> throws next. The handler runs on the thread that called <see cref="Update"/>.
+    /// </summary>
+    /// <remarks>
+    /// A change made through data binding never passes its exception on to the user interface, so the user interface
+    /// learns about the failure here.
+    /// </remarks>
+    event EventHandler<SettingsNotSavedException>? SaveFailed;
 }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -30,6 +31,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
     private const string MsiInstallArgumentsPattern = "/i \"{0}\"";
     private const string PostMessageWEntryPoint = "PostMessageW";
     private const string ShutdownExeFileName = "shutdown.exe";
+    private const int ShutdownCommandTimeoutMilliseconds = 10000;
     private const string ShutdownRebootForceArguments = "/r /f /t 0";
     private const string SystemProcessName = "System";
     private const string User32DllName = "user32.dll";
@@ -98,7 +100,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         }
     }
 
-    public void OpenUrlInBrowser(string exeFilePath, string arguments)
+    public bool OpenUrlInBrowser(string exeFilePath, string arguments)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(exeFilePath);
 
@@ -121,10 +123,14 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
                     exeFilePath,
                     LogRedaction.MaskUrlUserSegment(arguments));
             }
+
+            return true;
         }
         catch (Exception exception)
         {
             _logger.LogError(LogEventIds.OperatingSystem.ProcessStartFailed, exception, "Error starting the EXE: {Path}", exeFilePath);
+
+            return false;
         }
     }
 
@@ -180,7 +186,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         }
     }
 
-    public void ShutdownComputer()
+    public bool ShutdownComputer()
     {
         try
         {
@@ -189,11 +195,25 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
             string systemFolder = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string shutdownPath = Path.Combine(systemFolder, ShutdownExeFileName);
 
-            _processWrapper.Start(new ProcessStartInfo(shutdownPath, ShutdownRebootForceArguments) { UseShellExecute = true });
+            using var process = _processWrapper.Start(new ProcessStartInfo(shutdownPath, ShutdownRebootForceArguments) { UseShellExecute = true });
+
+            // shutdown.exe ends at once; its exit code tells whether Windows accepted the restart.
+            int? exitCode = process is not null && process.WaitForExit(ShutdownCommandTimeoutMilliseconds) ? process.ExitCode : null;
+
+            if (exitCode == 0)
+            {
+                return true;
+            }
+
+            LogShutdownRejected(exitCode);
+
+            return false;
         }
         catch (Exception exception)
         {
             _logger.LogError(LogEventIds.OperatingSystem.ProcessShutdownFailed, exception, "Error attempting to shut down the computer.");
+
+            return false;
         }
     }
 
@@ -288,7 +308,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
             if (process.MainWindowHandle != IntPtr.Zero)
             {
                 PostMessage(process.MainWindowHandle, WmClose, IntPtr.Zero, IntPtr.Zero);
-                pendingTasks.Add(process.WaitForExitAsync());
+                pendingTasks.Add(WaitForExitOrSkipAsync(process));
                 processesToDispose.Add(process);
             }
             else
@@ -300,6 +320,23 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         {
             _logger.LogError(LogEventIds.OperatingSystem.ProcessCloseRequestFailed, exception, "Error sending WM_CLOSE to process {Name}", process.ProcessName);
             process.Dispose();
+        }
+    }
+
+    // Waiting fails at once for a program that runs with higher rights (its handle cannot be opened). Such a failure
+    // must not end the whole wait, or the restart would never be dispatched; the forced restart closes the program anyway.
+    private async Task WaitForExitOrSkipAsync(IProcess process)
+    {
+        // Read before waiting: after a timeout the process object is disposed while this wait may still run.
+        string processName = process.ProcessName;
+
+        try
+        {
+            await process.WaitForExitAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            LogProcessExitWaitFailed(exception, processName);
         }
     }
 
@@ -334,4 +371,12 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
             }
         }
     }
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessExitWaitFailed, Level = LogLevel.Warning,
+        Message = "Could not wait for {Name} to close; the restart continues without waiting for it.")]
+    private partial void LogProcessExitWaitFailed(Exception exception, string name);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessShutdownFailed, Level = LogLevel.Error,
+        Message = "Windows did not accept the restart (exit code of shutdown.exe: {ExitCode}).")]
+    private partial void LogShutdownRejected(int? exitCode);
 }

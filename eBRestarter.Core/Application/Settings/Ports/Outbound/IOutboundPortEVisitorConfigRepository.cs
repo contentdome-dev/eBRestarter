@@ -14,6 +14,7 @@ public interface IOutboundPortEVisitorConfigRepository
     /// Loads the persisted settings. Never fails because of a missing or corrupted file: in that case the
     /// last backup or the default settings are returned.
     /// </summary>
+    /// <exception cref="IOException">The file stays locked by another program, also after a few short retries.</exception>
     AppConfig LoadConfig();
 
     /// <summary>

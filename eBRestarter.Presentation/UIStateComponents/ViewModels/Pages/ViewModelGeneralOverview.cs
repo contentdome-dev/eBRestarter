@@ -38,14 +38,13 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private const int ColumnSeriesCornerRadius = 5;
     private const int DaysPerMonthLabelCount = 31;
     private const int EarningsRefreshTriggerMinute = 5;
-    private const int EarningsRefreshTriggerSecond = 0;
     private const int HourLabelLength = 2;
     private const int InitialHourlyChartSlotCount = 24;
-    private const int MidnightHour = 0;
     private const int XAxisStep = 1;
     // Whole points. A larger minimum hid every label but 0 when all hourly values stayed below it.
     private const int YAxisMinStep = 1;
-    private const string DateFormatDayMonthYear = "dd.MM.yyyy";
+    // The short date of the language: "05.12.2026" in German, "12/5/2026" in English.
+    private const string DateFormatShortDate = "d";
     private const string DateFormatMonthFull = "MMMM";
     private const string DateFormatTimeHourMinute = "HH:mm";
     private const string DateFormatYearFull = "yyyy";
@@ -64,6 +63,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private const string KeyChartXAxisMonth = "Chart_XAxisMonth";
     private const string KeyChartXAxisTime = "Chart_XAxisTime";
     private const string KeyChartYAxisPoints = "Chart_YAxisPoints";
+    private const string KeyEarningsLoadFailed = "General_EarningsLoadFailed";
     private const string KeyGeneralNextRefresh = "General_NextRefresh";
     private const string KeyGeneralToday = "General_Today";
 
@@ -83,7 +83,10 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private volatile bool _disposed;
     private bool _isApiConfigured;
+    private (string Username, string ApiKey) _apiCredentials;
     private EarningsData? _cachedEarnings;
+    private DateTime _lastRefreshDate;
+    private DateTime _nextRefreshDue;
 
     public ViewModelGeneralOverview(
         IInboundPortEVisitorAccountService accountService,
@@ -103,8 +106,11 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         _uiDispatcher = uiDispatcher;
 
         _isApiConfigured = _accountService.Credentials is not null;
+        _apiCredentials = CredentialsOf(_settingsStore.Current.Settings);
 
         var now = Now;
+        _lastRefreshDate = now.Date;
+        _nextRefreshDue = NextRefreshAfter(now);
         CurrentDay = _localization.RetrieveString(KeyGeneralToday);
         CurrentMonth = now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture);
         CurrentYear = now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture);
@@ -162,7 +168,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             var now = Now;
             string title = SelectedPivotIndex switch
             {
-                0 => string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyChartTitleHourly), now.ToString(DateFormatDayMonthYear, CultureInfo.CurrentCulture)),
+                0 => string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyChartTitleHourly), now.ToString(DateFormatShortDate, CultureInfo.CurrentCulture)),
                 1 => string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyChartTitleDaily), now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture)),
                 2 => string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyChartTitleYearly), now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture)),
                 _ => _localization.RetrieveString(KeyChartTitleOverview)
@@ -265,33 +271,57 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void OnSettingsChanged(object? sender, AppConfig config)
     {
-        bool isConfigured = config.Settings.HasApiCredentials;
+        if (!_disposed)
+        {
+            // Read the latest settings on the UI thread: the snapshot of this event may already be outdated.
+            _uiDispatcher.TryEnqueue(ApplyCredentialChange);
+        }
+    }
 
-        if (_disposed || isConfigured == _isApiConfigured)
+    private void ApplyCredentialChange()
+    {
+        var settings = _settingsStore.Current.Settings;
+        var credentials = CredentialsOf(settings);
+
+        // Also another account with valid credentials counts as a change: its points have to be loaded.
+        if (_disposed || credentials == _apiCredentials)
         {
             return;
         }
 
-        _isApiConfigured = isConfigured;
+        _apiCredentials = credentials;
+        _isApiConfigured = settings.HasApiCredentials;
 
-        if (isConfigured)
+        ClearEarnings();
+        OnPropertyChanged(nameof(ChartTitle));
+
+        if (_isApiConfigured)
         {
-            _uiDispatcher.TryEnqueue(() => OnPropertyChanged(nameof(ChartTitle)));
             Task.Run(LoadDataAsync);
             return;
         }
 
-        _uiDispatcher.TryEnqueue(() =>
-        {
-            ResetChart();
-            _cachedEarnings = null;
-            UpdateChartData();
-            EarningsThisDaySum = DefaultPlaceholderDash;
-            EarningsThisMonthSum = DefaultPlaceholderDash;
-            EarningsThisYearSum = DefaultPlaceholderDash;
-            ClockNextEarningsRefresh = string.Empty;
-            OnPropertyChanged(nameof(ChartTitle));
-        });
+        ClockNextEarningsRefresh = string.Empty;
+    }
+
+    private static (string Username, string ApiKey) CredentialsOf(GeneralSettings settings) => (settings.ApiUsername, settings.ApiKey);
+
+    private void ClearEarnings()
+    {
+        ResetChart();
+        _cachedEarnings = null;
+        UpdateChartData();
+        EarningsThisDaySum = DefaultPlaceholderDash;
+        EarningsThisMonthSum = DefaultPlaceholderDash;
+        EarningsThisYearSum = DefaultPlaceholderDash;
+    }
+
+    // The timer reloads at minute 5 of every hour.
+    private static DateTime NextRefreshAfter(DateTime now)
+    {
+        var refresh = now.Date.AddHours(now.Hour).AddMinutes(EarningsRefreshTriggerMinute);
+
+        return refresh > now ? refresh : refresh.AddHours(1);
     }
 
     private double[] GenerateFakeEarningsData()
@@ -397,7 +427,10 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void ApplyLoadedData(IpInfoData? ipInfo, EarningsData? earnings)
     {
-        if (!UseScreenshotFakeData)
+        // A failed retrieval keeps the last values; the line with the next refresh says that it failed.
+        bool retrievalFailed = !UseScreenshotFakeData && earnings is null;
+
+        if (!UseScreenshotFakeData && earnings is not null)
         {
             _cachedEarnings = earnings;
         }
@@ -429,16 +462,13 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         CurrentMonth = now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture);
         CurrentYear = now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture);
 
-        // The timer reloads at minute 5 of every hour, so before that minute the next reload is in the current hour.
-        var nextRefresh = now.Date.AddHours(now.Hour).AddMinutes(EarningsRefreshTriggerMinute).AddSeconds(EarningsRefreshTriggerSecond);
-        if (nextRefresh <= now)
-        {
-            nextRefresh = nextRefresh.AddHours(1);
-        }
-        var nextRefreshTimeFormat = _localization.RetrieveString(KeyGeneralNextRefresh);
+        var nextRefreshTimeFormat = _localization.RetrieveString(retrievalFailed ? KeyEarningsLoadFailed : KeyGeneralNextRefresh);
         ClockNextEarningsRefresh = _isApiConfigured
-            ? string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, nextRefresh.ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture))
+            ? string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, NextRefreshAfter(now).ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture))
             : string.Empty;
+
+        // The title contains the date, which changes while the app runs for days.
+        OnPropertyChanged(nameof(ChartTitle));
     }
 
     partial void OnSelectedPivotIndexChanged(int value)
@@ -453,16 +483,24 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             return;
         }
 
+        // Compared with the due time instead of one exact second: a busy or minimized window can skip timer ticks.
         var now = Now;
-        if (now.Minute == EarningsRefreshTriggerMinute && now.Second == EarningsRefreshTriggerSecond)
+        if (now < _nextRefreshDue)
         {
-            if (now.Hour == MidnightHour)
-            {
-                ResetChart();
-            }
-
-            Task.Run(LoadDataAsync);
+            return;
         }
+
+        if (now.Date != _lastRefreshDate)
+        {
+            // Yesterday's hourly values must not stand under today's title until the new values arrive.
+            ResetChart();
+            _cachedEarnings = null;
+        }
+
+        _lastRefreshDate = now.Date;
+        _nextRefreshDue = NextRefreshAfter(now);
+
+        Task.Run(LoadDataAsync);
     }
 
     private void ResetChart()

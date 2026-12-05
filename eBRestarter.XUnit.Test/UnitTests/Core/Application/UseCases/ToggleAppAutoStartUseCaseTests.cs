@@ -33,13 +33,38 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             var config = new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } };
             _mockConfigService.LoadConfig().Returns(config);
 
-            _mockStartupManager.IsAutoStartEnabledAsync().Returns(false);
+            _mockStartupManager.IsAutoStartEnabledAsync().Returns(false, true);
 
             var result = await _sut.InitializeAndGetStateAsync();
 
             result.ShouldBeTrue();
 
             await _mockStartupManager.Received(1).EnableAutoStartAsync();
+        }
+
+        [Fact]
+        public async Task InitializeAndGetStateAsync_ShouldReportOff_WhenTheTaskManagerKeepsTheAutostartSwitchedOff()
+        {
+            _mockConfigService.LoadConfig().Returns(new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } });
+            _mockStartupManager.IsAutoStartEnabledAsync().Returns(false);
+
+            var result = await _sut.InitializeAndGetStateAsync();
+
+            result.ShouldBeFalse();
+            await _mockStartupManager.Received(1).EnableAutoStartAsync();
+        }
+
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, false)]
+        public async Task ToggleAsync_ShouldReturnWhetherWindowsNowStartsTheApp(bool shouldEnable, bool isEnabledInOs, bool expected)
+        {
+            _mockConfigService.LoadConfig().Returns(new AppConfig());
+            _mockStartupManager.IsAutoStartEnabledAsync().Returns(isEnabledInOs);
+
+            (await _sut.ToggleAsync(shouldEnable)).ShouldBe(expected);
         }
 
         [Theory]

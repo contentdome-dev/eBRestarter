@@ -59,4 +59,33 @@ public sealed class ComputerRestartSettingsMutationTests
 
         changed.ShouldBe(original with { NextRestartDate = new DateTime(2027, 2, 1, 5, 0, 0) });
     }
+
+    [Fact]
+    public void RestartClockTime_ShouldStartAtTheEarliestOfferedHour()
+    {
+        new ComputerRestartSettings().RestartClockTime.ShouldBe(ComputerRestartSettings.EarliestRestartHour);
+    }
+
+    [Theory]
+    [InlineData(-5, 0, 0, 1)]
+    [InlineData(2, 0, 3, 1)]
+    [InlineData(7, 1, 7, 1)]
+    [InlineData(30, 23, 14, 23)]
+    [InlineData(3, 24, 3, 23)]
+    [InlineData(1, 12, 1, 12)]
+    public void Normalize_ShouldMoveIntervalAndHourIntoTheOfferedRanges(int intervalDays, int hour, int expectedInterval, int expectedHour)
+    {
+        var nextRestart = new DateTime(2027, 2, 1, 4, 0, 0);
+
+        var normalized = new ComputerRestartSettings
+        {
+            ComputerRestartIntervalDays = intervalDays,
+            RestartClockTime = hour,
+            NextRestartDate = nextRestart,
+        }.Normalize();
+
+        normalized.ComputerRestartIntervalDays.ShouldBe(expectedInterval);
+        normalized.RestartClockTime.ShouldBe(expectedHour);
+        normalized.NextRestartDate.ShouldBe(nextRestart);
+    }
 }

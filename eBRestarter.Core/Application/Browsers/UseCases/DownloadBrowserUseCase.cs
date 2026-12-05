@@ -63,7 +63,10 @@ public sealed class DownloadBrowserUseCase(
         return DownloadInstallerCoreAsync(browserName, downloadUrl, progress, cancellationToken);
     }
 
-    public Task StartInstallerAsync(string installerPath)
+    /// <summary>Starts the installer, waits for it and then deletes it.</summary>
+    /// <returns><see langword="true"/> if the installer ended successfully; <see langword="false"/> if it was cancelled or failed.</returns>
+    /// <exception cref="InvalidOperationException">The installer is not signed by a trusted publisher, or Windows could not start it.</exception>
+    public Task<bool> StartInstallerAsync(string installerPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(installerPath);
 
@@ -77,6 +80,8 @@ public sealed class DownloadBrowserUseCase(
         CancellationToken cancellationToken)
     {
         var downloadPath = ResolveDownloadPath(browserName);
+
+        _fileSystemPort.CreateDirectory(_pathProvider.RetrieveDownloadsPath());
 
         await _downloadService.DownloadFileAsync(
             downloadUrl,
@@ -95,15 +100,43 @@ public sealed class DownloadBrowserUseCase(
         return _fileSystemPort.CombinePaths(downloadsFolder, fileName);
     }
 
-    private async Task StartInstallerCoreAsync(string installerPath)
+    private async Task<bool> StartInstallerCoreAsync(string installerPath)
     {
-        if (!_signatureVerifier.IsTrustedPublisher(installerPath))
+        try
+        {
+            // Open from the check of the signature until the installer has ended: in between no other program can
+            // replace the checked file with another one.
+            using (_fileSystemPort.OpenRead(installerPath))
+            {
+                if (!_signatureVerifier.IsTrustedPublisher(installerPath))
+                {
+                    throw new InvalidOperationException(UntrustedInstallerExceptionMessage);
+                }
+
+                // A cancelled installation or one that failed ends with an exit code other than 0; null means not started.
+                int? exitCode = await _processControlPort.StartExecutableAsync(installerPath).ConfigureAwait(false);
+
+                return exitCode == 0;
+            }
+        }
+        finally
+        {
+            DeleteInstaller(installerPath);
+        }
+    }
+
+    private void DeleteInstaller(string installerPath)
+    {
+        try
         {
             _fileSystemPort.DeleteFile(installerPath);
-
-            throw new InvalidOperationException(UntrustedInstallerExceptionMessage);
         }
-
-        await _processControlPort.StartExecutableAsync(installerPath).ConfigureAwait(false);
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(
+                LogEventIds.Update.BrowserInstallerCleanupFailed,
+                exception,
+                "The browser installer could not be deleted after it ran.");
+        }
     }
 }

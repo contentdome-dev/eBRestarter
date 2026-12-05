@@ -21,9 +21,15 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
     private readonly IOutboundPortEVisitorConfigRepository _inner = inner;
     private readonly ILogger<AdapterEncryptedEVisitorConfigRepositoryDecorator> _logger = logger;
 
+    // A stored key that could not be decrypted (another Windows user, a copied profile). It is written back unchanged
+    // until the credentials are replaced or removed, so that saving an unrelated setting does not destroy it.
+    private string? _undecryptableKey;
+
     public AppConfig LoadConfig()
     {
         var config = _inner.LoadConfig();
+
+        _undecryptableKey = null;
 
         if (string.IsNullOrEmpty(config.Settings.ApiKey))
         {
@@ -47,6 +53,11 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
             plainKey = string.Empty;
         }
 
+        if (string.IsNullOrEmpty(plainKey))
+        {
+            _undecryptableKey = config.Settings.ApiKey;
+        }
+
         return config with { Settings = config.Settings with { ApiKey = plainKey } };
     }
 
@@ -56,7 +67,15 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
 
         if (string.IsNullOrEmpty(config.Settings.ApiKey))
         {
+            // Without a user name the credentials were removed; otherwise the key only could not be read.
+            if (_undecryptableKey is not null && !string.IsNullOrEmpty(config.Settings.ApiUsername))
+            {
+                _inner.SaveConfig(config with { Settings = config.Settings with { ApiKey = _undecryptableKey } });
+                return;
+            }
+
             _inner.SaveConfig(config);
+            _undecryptableKey = null;
             return;
         }
 
@@ -77,6 +96,7 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
         }
 
         _inner.SaveConfig(config with { Settings = config.Settings with { ApiKey = cipherText } });
+        _undecryptableKey = null;
     }
 
     [LoggerMessage(EventId = LogEventIds.Configuration.ApiKeyNotDecryptable, Level = LogLevel.Warning,

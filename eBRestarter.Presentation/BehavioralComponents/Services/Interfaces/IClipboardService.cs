@@ -2,5 +2,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 public interface IClipboardService
 {
-    void SetText(string text);
+    /// <summary>Copies <paramref name="text"/> to the clipboard.</summary>
+    /// <returns><see langword="false"/> if another program kept the clipboard busy.</returns>
+    bool TrySetText(string text);
 }

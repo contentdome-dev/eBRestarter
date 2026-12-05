@@ -86,7 +86,8 @@ public sealed partial class ViewModelOptionsApi : ObservableObject, IDisposable
             return;
         }
 
-        bool isConnected = config.Settings.HasApiCredentials;
-        _uiDispatcher.TryEnqueue(() => IsConnected = isConnected);
+        // Read the latest settings on the UI thread: two changes on different threads can raise their events in the
+        // opposite order, so the snapshot of this event may already be outdated.
+        _uiDispatcher.TryEnqueue(() => IsConnected = _settingsStore.Current.Settings.HasApiCredentials);
     }
 }

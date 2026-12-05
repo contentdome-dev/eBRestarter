@@ -42,11 +42,12 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
     [Fact]
     public void CopyLink_ShouldCopyTheLinkAndConfirmItInTheOpenDialog()
     {
+        _clipboard.TrySetText(Arg.Any<string>()).Returns(true);
         var sut = Create(isEdgeInstalled: true);
 
         sut.CopyLinkCommand.Execute(null);
 
-        _clipboard.Received(1).SetText("edge://settings/?search=Startup-Boost");
+        _clipboard.Received(1).TrySetText("edge://settings/?search=Startup-Boost");
         sut.IsInfoBarOpen.ShouldBeTrue();
         sut.InfoBarSeverity.ShouldBe(NoticeSeverity.Success);
         sut.InfoBarMessage.ShouldBe("Link copied!");
@@ -59,9 +60,23 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
 
         sut.CopyLinkCommand.Execute(null);
 
-        _clipboard.DidNotReceiveWithAnyArgs().SetText(default!);
+        _clipboard.DidNotReceiveWithAnyArgs().TrySetText(default!);
         sut.IsInfoBarOpen.ShouldBeTrue();
         sut.InfoBarSeverity.ShouldBe(NoticeSeverity.Error);
         sut.InfoBarMessage.ShouldBe("Microsoft Edge is not installed");
+    }
+
+    [Fact]
+    public void CopyLink_ShouldShowAnError_WhenTheClipboardStaysBusy()
+    {
+        _clipboard.TrySetText(Arg.Any<string>()).Returns(false);
+        _localization.RetrieveString("General_CopyFailed").Returns("Copy failed");
+        var sut = Create(isEdgeInstalled: true);
+
+        sut.CopyLinkCommand.Execute(null);
+
+        sut.IsInfoBarOpen.ShouldBeTrue();
+        sut.InfoBarSeverity.ShouldBe(NoticeSeverity.Error);
+        sut.InfoBarMessage.ShouldBe("Copy failed");
     }
 }

@@ -100,9 +100,7 @@
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind ViewModelDeleteBrowserContent.StatusText, Mode=OneWay}"
-                    TextTrimming="CharacterEllipsis"
-                    TextWrapping="NoWrap"
-                    ToolTipService.ToolTip="{x:Bind ViewModelDeleteBrowserContent.StatusText, Mode=OneWay}" />
+                    TextWrapping="Wrap" />
 
                 <TextBlock
                     Grid.Column="1"

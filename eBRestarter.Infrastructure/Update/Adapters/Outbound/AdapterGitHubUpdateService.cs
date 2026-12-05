@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using System;
 using System.Globalization;
+using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading;
@@ -32,7 +33,6 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
     private const string JsonPropertyName = "name";
     private const string JsonPropertyPublishedAt = "published_at";
     private const string JsonPropertyTagName = "tag_name";
-    private const string MsiInstallerFileExtension = ".msi";
     private const string RepoName = "eBRestarter";
     private const string RepoOwner = "contentdome-dev";
     private const string TempEnvironmentVariable = "TEMP";
@@ -136,10 +136,9 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
             {
                 foreach (var asset in assets.EnumerateArray())
                 {
-                    string name = asset.GetProperty(JsonPropertyName).GetString() ?? string.Empty;
-
-                    if (name.EndsWith(ExecutableFileExtension, StringComparison.OrdinalIgnoreCase) ||
-                        name.EndsWith(MsiInstallerFileExtension, StringComparison.OrdinalIgnoreCase))
+                    // Only Setup programs: the update saves and starts the download as .exe, which an .msi package is not.
+                    if (asset.GetProperty(JsonPropertyName).GetString() is { } name
+                        && name.EndsWith(ExecutableFileExtension, StringComparison.OrdinalIgnoreCase))
                     {
                         downloadUrl = asset.GetProperty(JsonPropertyBrowserDownloadUrl).GetString() ?? string.Empty;
                         break;
@@ -187,11 +186,13 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
             return UpdateInstallOutcome.DownloadRejected;
         }
 
+        string? stagingDirectory = null;
+
         try
         {
             var tempDir = _fileSystemPort.ResolveEnvironmentPath(TempEnvironmentVariable);
             var stagingFolderName = string.Format(CultureInfo.InvariantCulture, UpdateStagingFolderFormat, Guid.NewGuid().ToString("N"));
-            var stagingDirectory = _fileSystemPort.CombinePaths(tempDir, stagingFolderName);
+            stagingDirectory = _fileSystemPort.CombinePaths(tempDir, stagingFolderName);
 
             _fileSystemPort.CreateDirectory(stagingDirectory);
 
@@ -202,19 +203,26 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
                 updateInfo.DownloadUrl,
                 tempFile,
                 new Progress<DownloadProgressStatus>(),
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                IsApprovedSource).ConfigureAwait(false);
 
             LogUpdateDownloaded(_logger, tempFile);
 
-            if (!_signatureVerifier.IsTrustedPublisher(tempFile))
+            int? exitCode;
+
+            // Open from the check of the signature until Setup has ended: in between no other program can replace the
+            // checked file with another one.
+            using (_fileSystemPort.OpenRead(tempFile))
             {
-                LogSignatureVerificationRejected(_logger, tempFile);
-                _fileSystemPort.DeleteFile(tempFile);
+                if (!_signatureVerifier.IsTrustedPublisher(tempFile))
+                {
+                    LogSignatureVerificationRejected(_logger, tempFile);
 
-                return UpdateInstallOutcome.DownloadRejected;
+                    return UpdateInstallOutcome.DownloadRejected;
+                }
+
+                exitCode = await _processControlPort.StartExecutableAsync(tempFile).ConfigureAwait(false);
             }
-
-            int? exitCode = await _processControlPort.StartExecutableAsync(tempFile).ConfigureAwait(false);
 
             // Only a successful Setup replaces the app; after a cancelled or failed one the app stays usable.
             if (exitCode != 0)
@@ -224,6 +232,9 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
                 return UpdateInstallOutcome.InstallerNotCompleted;
             }
 
+            // Before the app ends, because the "finally" below does not run any more then.
+            DeleteStagingDirectory(stagingDirectory);
+            stagingDirectory = null;
             _applicationLifetimeUseCase.ExitApplication(0);
 
             return UpdateInstallOutcome.Installed;
@@ -232,7 +243,31 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         {
             throw new InvalidOperationException(DownloadAndInstallFailedExceptionMessage, exception);
         }
+        finally
+        {
+            if (stagingDirectory is not null)
+            {
+                DeleteStagingDirectory(stagingDirectory);
+            }
+        }
     }
+
+    private void DeleteStagingDirectory(string stagingDirectory)
+    {
+        try
+        {
+            _fileSystemPort.DeleteDirectory(stagingDirectory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogStagingDirectoryNotDeleted(_logger, exception, stagingDirectory);
+        }
+    }
+
+    // GitHub redirects the download of a release file to its own storage; every address on the way has to be one of them.
+    private static bool IsApprovedSource(Uri source) =>
+        string.Equals(source.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+        && Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(source.Host, approvedHost, StringComparison.OrdinalIgnoreCase));
 
     private bool IsApprovedDownloadUrl(string downloadUrl)
     {
@@ -307,4 +342,10 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         Level = LogLevel.Error,
         Message = "Refusing update download: {Url} does not point to an approved GitHub release host.")]
     private static partial void LogDownloadHostRejected(ILogger logger, string url);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.UpdateStagingCleanupFailed,
+        Level = LogLevel.Warning,
+        Message = "The folder of the downloaded update {Path} could not be deleted.")]
+    private static partial void LogStagingDirectoryNotDeleted(ILogger logger, Exception exception, string path);
 }

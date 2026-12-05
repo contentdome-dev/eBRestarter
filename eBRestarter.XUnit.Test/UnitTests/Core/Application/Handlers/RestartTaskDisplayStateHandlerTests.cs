@@ -3,7 +3,6 @@ using Shouldly;
 using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
 using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.Validators;
 using eBRestarter.Core.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -25,7 +24,6 @@ public sealed class RestartTaskDisplayStateHandlerTests
 
         return new RestartTaskDisplayStateHandler(
             new BrowserCleanupScheduleService(_timeProvider),
-            new CacheDeletionIntervalValidator(),
             store).RetrieveCurrentState();
     }
 

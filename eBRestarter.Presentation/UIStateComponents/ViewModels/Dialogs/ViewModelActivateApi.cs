@@ -23,7 +23,6 @@ public sealed partial class ViewModelActivateApi : ObservableObject
     private const string KeyInvalidCredentials = "ActivateApi_InvalidCredentials";
     private const string KeySaveError = "ActivateApi_SaveError";
     private const string KeySuccess = "ActivateApi_Success";
-    private const string SystemColorSuccessBrush = "{ThemeResource SystemFillColorSuccessBrush}";
     private const string TransparentColor = "Transparent";
 
     private readonly IInboundPortEVisitorAccountService _accountService;
@@ -76,7 +75,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
             var credentials = _accountService.ReadLegacyCredentialsFile(filePath);
             Username = credentials.Username;
             ApiKey = credentials.ApiKey;
-            ShowStatus(KeyImportSuccess, SystemColorSuccessBrush);
+            ShowStatus(KeyImportSuccess, HexColorSuccess);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {

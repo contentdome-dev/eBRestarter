@@ -18,6 +18,7 @@ using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -30,6 +31,8 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     private const string KeyBrowserVersionPrefix = "Browser_VersionPrefix";
     private const string KeyInstallDialogQuestion = "Install_DialogQuestion";
     private const string KeyInstallDialogTitle = "Install_DialogTitle";
+    private const string KeyInstallFailedMessage = "Install_FailedMessage";
+    private const string KeyInstallFailedTitle = "Install_FailedTitle";
     private const string KeyInstallFinishedMessage = "Install_FinishedMessage";
     private const string KeyInstallFinishedTitle = "Install_FinishedTitle";
 
@@ -115,12 +118,44 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
             _localizationService.RetrieveString(KeyInstallDialogTitle),
             _localizationService.RetrieveString(KeyInstallDialogQuestion));
 
-        if (installNow)
+        if (!installNow)
         {
-            await _downloadBrowserUseCase.StartInstallerAsync(installerFilePath);
+            return;
+        }
+
+        if (await TryRunInstallerAsync(installerFilePath))
+        {
             await _dialogService.ShowMessageAsync(
                 _localizationService.RetrieveString(KeyInstallFinishedTitle),
-                _localizationService.RetrieveString(KeyInstallFinishedMessage));
+                _localizationService.RetrieveString(KeyInstallFinishedMessage),
+                DialogIcon.Success);
+        }
+        else
+        {
+            await _dialogService.ShowMessageAsync(
+                _localizationService.RetrieveString(KeyInstallFailedTitle),
+                _localizationService.RetrieveString(KeyInstallFailedMessage),
+                DialogIcon.Error);
+        }
+    }
+
+    // A cancelled Windows prompt for administrator rights or an untrusted installer is no reason for silence: the user
+    // learns that the browser was not installed.
+    private async Task<bool> TryRunInstallerAsync(string installerFilePath)
+    {
+        try
+        {
+            return await _downloadBrowserUseCase.StartInstallerAsync(installerFilePath);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _logger.LogError(
+                LogEventIds.Update.BrowserInstallerCleanupFailed,
+                exception,
+                "The installer of {BrowserName} could not be run.",
+                _browserInfo.Name);
+
+            return false;
         }
     }
 

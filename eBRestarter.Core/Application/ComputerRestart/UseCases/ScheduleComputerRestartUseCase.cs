@@ -8,8 +8,8 @@ namespace eBRestarter.Core.Application.ComputerRestart.UseCases;
 /// </summary>
 public sealed class ScheduleComputerRestartUseCase(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider)
 {
-    public const int EarliestRestartHour = 1;
-    public const int LatestRestartHour = 23;
+    public const int EarliestRestartHour = ComputerRestartSettings.EarliestRestartHour;
+    public const int LatestRestartHour = ComputerRestartSettings.LatestRestartHour;
 
     private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
     private readonly TimeProvider _timeProvider = timeProvider;

@@ -21,7 +21,6 @@ using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
 using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.Validators;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Common;
@@ -56,7 +55,6 @@ public sealed class ApplicationServiceRegistrationMutationTests
         { typeof(DownloadBrowserUseCase), typeof(DownloadBrowserUseCase), ServiceLifetime.Singleton },
         { typeof(ScheduleBrowserCleanupUseCase), typeof(ScheduleBrowserCleanupUseCase), ServiceLifetime.Singleton },
         { typeof(IInboundPortEVisitorAccountService), typeof(EVisitorAccountService), ServiceLifetime.Singleton },
-        { typeof(ICacheDeletionIntervalValidator), typeof(CacheDeletionIntervalValidator), ServiceLifetime.Singleton },
     };
 
     [Theory]

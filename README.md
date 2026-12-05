@@ -75,6 +75,7 @@ Der Restarter Agent wird in der Übersicht gestartet und gestoppt. Dort sehen Si
 
 * **Eigenes Browser-Profil:** eBRestarter startet den Browser mit einem eigenen Profil. Ihre privaten Browserfenster, Logins und Cookies bleiben unberührt: Neustart und Bereinigung betreffen nur das eBRestarter-Profil.
 * **Geschlossenen Browser erkennen:** Wird der Browser außerhalb von eBRestarter beendet, startet die App ihn auf Wunsch automatisch neu.
+* **Nur einmal geöffnet:** Starten Sie eBRestarter ein zweites Mal, zum Beispiel über das Desktop-Symbol, während die App schon läuft, holt das nur das vorhandene Fenster nach vorn.
 
 ## Statistik und Netzwerk
 
@@ -97,7 +98,7 @@ Unterstützt werden Brave, Chrome, Edge, Firefox und Vivaldi.
 
 ![Browserliste mit genutztem Browser und laufendem Download](assets/browser-download.png)
 
-* **Browser auswählen:** Die Liste zeigt die installierten Browser mit Version und den aktuell genutzten Browser.
+* **Browser auswählen:** Die Liste zeigt die installierten Browser mit Version und den aktuell genutzten Browser. Solange Sie keinen Browser wählen, nutzt eBRestarter Edge.
 * **Browser herunterladen:** Fehlende Browser laden Sie direkt in der App herunter. Ein laufender Download lässt sich abbrechen.
 * **eBesucher-Add-on:** Ohne das Add-on startet die Surfbar nicht automatisch. Über „Add-on installieren“ sehen Sie für jeden Browser, ob das Add-on vorhanden ist, und öffnen die passende Installationsseite. Für Firefox heißt es dort „Surf & Click“. Weil eBRestarter ein eigenes Profil nutzt, installieren Sie das Add-on dort einmalig.
 
@@ -107,7 +108,7 @@ Unterstützt werden Brave, Chrome, Edge, Firefox und Vivaldi.
 Gelöscht werden Cache und Cookies im eBRestarter-Profil des ausgewählten Browsers. Zusammen mit den Cookies löscht die App dort auch andere Daten, die Websites gespeichert haben. Danach sind Sie in diesem Profil in der Regel von allen Websites abgemeldet.
 
 * **Nach Zeitplan:** täglich oder alle 3, 7 oder 14 Tage, anfangs ausgeschaltet. Die Bereinigung ist am geplanten Tag ab 0 Uhr fällig. Läuft der Agent, beendet er den Browser dafür auch vor Ablauf der Laufzeit. Läuft er nicht oder ist der PC aus, holt der Agent die Bereinigung bei seinem nächsten Start nach, bevor er den Browser startet. Dabei schließt er auch Browserfenster, die mit dem eBRestarter-Profil schon geöffnet sind.
-* **Per Knopfdruck:** Mit „Jetzt bereinigen …“ löschen Sie Cookies, Cache oder beides sofort. Läuft der Browser noch, fragt eBRestarter, ob er vorher beendet werden soll.
+* **Per Knopfdruck:** Mit „Jetzt bereinigen …“ löschen Sie Cookies, Cache oder beides sofort. Läuft der Browser noch, fragt eBRestarter, ob er vorher beendet werden soll. Dateien, die ein anderes Programm gerade benutzt, bleiben stehen; der Dialog zeigt ihre Anzahl.
 
 <img src="assets/bereinigung.png" width="420" alt="Dialog zum Löschen von Cookies und Cache">
 
@@ -115,8 +116,8 @@ Gelöscht werden Cache und Cookies im eBRestarter-Profil des ausgewählten Brows
 
 ![Optionen mit Autostart, automatischer Anmeldung, PC-Neustart, Design und Sprache](assets/optionen-allgemein.png)
 
-* **Mit Windows starten:** eBRestarter startet, sobald Sie sich bei Windows anmelden.
-* **PC-Neustart:** Auf Wunsch startet der Computer täglich oder alle 3, 7 oder 14 Tage zu einer vollen Stunde neu. Dafür muss eBRestarter zu dieser Zeit laufen. Einen verpassten Neustart plant die App neu.
+* **Mit Windows starten:** eBRestarter startet, sobald Sie sich bei Windows anmelden. Haben Sie den Autostart von eBRestarter im Task-Manager ausgeschaltet, zeigt die App den Schalter als aus und weist Sie darauf hin.
+* **PC-Neustart:** Auf Wunsch startet der Computer täglich oder alle 3, 7 oder 14 Tage zu einer vollen Stunde neu. Dafür muss eBRestarter zu dieser Zeit laufen. Einen verpassten Neustart plant die App neu. Nimmt Windows den Neustart nicht an, läuft eBRestarter weiter und schreibt das ins Protokoll.
 * **Automatische Anmeldung:** Windows meldet Sie nach einem Neustart ohne Kennworteingabe an.
 
 > **Wichtig:**
@@ -150,9 +151,9 @@ Der Tab Restarter ist eine Begleiterweiterung für Chromium-basierte Browser (z.
   </tr>
 </table>
 
-* **Überwachung:** Meldet der Browser einen Fehler beim Laden (z. B. bei einem Verbindungsfehler) oder wechselt die Seite bis zum Ablauf der Wartezeit nicht ihre Adresse, öffnet die Erweiterung Ihre Surfbar neu.
-* **Kiosk-Modus:** Es bleibt immer nur ein Tab offen. Öffnet sich ein weiterer Tab oder ein Pop-up, schließt die Erweiterung alle Tabs und öffnet Ihre Surfbar neu.
-* **Konfiguration:** Wartezeit und Menüsprache legen Sie in eBRestarter fest, die Ziel-URL ergibt sich aus Ihrem Nutzernamen. Klicken Sie nach jeder Änderung auf „Konfiguration speichern“, auch wenn Sie Ihren Nutzernamen ändern. Im Menü der Erweiterung schalten Sie den Tab Restarter ein oder aus und können eigene Werte verwenden. Ihre Wahl bleibt auch nach einem Neustart oder Update des Browsers erhalten.
+* **Überwachung:** Wechselt die Seite bis zum Ablauf der Wartezeit nicht ihre Adresse, öffnet die Erweiterung Ihre Surfbar neu. Meldet der Browser einen Fehler beim Laden einer anderen Seite (z. B. bei einem Verbindungsfehler), öffnet sie Ihre Surfbar sofort neu. Konnte schon Ihre Surfbar selbst nicht laden, z. B. ohne Internet, versucht die Erweiterung es nach 1 Minute erneut und wartet danach jedes Mal doppelt so lange, höchstens 5 Minuten, bis wieder eine Seite lädt.
+* **Kiosk-Modus:** Es bleibt immer nur ein Tab offen. Öffnet sich ein weiterer Tab oder ein Pop-up, schließt die Erweiterung ihn, und Ihre Surfbar läuft weiter. Zeigt kein Tab Ihre Surfbar oder konnte sie zuletzt nicht laden, schließt die Erweiterung alle Tabs und öffnet Ihre Surfbar neu.
+* **Konfiguration:** Wartezeit und Menüsprache legen Sie in eBRestarter fest, die Ziel-URL ergibt sich aus Ihrem Nutzernamen. Klicken Sie nach jeder Änderung auf „Konfiguration speichern“, auch wenn Sie Ihren Nutzernamen ändern. Im Menü der Erweiterung schalten Sie den Tab Restarter ein oder aus und können eigene Werte verwenden: eine http- oder https-Adresse und eine Wartezeit von 1 bis 35791 ganzen Minuten. Ihre Wahl bleibt auch nach einem Neustart oder Update des Browsers erhalten.
 * **Installation:** Die App führt Sie Schritt für Schritt durch die Installation in Chrome. In der Liste der Erweiterungen heißt der Tab Restarter „Globaler Error & Timer Redirector“.
 
 > **Achtung:** Die Erweiterung schließt alle anderen Tabs in dem Browser-Profil, in dem sie installiert ist. Installieren Sie sie deshalb nur im eBRestarter-Profil, also in dem Browserfenster, das eBRestarter öffnet. Das Schließen von Tabs und Pop-ups kann gegen die Regeln von eBesucher verstoßen, siehe [Wichtige Hinweise](#wichtige-hinweise).
@@ -161,13 +162,13 @@ Der Tab Restarter ist eine Begleiterweiterung für Chromium-basierte Browser (z.
 
 ![Infocenter mit Version, Update-Suche, Hardware- und Windows-Informationen](assets/infocenter.png)
 
-* **Updates:** Auf Ihren Klick sucht eBRestarter auf GitHub nach einer neuen Version. Wenn Sie zustimmen, lädt die App das Update herunter, prüft die Signatur und startet das Setup. Windows fragt dabei nach Administratorrechten. Schließen Sie eBRestarter, wenn das Setup Sie dazu auffordert, und starten Sie die App nach der Installation wieder. Brechen Sie das Setup ab oder schlägt es fehl, bleibt eBRestarter geöffnet und meldet, dass das Update nicht installiert wurde.
+* **Updates:** Auf Ihren Klick sucht eBRestarter auf GitHub nach einer neuen Version. Wenn Sie zustimmen, lädt die App das Update herunter, prüft die Signatur und startet das Setup. Windows fragt dabei nach Administratorrechten. Schließen Sie eBRestarter, wenn das Setup Sie dazu auffordert. Danach startet das Setup eBRestarter wieder: nach der Installation und auch, wenn Sie das Setup später noch abbrechen. Brechen Sie es schon bei dieser Aufforderung ab oder schlägt es fehl, bleibt eBRestarter geöffnet und meldet, dass das Update nicht installiert wurde.
 * **Systeminformationen:** Hardware- und Windows-Angaben lassen sich kopieren, zum Beispiel für eine Supportanfrage.
 * **Browser-Downloads:** Links zu den offiziellen Download-Seiten aller unterstützten Browser.
 * **Mitwirkende und Lizenzen:** Informationen zur Entwicklung, zur Lizenz und zu den Browserlogos.
 
 ## Darstellung und Sprache
-eBRestarter gibt es in einem hellen und einem dunklen Design sowie auf Deutsch und Englisch. Beides stellen Sie unter „Optionen“ ein. Eine neue Sprache wird nach einem Neustart der App vollständig übernommen.
+eBRestarter gibt es in einem hellen und einem dunklen Design sowie auf Deutsch und Englisch. Beides stellen Sie unter „Optionen“ ein. Eine neue Sprache gilt nach einem Neustart der App.
 
 | Hell | Dunkel |
 |---|---|
@@ -179,10 +180,10 @@ eBRestarter gibt es in einem hellen und einem dunklen Design sowie auf Deutsch u
 
 * **Kein Tracking durch den Entwickler:** eBRestarter enthält keine Werbung und sendet keine Nutzungsdaten an den Entwickler.
 * **Komponenten von Microsoft:** Für die mitgelieferten Dateien aus .NET und dem Windows App SDK behält sich Microsoft in den Lizenzbedingungen vor, Daten zu erfassen. Stürzt die App ab, kann Windows je nach Einstellung einen Fehlerbericht an Microsoft senden.
-* **Daten auf Ihrem PC:** Einstellungen, Protokolle und Browser-Profile liegen in `%LocalAppData%\Skylar\eBRestarter`. Es gibt höchstens 7 Protokolldateien mit je bis zu 10 MB. Die Konfiguration des Tab Restarters mit Ihrem Nutzernamen liegt in `%AppData%\TabRestarterExtension`. Nutzernamen werden unverschlüsselt gespeichert.
+* **Daten auf Ihrem PC:** Einstellungen, Protokolle und Browser-Profile liegen in `%LocalAppData%\Skylar\eBRestarter`. Es gibt höchstens 7 Protokolldateien mit je bis zu 10 MB. Die Konfiguration des Tab Restarters mit Ihrem Nutzernamen liegt in `%AppData%\TabRestarterExtension`. Nutzernamen werden unverschlüsselt gespeichert. In den Protokollen steht statt Ihres Windows-Benutzerordners `%USERPROFILE%`.
 * **Sicherungskopie:** Eine `.bak`-Datei neben den Einstellungen enthält deren vorherigen Stand. Trennen Sie die API, stehen Ihre API-Zugangsdaten dort noch, bis sich die Einstellungen das nächste Mal ändern (der Schlüssel verschlüsselt).
 * **Zugangsdaten:** Der API-Schlüssel wird mit Windows (DPAPI) verschlüsselt und ist an Ihr Windows-Konto gebunden. Programme, die unter diesem Konto laufen, können ihn entschlüsseln. Das Kennwort für die automatische Anmeldung speichert Windows als geschütztes Geheimnis (LSA). Wer auf dem PC Administratorrechte hat, kann sich trotzdem Zugriff auf beides verschaffen.
-* **Geprüfte Downloads:** Heruntergeladene Browser und Updates startet eBRestarter nur, wenn ihre digitale Signatur gültig ist. Sonst löscht die App die Datei. Von wem die Signatur stammt, prüft sie nicht. Lehnen Sie die Installation eines Browsers ab, bleibt die Datei ungeprüft im Ordner „Downloads“.
+* **Geprüfte Downloads:** Heruntergeladene Browser und Updates startet eBRestarter nur, wenn ihre digitale Signatur gültig ist. Sonst löscht die App die Datei. Von wem die Signatur stammt, prüft sie nicht. Browser-Installer lädt die App in ihren eigenen Ordner `%LocalAppData%\Skylar\eBRestarter\Downloads`, nicht in Ihren Ordner „Downloads“. Nach der Installation löscht sie den Installer. Lehnen Sie die Installation ab, bleibt er ungeprüft in diesem Ordner. Ein heruntergeladenes Update löscht die App, sobald das Setup beendet ist.
 
 Diese Verbindungen baut eBRestarter selbst oder über Windows auf:
 
@@ -203,10 +204,11 @@ Die Surfbar, Download-Seiten und Add-on-Seiten öffnen sich im Browser. Bei alle
 | Problem | Lösung |
 |---|---|
 | Die Surfbar startet nicht von selbst. | Prüfen Sie unter „Einstellungen“ über „Add-on installieren“, ob das eBesucher-Add-on im eBRestarter-Profil vorhanden ist. |
-| Es werden keine Punkte angezeigt. | Verbinden Sie unter „Optionen“ die eBesucher-API. Neue Werte lädt die App beim Start und danach stündlich. |
+| Es werden keine Punkte angezeigt. | Verbinden Sie unter „Optionen“ die eBesucher-API. Neue Werte lädt die App beim Start und danach stündlich. Steht unter den Werten „Abruf der Punkte fehlgeschlagen“, war eBesucher nicht erreichbar. Die App zeigt dann die letzten Werte und versucht es zur angegebenen Zeit erneut. |
 | eBRestarter bemerkt nicht, dass Edge geschlossen wurde. | Schalten Sie in Edge den Startup-Boost aus, siehe [Einstellungen](#einstellungen). |
 | Die automatische Anmeldung lässt sich nicht ändern. | Starten Sie eBRestarter als Administrator. Geben Sie Ihr Windows-Kennwort ein, nicht die PIN. Bei einem lokalen Konto lassen Sie das Feld „Domäne“ leer. |
-| Ein Browser oder ein Update wird nicht installiert. | Möglicherweise hat die Datei keine gültige digitale Signatur. Dann löscht eBRestarter sie und meldet das bei Updates. Details stehen im Protokoll. |
+| Ein Browser oder ein Update wird nicht installiert. | eBRestarter meldet, dass die Installation abgebrochen wurde oder fehlgeschlagen ist. Möglicherweise hat die Datei keine gültige digitale Signatur, dann löscht eBRestarter sie. Details stehen im Protokoll. |
+| eBRestarter meldet „Einstellung nicht gespeichert“. | Ein anderes Programm, etwa ein Virenscanner oder eine Sicherung, hat die Einstellungsdatei kurz gesperrt. Die Änderung gilt trotzdem. eBRestarter schreibt sie mit der nächsten Änderung, die gespeichert werden kann; bis dahin geht sie beim Beenden verloren. |
 | Es tritt ein anderer Fehler auf. | Die Protokolle liegen in `%LocalAppData%\Skylar\eBRestarter\logs`. Prüfen Sie sie auf persönliche Daten, bevor Sie sie weitergeben. |
 
 ## Deinstallation
@@ -220,8 +222,7 @@ Manche Windows-Einstellungen bleiben bestehen, auch wenn Sie die App deinstallie
 
 Diese Dateien und Einträge bleiben trotzdem erhalten:
 
-* Installierte Browser und ihre Installationsdateien im Ordner „Downloads“
-* Heruntergeladene Updates im Ordner `%TEMP%` (Unterordner `eBRestarter_Update_…`)
+* Installierte Browser
 * Das Microsoft Visual C++ Redistributable, weil auch andere Programme es nutzen können
 * Der Benutzername der automatischen Anmeldung (`DefaultUserName`) und, falls eingetragen, die Domäne (`DefaultDomainName`). Sie stehen in der Registry unter `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`.
 

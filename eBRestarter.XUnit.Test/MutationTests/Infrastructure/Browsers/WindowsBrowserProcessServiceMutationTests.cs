@@ -46,6 +46,12 @@ public sealed class WindowsBrowserProcessServiceMutationTests
         new UnauthorizedAccessException("Access denied"),
     };
 
+    public static TheoryData<Exception> WaitFailures => new()
+    {
+        new InvalidOperationException("No process is associated with this object."),
+        new Win32Exception(5, "Access is denied."),
+    };
+
     [Fact]
     public void FindProfileProcesses_ShouldReturnOnlyTheProcessesThatUseTheProfile()
     {
@@ -157,11 +163,11 @@ public sealed class WindowsBrowserProcessServiceMutationTests
 
     [Theory]
     [MemberData(nameof(WmiFailures))]
-    public void FindProfileProcesses_ShouldReturnNothingAndWarn_WhenWmiFails(Exception failure)
+    public void FindProfileProcesses_ShouldReportAnUnknownStateAndWarn_WhenWmiFails(Exception failure)
     {
         _wmi.Query(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>()).Throws(failure);
 
-        _sut.FindProfileProcesses(Executable, Profile).ShouldBeEmpty();
+        _sut.FindProfileProcesses(Executable, Profile).ShouldBeNull();
 
         var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Browser.BrowserProcessQueryFailed);
@@ -378,16 +384,99 @@ public sealed class WindowsBrowserProcessServiceMutationTests
         return process;
     }
 
-    /// <summary>A process with a main window that keeps running until it is terminated.</summary>
-    private IProcess HangingProcess(int id)
+    /// <summary>A process with a main window that keeps running until it is terminated, and then ends.</summary>
+    private IProcess HangingProcess(int id, bool endsWhenTerminated = true)
     {
         var process = Substitute.For<IProcess>();
+        var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Id.Returns(id);
         process.HasExited.Returns(false);
         process.CloseMainWindow().Returns(true);
-        process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
+        process.When(candidate => candidate.Kill(true)).Do(_ =>
+        {
+            if (endsWhenTerminated)
+            {
+                terminated.TrySetResult();
+            }
+        });
+        process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(call => terminated.Task.WaitAsync(call.Arg<CancellationToken>()));
         _processes.GetProcessById(id).Returns(process);
 
         return process;
+    }
+
+    [Fact]
+    public async Task CloseAsync_ShouldWaitUntilATerminatedProcessHasEnded()
+    {
+        var process = HangingProcess(7);
+
+        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        _time.Advance(GracePeriod);
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Received.InOrder(() =>
+        {
+            process.WaitForExitAsync(Arg.Any<CancellationToken>());
+            process.Kill(true);
+            process.WaitForExitAsync(Arg.Any<CancellationToken>());
+            process.Dispose();
+        });
+    }
+
+    [Fact]
+    public async Task CloseAsync_ShouldStopWaitingAfterFiveSeconds_WhenATerminatedProcessDoesNotEnd()
+    {
+        var process = HangingProcess(7, endsWhenTerminated: false);
+
+        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        _time.Advance(GracePeriod);
+
+        // The second wait belongs to the termination; its five seconds start when it begins.
+        await WaitUntilAsync(() => process.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IProcess.WaitForExitAsync)) == 2);
+        _time.Advance(TimeSpan.FromSeconds(5) - TimeSpan.FromTicks(1));
+        closing.IsCompleted.ShouldBeFalse();
+
+        _time.Advance(TimeSpan.FromTicks(1));
+
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CloseAsync_ShouldNotWaitForAProcessThatCouldNotBeTerminated()
+    {
+        var process = HangingProcess(7, endsWhenTerminated: false);
+        process.When(candidate => candidate.Kill(true)).Throw(new Win32Exception(5, "Access is denied."));
+
+        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        _time.Advance(GracePeriod);
+
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(WaitFailures))]
+    public async Task CloseAsync_ShouldEnd_WhenATerminatedProcessCannotBeWaitedFor(Exception failure)
+    {
+        var process = HangingProcess(7, endsWhenTerminated: false);
+        var neverEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int waits = 0;
+        process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(call => ++waits == 1
+            ? neverEnds.Task.WaitAsync(call.Arg<CancellationToken>())
+            : Task.FromException(failure));
+
+        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        _time.Advance(GracePeriod);
+
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        process.Received(1).Kill(true);
+        waits.ShouldBe(2);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (int attempt = 0; attempt < 100 && !condition(); attempt++)
+        {
+            await Task.Delay(10);
+        }
     }
 }

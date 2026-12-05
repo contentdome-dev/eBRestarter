@@ -43,7 +43,9 @@ public abstract partial class AdapterBrowserBaseWrapper(
 
     public bool IsInstalled => ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
 
-    public bool IsRunning => _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory).Count > 0;
+    // Unknown counts as running: otherwise the alive check would start the browser again every few seconds and the
+    // cleanup would delete the files of a browser that still uses them.
+    public bool IsRunning => _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory) is not { Count: 0 };
 
     public virtual string BrowserVersion
     {
@@ -78,7 +80,8 @@ public abstract partial class AdapterBrowserBaseWrapper(
     {
         var processIds = _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
 
-        if (processIds.Count == 0)
+        // Without a list of the processes none can be closed safely: closing by name would hit the user's own windows.
+        if (processIds is null or { Count: 0 })
         {
             return;
         }
@@ -115,9 +118,8 @@ public abstract partial class AdapterBrowserBaseWrapper(
                 _fileSystemPort.CreateDirectory(profileDirectory);
             }
 
-            _processControlPort.OpenUrlInBrowser(exePath, BuildStartArguments(profileDirectory, $"\"{url.Trim()}\""));
-
-            return true;
+            // False if Windows refused the start, for example because AppLocker or Smart App Control blocks the browser.
+            return _processControlPort.OpenUrlInBrowser(exePath, BuildStartArguments(profileDirectory, $"\"{url.Trim()}\""));
         }
         catch (Exception exception)
         {

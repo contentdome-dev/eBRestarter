@@ -48,9 +48,9 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
 
         sut.BrowserName.ShouldBe("Mozilla Firefox");
         sut.IconPath.ShouldBe("firefox.png");
-        sut.AddonStatusColor.ShouldBe("#000000");
+        sut.AddonStatusColor.ShouldBe("#8A8A8A");
         sut.AddonStatusIcon.ShouldBe("?");
-        sut.InstallStatusColor.ShouldBe("#000000");
+        sut.InstallStatusColor.ShouldBe("#6E6E6E");
         sut.AddonStatusText.ShouldBe("Addon_StatusChecking");
         sut.InstallStatusText.ShouldBe("Addon_StatusChecking");
         sut.ButtonText.ShouldBe("Addon_Loading");
@@ -66,7 +66,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
         sut.InstallStatusColor.ShouldBe("#BA224D");
         sut.AddonStatusText.ShouldBe("-");
         sut.AddonStatusIcon.ShouldBeEmpty();
-        sut.AddonStatusColor.ShouldBe("#000000");
+        sut.AddonStatusColor.ShouldBe("#8A8A8A");
         sut.IsButtonEnabled.ShouldBeFalse();
         sut.ButtonText.ShouldBe("Addon_BtnBrowserMissing");
     }

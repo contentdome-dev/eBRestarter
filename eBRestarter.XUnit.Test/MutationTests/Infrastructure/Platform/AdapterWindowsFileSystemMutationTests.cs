@@ -131,4 +131,48 @@ public sealed class AdapterWindowsFileSystemMutationTests : IDisposable
 
         return path;
     }
+
+    [Fact]
+    public void DeleteDirectory_ShouldDeleteTheFolderWithEverythingInIt()
+    {
+        string folder = Path.Combine(_directory, "Staging");
+        Directory.CreateDirectory(Path.Combine(folder, "Inner"));
+        File.WriteAllText(Path.Combine(folder, "Inner", "setup.exe"), "data");
+
+        _sut.DeleteDirectory(folder);
+
+        Directory.Exists(folder).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void DeleteDirectory_ShouldAcceptAFolderThatDoesNotExist()
+    {
+        Should.NotThrow(() => _sut.DeleteDirectory(Path.Combine(_directory, "Missing")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DeleteDirectory_ShouldRejectAMissingPath(string? path)
+    {
+        Should.Throw<ArgumentException>(() => _sut.DeleteDirectory(path!));
+    }
+
+    [Fact]
+    public void OpenRead_ShouldLetOthersReadTheFile_ButNotChangeOrDeleteIt()
+    {
+        string file = Path.Combine(_directory, "setup.exe");
+        File.WriteAllText(file, "data");
+
+        using (_sut.OpenRead(file))
+        {
+            File.ReadAllText(file).ShouldBe("data");
+            Should.Throw<IOException>(() => File.WriteAllText(file, "other"));
+            Should.Throw<IOException>(() => File.Delete(file));
+        }
+
+        File.Delete(file);
+        File.Exists(file).ShouldBeFalse();
+    }
 }

@@ -82,28 +82,28 @@
                 <NavigationViewItem x:Uid="GeneralOverviewNavigation" Tag="CommonOverview">
                     <NavigationViewItem.Icon>
                         <!--  Übersicht-Icon (Home)  -->
-                        <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE7F4;" />
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7F4;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
                 <NavigationViewItem x:Uid="PropertiesNavigation" Tag="RestarterProperties">
                     <NavigationViewItem.Icon>
                         <!--  Eigenschaften-Icon (Sliders/Properties)  -->
-                        <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xECA5;" />
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xECA5;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
                 <NavigationViewItem x:Uid="OptionsNavigation" Tag="Options">
                     <NavigationViewItem.Icon>
-                        <!--  Optionen-Icon (PageOptions)  -->
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF2C7;" />
+                        <!--  Optionen-Icon (Setting): Segoe MDL2 Assets unter Windows 10 kennt das frühere Zeichen F2C7 nicht  -->
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
                 <NavigationViewItem x:Uid="InfocenterNavigation" Tag="Infocenter">
                     <NavigationViewItem.Icon>
                         <!--  Infocenter-Icon (InfoSolid)  -->
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" />
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE946;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 

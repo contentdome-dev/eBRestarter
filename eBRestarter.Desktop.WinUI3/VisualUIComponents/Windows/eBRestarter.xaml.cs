@@ -3,8 +3,10 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.IO;
+using System.Linq;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
@@ -44,6 +46,7 @@ public sealed partial class EBRestarter : Window
         NavigationFrame.CacheSize = NavigationFrameCacheSize;
 
         _navigationService.AttachFrame(NavigationFrame);
+        NavigationFrame.Navigated += NavigationFrame_Navigated;
 
         _navigationService.NavigateTo(CommonOverviewPageTag, null, new DrillInNavigationTransitionInfo());
 
@@ -79,6 +82,16 @@ public sealed partial class EBRestarter : Window
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object eventArgs)
     {
         NavView.IsPaneOpen = !NavView.IsPaneOpen;
+    }
+
+    // Keeps the menu in step with the page, also when the page was opened from code or with the back button.
+    private void NavigationFrame_Navigated(object sender, NavigationEventArgs eventArgs)
+    {
+        string? pageTag = _navigationService.FindRouteKey(eventArgs.SourcePageType);
+
+        NavView.SelectedItem = NavView.MenuItems
+            .OfType<NavigationViewItem>()
+            .FirstOrDefault(item => item.Tag is string tag && string.Equals(tag, pageTag, StringComparison.Ordinal));
     }
 
     private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs eventArgs)

@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 
 namespace eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
 
@@ -7,6 +8,54 @@ public static class LogRedaction
     private const string EmptyMarker = "(empty)";
     private const string MaskSuffix = "***";
     private const string RedactedSegmentMarker = "***";
+    private const string UserProfileMarker = "%USERPROFILE%";
+
+    /// <summary>
+    /// Replaces the user profile folder in a log line with %USERPROFILE%, also in its JSON form with doubled
+    /// backslashes. The name of that folder usually is the Windows user name.
+    /// </summary>
+    public static string MaskUserProfilePath(string text, string? userProfilePath)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        string? profile = userProfilePath?.TrimEnd('\\', '/');
+
+        if (string.IsNullOrEmpty(profile))
+        {
+            return text;
+        }
+
+        string masked = ReplaceWholeFolder(text, profile.Replace(@"\", @"\\", StringComparison.Ordinal));
+
+        return ReplaceWholeFolder(masked, profile);
+    }
+
+    // Only a whole folder name is replaced: for the profile "C:\Users\Al", "C:\Users\Alex" is another folder.
+    // Most log lines contain no profile path; they are returned as they are, without a copy.
+    private static string ReplaceWholeFolder(string text, string folder)
+    {
+        StringBuilder? builder = null;
+        int copiedUpTo = 0;
+        int index = text.IndexOf(folder, StringComparison.OrdinalIgnoreCase);
+
+        while (index >= 0)
+        {
+            int end = index + folder.Length;
+
+            if (end == text.Length || !IsFolderNameCharacter(text[end]))
+            {
+                builder ??= new StringBuilder(text.Length);
+                builder.Append(text, copiedUpTo, index - copiedUpTo).Append(UserProfileMarker);
+                copiedUpTo = end;
+            }
+
+            index = text.IndexOf(folder, end, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return builder is null ? text : builder.Append(text, copiedUpTo, text.Length - copiedUpTo).ToString();
+    }
+
+    private static bool IsFolderNameCharacter(char character) => char.IsLetterOrDigit(character) || character is '.' or '-' or '_';
 
     public static string MaskIdentifier(string? identifier)
     {

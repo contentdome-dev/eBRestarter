@@ -81,13 +81,32 @@ try {
     }
 }
 finally {
-    # Stryker keeps a copy of every original assembly next to the mutated one ("*.stryker-unchanged").
-    # After an aborted run the mutated assembly is still in place, so the copies are moved back first.
-    Write-Host "`nRestoring the regular build output of the test project ..." -ForegroundColor Cyan
-    Get-ChildItem -Path (Join-Path $testProjectDirectory 'bin') -Recurse -Filter '*.stryker-unchanged' -ErrorAction SilentlyContinue |
-        ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination ($_.FullName -replace '\.stryker-unchanged$', '') -Force }
-    dotnet build eBRestarter.XUnit.Test.csproj --nologo --verbosity quiet
-    Pop-Location
+    try {
+        # Stryker keeps a copy of every original assembly next to the mutated one ("*.stryker-unchanged").
+        # After an aborted run the mutated assembly is still in place, so the copies are moved back first.
+        Write-Host "`nRestoring the regular build output of the test project ..." -ForegroundColor Cyan
+        Get-ChildItem -LiteralPath (Join-Path $testProjectDirectory 'bin') -Recurse -Filter '*.stryker-unchanged' -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                $copy = $_
+                try {
+                    Move-Item -LiteralPath $copy.FullName -Destination ($copy.FullName -replace '\.stryker-unchanged$', '') -Force
+                }
+                catch {
+                    # A test host that still runs can lock the file; the rebuild below replaces the assembly anyway.
+                    Write-Warning "Could not restore $($copy.FullName): $($_.Exception.Message)"
+                }
+            }
+
+        dotnet build eBRestarter.XUnit.Test.csproj --nologo --verbosity quiet
+        $rebuildFailed = $LASTEXITCODE -ne 0
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+if ($rebuildFailed) {
+    throw 'Rebuilding the test project failed, so its bin folder may still contain mutated assemblies. Close running test hosts and build the test project again before running the tests.'
 }
 
 foreach ($name in $Project) {

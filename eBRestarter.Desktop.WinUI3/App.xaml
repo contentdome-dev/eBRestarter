@@ -25,6 +25,18 @@
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
 
+                <!--
+                    Kontrastdesigns von Windows suchen hier "HighContrast". Ohne diesen Eintrag fehlen die Schlüssel der App,
+                    und das Hauptfenster kann nicht geladen werden. Alle Farben kommen in diesem Design aus den Systemfarben.
+                -->
+                <ResourceDictionary x:Key="HighContrast">
+                    <ElementTheme x:Key="GeneralRequestedTheme">Default</ElementTheme>
+                    <Style
+                        x:Key="CustomPaneToggleButtonStyle"
+                        BasedOn="{StaticResource PaneToggleButtonStyle}"
+                        TargetType="Button" />
+                </ResourceDictionary>
+
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>

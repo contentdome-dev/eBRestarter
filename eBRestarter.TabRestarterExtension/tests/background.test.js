@@ -12,10 +12,17 @@ const ACTIVE_ICON = { 16: 'Icons/eBRestarter_Redirect_On_small.png', 32: 'Icons/
 const INACTIVE_ICON = { 16: 'Icons/eBRestarter_Redirect_Off_small.png', 32: 'Icons/eBRestarter_Redirect_Off_small.png' };
 // Chrome refuses to close tabs while the user drags one.
 const TABS_LOCKED = 'Tabs cannot be edited right now (user may be dragging a tab).';
+// The periodic alarm that opens the target URL again after a load error, until a page loads.
+const RETRY = 'retry_after_error';
 
 /** Copies a value that the script created into this realm, so that deepEqual can compare it. */
 function plain(value) {
     return structuredClone(value);
+}
+
+/** The alarm info of a retry that is due every few minutes. */
+function retryEvery(minutes) {
+    return { delayInMinutes: minutes, periodInMinutes: minutes };
 }
 
 describe('background service worker', () => {
@@ -49,6 +56,21 @@ describe('background service worker', () => {
 
             assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
             assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_3: { delayInMinutes: 5 } });
+        });
+
+        // eBRestarter ends the browser hard, so onRemoved does not run for the old tabs, and Chrome may restore the alarms
+        // of the last session. Their tab ids mean nothing in the new session, and a retry belongs to the old tabs too.
+        it('removes the alarms of the last session when the browser starts and times the open tab afresh', async () => {
+            const { browser } = startBackground({
+                storage: { isActive: true },
+                tabs: ['https://start.example/'],
+                alarms: { timeout_1: { delayInMinutes: 2 }, timeout_7: { delayInMinutes: 5 }, [RETRY]: retryEvery(4) },
+            });
+
+            await browser.chrome.runtime.onStartup.dispatch();
+
+            assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } });
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://start.example/' }]);
         });
 
         // After a restart, and when the browser loads the extension again, it shows the icon of the manifest (ON).
@@ -134,6 +156,8 @@ describe('background service worker', () => {
         const unusableCustomSettings = {
             'that are switched off': { useCustom: false, customUrl: 'https://custom.example/', customTimeMin: 2 },
             'without a URL': { useCustom: true, customUrl: '', customTimeMin: 2 },
+            'with a URL of blanks': { useCustom: true, customUrl: '   ', customTimeMin: 2 },
+            'with a URL that is not http or https': { useCustom: true, customUrl: 'ftp://custom.example/', customTimeMin: 2 },
             'without a wait time': { useCustom: true, customUrl: 'https://custom.example/' },
             'with an empty wait time': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: null },
             'with a wait time of 0 minutes': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 0 },
@@ -149,6 +173,13 @@ describe('background service worker', () => {
             });
         }
 
+        // The browser reports the URL of a tab in this form, so the URLs can be compared.
+        it('uses a custom URL in the form that the browser reports', async () => {
+            const { background } = startBackground({ storage: { useCustom: true, customUrl: 'HTTPS://Custom.example', customTimeMin: 2 } });
+
+            assert.equal((await background.getActiveSettings()).ZIEL_URL, 'https://custom.example/');
+        });
+
         it('adds https:// to a config URL without scheme', async () => {
             const { background } = startBackground({ config: { ...TEST_CONFIG, ZIEL_URL: 'target.example/' } });
 
@@ -163,16 +194,50 @@ describe('background service worker', () => {
             });
         }
 
+        it('keeps the scheme of a config URL that is written in capitals', async () => {
+            const { background } = startBackground({ config: { ...TEST_CONFIG, ZIEL_URL: 'HTTPS://TARGET.example/Start' } });
+
+            assert.equal((await background.getActiveSettings()).ZIEL_URL, 'https://target.example/Start');
+        });
+
         const unusableConfigs = {
             'is missing': null,
             'is not valid JSON': '{ "ZIEL_URL": ',
             'has no target URL': { WARTEZEIT_MS: 300_000 },
+            'has an empty target URL': { ...TEST_CONFIG, ZIEL_URL: '' },
+            'has a target URL that is not http or https': { ...TEST_CONFIG, ZIEL_URL: 'ftp://target.example/' },
         };
         for (const [description, config] of Object.entries(unusableConfigs)) {
             it(`returns null when the config file ${description}`, async () => {
                 const { background } = startBackground({ config });
 
                 assert.equal(await background.getActiveSettings(), null);
+            });
+        }
+
+        // The app writes whole milliseconds from 1 to 35791 minutes. Its number box also accepts parts of a minute.
+        for (const milliseconds of [60_000, 150_000, 2_147_460_000]) {
+            it(`uses the wait time of ${milliseconds} ms from the config file`, async () => {
+                const { background } = startBackground({ config: { ...TEST_CONFIG, WARTEZEIT_MS: milliseconds } });
+
+                assert.equal((await background.getActiveSettings()).WARTEZEIT_MS, milliseconds);
+            });
+        }
+
+        // An alarm with NaN or 0 minutes fails in Firefox and rings at once in Chrome.
+        const invalidConfigWaitTimes = {
+            'is missing': undefined,
+            'is empty': null,
+            'is not a number': 'five minutes',
+            'is 0': 0,
+            'is shorter than one minute': 59_999,
+            'is longer than 35791 minutes': 2_147_460_001,
+        };
+        for (const [description, milliseconds] of Object.entries(invalidConfigWaitTimes)) {
+            it(`uses the default wait time of 3 minutes when the wait time in the config file ${description}`, async () => {
+                const { background } = startBackground({ config: { ...TEST_CONFIG, WARTEZEIT_MS: milliseconds } });
+
+                assert.deepEqual(plain(await background.getActiveSettings()), { ...TEST_CONFIG, WARTEZEIT_MS: 180_000 });
             });
         }
 
@@ -183,6 +248,44 @@ describe('background service worker', () => {
 
             for (const value of [undefined, null, '', 0, -5, 1, 1.5, 7, '7', 35_791, 35_792, Number.NaN]) {
                 assert.equal(background.parseWaitTime(value), popup.parseWaitTime(value), `wait time ${String(value)}`);
+            }
+        });
+
+        // Without a scheme https:// applies; the scheme may be written in capitals; only http and https are valid.
+        const targetUrls = [
+            ['https://target.example/start', 'https://target.example/start'],
+            ['http://target.example/', 'http://target.example/'],
+            ['HTTPS://TARGET.example/Start', 'https://target.example/Start'],
+            ['Http://target.example', 'http://target.example/'],
+            ['target.example/start', 'https://target.example/start'],
+            ['  target.example  ', 'https://target.example/'],
+            ['localhost:8080/start', 'https://localhost:8080/start'],
+            ['target.example/next?to=https://other.example/', 'https://target.example/next?to=https://other.example/'],
+            ['ftp://target.example/', null],
+            ['chrome://extensions/', null],
+            ['https://', null],
+            ['https://target example/', null],
+            ['', null],
+            ['   ', null],
+            [undefined, null],
+            [null, null],
+            [42, null],
+        ];
+        for (const [value, expected] of targetUrls) {
+            it(`reads the target URL ${JSON.stringify(value)} as ${JSON.stringify(expected)}`, () => {
+                const { background } = startBackground();
+
+                assert.equal(background.parseTargetUrl(value), expected);
+            });
+        }
+
+        // The popup refuses to save exactly the URLs that the background would ignore.
+        it('accepts exactly the target URLs that the popup accepts', () => {
+            const { background } = startBackground();
+            const { script: popup } = loadPopup();
+
+            for (const [value] of targetUrls) {
+                assert.equal(background.parseTargetUrl(value), popup.parseTargetUrl(value), `target URL ${JSON.stringify(value)}`);
             }
         });
 
@@ -355,7 +458,7 @@ describe('background service worker', () => {
             assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://first-target.example/' }]);
         });
 
-        it('does not let an earlier redirect that finishes after its failsafe unlock a running one', async () => {
+        it('stops an earlier redirect that the browser answers after its failsafe and leaves the lock to the running one', async () => {
             const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
             const answerFirstQuery = browser.stallNextTabQuery();
             background.forceSingleTabRedirect('https://first-target.example/');
@@ -368,7 +471,73 @@ describe('background service worker', () => {
             background.forceSingleTabRedirect('https://ignored.example/');
             await settle();
 
-            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://first-target.example/' }]);
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+        });
+
+        // After the failsafe a newer redirect can run. If both went on, each would close the new tab of the other, the
+        // window would close with its last tab, and the browser could exit.
+        it('does not let an earlier redirect that the browser answers after its failsafe close the tab of the running one', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            const answerFirstQuery = browser.stallNextTabQuery();
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await clock.tick(5000);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            answerFirstQuery();
+            await clock.tick(1000);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+        });
+
+        it('lets the running redirect close the tab of an earlier one that the browser opens only after its failsafe', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            const openFirstTab = browser.stallNextTabCreation();
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await clock.tick(5000);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            openFirstTab();
+            await clock.tick(1000);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_3: { delayInMinutes: 5 } });
+        });
+
+        it('plans no check one second later for an earlier redirect whose old tabs the browser closes only after its failsafe', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            const closeFirstOldTabs = browser.stallNextTabRemoval();
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await clock.tick(5000);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            closeFirstOldTabs();
+            await settle();
+            // The failsafe of the running redirect and its check one second later
+            assert.equal(clock.pendingTimers, 2);
+
+            await clock.tick(1000);
+            assert.deepEqual(browser.currentTabs(), [{ id: 4, url: 'https://second-target.example/' }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
+        });
+
+        it('does not let the check one second later close the tab of a running redirect when the browser answers it after the failsafe', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await settle();
+            const answerCheck = browser.stallNextTabQuery();
+            await clock.tick(5000);
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+
+            answerCheck();
+            await settle();
+            background.forceSingleTabRedirect('https://ignored.example/');
+            await clock.tick(1000);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 4, url: 'https://second-target.example/' }]);
         });
 
         it('reads the error when the browser cannot close the old tabs and closes them one second later', async () => {
@@ -495,37 +664,123 @@ describe('background service worker', () => {
 
             assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
         });
+
+        it('keeps the tab with the target URL and closes only the other tabs', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL, 'https://popup.example/'] });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: TARGET_URL }]);
+            assert.deepEqual(browser.callsTo('tabs.create'), []);
+        });
+
+        it('keeps only the first of several tabs with the target URL', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: ['https://popup.example/', TARGET_URL, TARGET_URL] });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+        });
+
+        // A page that opens a tab after it has loaded would otherwise be loaded again and again.
+        it('keeps the tab with the target URL when its page opens another tab', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL] });
+            const openedTab = browser.openTab('https://popup.example/');
+
+            await browser.chrome.tabs.onCreated.dispatch(openedTab);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: TARGET_URL }]);
+        });
+
+        // After a load error the tab with the target URL may only show an error page.
+        it('replaces all tabs while a retry after a load error is planned', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL, 'https://popup.example/'], alarms: { [RETRY]: retryEvery(2) } });
+
+            background.checkAndCleanTabs();
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
+
+        it('does not close the new tab of a redirect that starts while it checks the tabs', async () => {
+            const { browser, clock, background } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL, 'https://popup.example/'] });
+            const answerCheck = browser.stallNextTabQuery();
+            background.checkAndCleanTabs();
+            await settle();
+            const closeOldTabs = browser.stallNextTabRemoval();
+            background.forceSingleTabRedirect(TARGET_URL);
+            await settle();
+
+            answerCheck();
+            await settle();
+            closeOldTabs();
+            await clock.tick(1000);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+        });
     });
 
     describe('tab timers', () => {
+        const urlChange = [1, { url: 'https://next.example/' }, { id: 1, url: 'https://next.example/' }];
+
         it('restarts the timer of a tab with the current wait time when its URL changes', async () => {
-            const { browser } = startBackground({ alarms: { timeout_7: { delayInMinutes: 2 } } });
+            const { browser } = startBackground({ tabs: ['https://start.example/'], alarms: { timeout_1: { delayInMinutes: 2 } } });
 
-            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+            await browser.chrome.tabs.onUpdated.dispatch(...urlChange);
 
-            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 5 } });
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 5 } });
         });
 
         it('keeps the timer when a tab changes without a new URL', async () => {
-            const { browser } = startBackground({ alarms: { timeout_7: { delayInMinutes: 2 } } });
+            const { browser } = startBackground({ tabs: ['https://start.example/'], alarms: { timeout_1: { delayInMinutes: 2 } } });
 
-            await browser.chrome.tabs.onUpdated.dispatch(7, { status: 'complete' }, { id: 7, url: 'https://start.example/' });
+            await browser.chrome.tabs.onUpdated.dispatch(1, { status: 'complete' }, { id: 1, url: 'https://start.example/' });
 
-            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 2 } });
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 2 } });
         });
 
-        it('sets the timer to at least one minute', async () => {
-            const { browser } = startBackground({ config: { ...TEST_CONFIG, WARTEZEIT_MS: 20_000 } });
+        it('sets the timer to the wait time of the config file, also with parts of a minute', async () => {
+            const { browser } = startBackground({ tabs: ['https://start.example/'], config: { ...TEST_CONFIG, WARTEZEIT_MS: 150_000 } });
 
-            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+            await browser.chrome.tabs.onUpdated.dispatch(...urlChange);
 
-            assert.deepEqual(browser.scheduledAlarms(), { timeout_7: { delayInMinutes: 1 } });
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 2.5 } });
+        });
+
+        it('sets the timer to the default wait time of 3 minutes when the config file has no valid wait time', async () => {
+            const { browser } = startBackground({ tabs: ['https://start.example/'], config: { LANGUAGE: 'EN', ZIEL_URL: TARGET_URL } });
+
+            await browser.chrome.tabs.onUpdated.dispatch(...urlChange);
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 3 } });
         });
 
         it('sets no timer when no settings are available', async () => {
-            const { browser } = startBackground({ config: null });
+            const { browser } = startBackground({ tabs: ['https://start.example/'], config: null });
 
-            await browser.chrome.tabs.onUpdated.dispatch(7, { url: 'https://next.example/' }, { id: 7, url: 'https://next.example/' });
+            await browser.chrome.tabs.onUpdated.dispatch(...urlChange);
+
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('sets no timer for a tab that is no longer open', async () => {
+            const { browser } = startBackground({ tabs: [] });
+
+            await browser.chrome.tabs.onUpdated.dispatch(...urlChange);
+
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        // onRemoved clears the timer before the timer exists, so a timer set afterwards would stay without a tab.
+        it('sets no timer for a tab that closes while the settings load', async () => {
+            const { browser } = startBackground({ tabs: ['https://start.example/'] });
+            const urlChanged = browser.chrome.tabs.onUpdated.dispatch(...urlChange);
+
+            browser.closeTab(1);
+            await browser.chrome.tabs.onRemoved.dispatch(1, { windowId: 1, isWindowClosing: false });
+            await urlChanged;
 
             assert.deepEqual(browser.scheduledAlarms(), {});
         });
@@ -557,6 +812,47 @@ describe('background service worker', () => {
             assert.deepEqual(browser.scheduledAlarms(), { timeout_2: { delayInMinutes: 5 } });
         });
 
+        // A timer can outlive its tab, e.g. when eBRestarter ends the browser hard and onRemoved does not run.
+        it('keeps the open tab when the timer of a tab that is no longer open runs out', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://working.example/'], alarms: { timeout_7: { delayInMinutes: 5 } } });
+
+            await browser.fireAlarm('timeout_7');
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://working.example/' }]);
+            assert.deepEqual(browser.scheduledAlarms(), {});
+        });
+
+        it('opens the target URL in a single new tab when a retry after a load error is due and waits twice as long for the next one', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL], alarms: { [RETRY]: retryEvery(1) } });
+
+            await browser.fireAlarm(RETRY);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+            assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(2), timeout_2: { delayInMinutes: 5 } });
+        });
+
+        it('doubles the time until the next retry up to five minutes', async () => {
+            const { browser, clock } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL], alarms: { [RETRY]: retryEvery(1) } });
+            const delays = [];
+
+            for (let retry = 1; retry <= 4; retry++) {
+                await browser.fireAlarm(RETRY);
+                await clock.tick(1000);
+                delays.push(browser.scheduledAlarms()[RETRY]);
+            }
+
+            assert.deepEqual(delays, [retryEvery(2), retryEvery(4), retryEvery(5), retryEvery(5)]);
+            assert.deepEqual(browser.currentTabs(), [{ id: 5, url: TARGET_URL }]);
+        });
+
+        it('keeps the tabs when a retry is due and no settings are available', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL], alarms: { [RETRY]: retryEvery(1) }, config: null });
+
+            await browser.fireAlarm(RETRY);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: TARGET_URL }]);
+        });
+
         it('ignores a timer that runs out while the redirect is switched off', async () => {
             const { browser } = startBackground({ storage: { isActive: false }, tabs: ['https://stuck.example/'], alarms: { timeout_1: { delayInMinutes: 5 } } });
 
@@ -573,10 +869,11 @@ describe('background service worker', () => {
             assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://stuck.example/' }]);
         });
 
+        // The name ends with the id of an open tab, as the name of a tab timer does.
         it('ignores alarms with other names', async () => {
             const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
 
-            await browser.chrome.alarms.onAlarm.dispatch({ name: 'other', scheduledTime: 0 });
+            await browser.chrome.alarms.onAlarm.dispatch({ name: 'refresh_1', scheduledTime: 0 });
 
             assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
         });
@@ -645,6 +942,88 @@ describe('background service worker', () => {
             await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
 
             assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://broken.example/' }]);
+        });
+
+        it('plans a retry in one minute also when it opens the target URL at once', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
+
+            assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(1), timeout_2: { delayInMinutes: 5 } });
+        });
+
+        // Without internet, opening the target URL again at once fails as well, at every error again and again.
+        it('plans a retry in one minute instead of opening the target URL at once when the target URL fails to load', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...pageError, url: TARGET_URL });
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: TARGET_URL }]);
+            assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(1) });
+        });
+
+        for (const url of [TARGET_URL, 'https://broken.example/']) {
+            it(`keeps the planned retry when ${url} fails to load`, async () => {
+                const { browser } = startBackground({ storage: { isActive: true }, tabs: [url], alarms: { [RETRY]: retryEvery(2) } });
+
+                await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...pageError, url });
+
+                assert.deepEqual(browser.currentTabs(), [{ id: 1, url }]);
+                assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(2) });
+            });
+        }
+
+        // A redirect holds its lock until its check one second later; an error of its new tab arrives meanwhile.
+        for (const url of [TARGET_URL, 'https://redirected.example/']) {
+            it(`plans a retry when the new tab of a running redirect fails to load ${url}`, async () => {
+                const { browser, clock, background } = startBackground({ storage: { isActive: true }, tabs: ['https://stuck.example/'] });
+                background.forceSingleTabRedirect(TARGET_URL);
+                await settle();
+
+                await browser.chrome.webNavigation.onErrorOccurred.dispatch({ tabId: 2, frameId: 0, url, error: 'net::ERR_CONNECTION_REFUSED' });
+                await clock.tick(1000);
+
+                assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+                assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(1), timeout_2: { delayInMinutes: 5 } });
+            });
+        }
+
+        it('ends the retries when a page has loaded', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL], alarms: { [RETRY]: retryEvery(4), timeout_1: { delayInMinutes: 5 } } });
+
+            await browser.chrome.webNavigation.onCompleted.dispatch({ tabId: 1, frameId: 0, url: TARGET_URL });
+
+            assert.deepEqual(browser.scheduledAlarms(), { timeout_1: { delayInMinutes: 5 } });
+        });
+
+        const loadsThatProveNothing = {
+            'a frame of a page': { tabId: 1, frameId: 3, url: 'https://frame.example/' },
+            'an empty new tab': { tabId: 1, frameId: 0, url: 'about:blank' },
+        };
+        for (const [description, details] of Object.entries(loadsThatProveNothing)) {
+            it(`keeps the retries when only ${description} has loaded`, async () => {
+                const { browser } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL], alarms: { [RETRY]: retryEvery(4) } });
+
+                await browser.chrome.webNavigation.onCompleted.dispatch(details);
+
+                assert.deepEqual(browser.scheduledAlarms(), { [RETRY]: retryEvery(4) });
+            });
+        }
+
+        it('starts again with one minute when the target URL fails after a page has loaded', async () => {
+            const { browser, clock } = startBackground({ storage: { isActive: true }, tabs: [TARGET_URL] });
+            const targetError = { ...pageError, url: TARGET_URL };
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(targetError);
+            await browser.fireAlarm(RETRY);
+            await clock.tick(1000);
+            assert.deepEqual(browser.scheduledAlarms()[RETRY], retryEvery(2));
+
+            await browser.chrome.webNavigation.onCompleted.dispatch({ tabId: 2, frameId: 0, url: TARGET_URL });
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...targetError, tabId: 2 });
+
+            assert.deepEqual(browser.scheduledAlarms()[RETRY], retryEvery(1));
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
         });
     });
 });

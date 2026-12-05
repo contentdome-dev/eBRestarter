@@ -1,6 +1,7 @@
 ﻿using System.DirectoryServices.AccountManagement;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
@@ -44,7 +45,7 @@ public sealed class AdapterWindowsCredentialValidationProvider(
         }
         catch (PrincipalServerDownException exception)
         {
-            throw new InvalidOperationException(PrincipalServerDownMessage, exception);
+            throw new DomainControllerUnreachableException(PrincipalServerDownMessage, exception);
         }
         catch (Exception exception)
         {

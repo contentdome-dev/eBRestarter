@@ -11,10 +11,11 @@ const STORED_SETTINGS = Object.freeze({ useCustom: true, customUrl: 'https://cus
 /**
  * Tests of the custom settings form of the popup.
  * @param {(options?: object) => { browser: object, clock: object, document: object, open: () => Promise<void> }} loadPage
- * @param {{ savedMessage: string, invalidWaitTimeMessage: string }} expectations The confirmation that the page shows
- * after saving, and the explanation that it shows instead when the wait time is not valid.
+ * @param {{ savedMessage: string, invalidWaitTimeMessage: string, invalidUrlMessage: string }} expectations The
+ * confirmation that the page shows after saving, and the explanations that it shows instead when the wait time or
+ * the URL is not valid.
  */
-function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }) {
+function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage, invalidUrlMessage }) {
     async function openPage(options) {
         const page = loadPage(options);
         await page.open();
@@ -106,6 +107,23 @@ function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }
             });
         }
 
+        // Earlier versions also stored an empty URL; the background then ignores the custom settings.
+        for (const storedUrl of ['', 'ftp://custom.example/']) {
+            it(`keeps the invalid stored URL "${storedUrl}" in the field and explains it while the custom settings are on`, async () => {
+                const fields = fieldsOf(await openPage({ storage: { ...STORED_SETTINGS, customUrl: storedUrl } }));
+
+                assert.equal(fields.url.value, storedUrl);
+                assert.equal(fields.status.textContent, invalidUrlMessage);
+                assert.equal(fields.status.className, 'error');
+            });
+
+            it(`does not explain the invalid stored URL "${storedUrl}" while the custom settings are off`, async () => {
+                const fields = fieldsOf(await openPage({ storage: { ...STORED_SETTINGS, useCustom: false, customUrl: storedUrl } }));
+
+                assert.equal(fields.status.textContent, '');
+            });
+        }
+
         it('enables the fields only while the checkbox is checked', async () => {
             const fields = fieldsOf(await openPage());
 
@@ -134,11 +152,54 @@ function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }
             });
         }
 
-        it('stores an empty URL without adding a scheme', async () => {
-            const { page, fields } = await saveWithUrl('');
+        // The browser writes the URL of a tab in this form; the background compares the URLs.
+        it('stores a URL whose scheme is written in capitals as the browser writes it', async () => {
+            const { page, fields } = await saveWithUrl('HTTPS://Custom.example/Start');
 
-            assert.equal(page.browser.storedValues().customUrl, '');
-            assert.equal(fields.url.value, '');
+            assert.equal(page.browser.storedValues().customUrl, 'https://custom.example/Start');
+            assert.equal(fields.url.value, 'https://custom.example/Start');
+        });
+
+        // Without a valid URL the background would silently use the config file.
+        for (const url of ['', '   ', 'ftp://custom.example/', 'https://', 'https://custom example/']) {
+            it(`keeps the stored settings and explains the URL when it is "${url}"`, async () => {
+                const page = await openPage({ storage: STORED_SETTINGS });
+                const fields = fieldsOf(page);
+
+                await save(fields, { url, minutes: '5' });
+
+                assert.deepEqual(page.browser.storedValues(), STORED_SETTINGS);
+                assert.equal(fields.status.textContent, invalidUrlMessage);
+                assert.equal(fields.status.className, 'error');
+                assert.equal(fields.url.value, url);
+            });
+        }
+
+        it('explains the URL first when the URL and the wait time are not valid', async () => {
+            const page = await openPage({ storage: STORED_SETTINGS });
+            const fields = fieldsOf(page);
+
+            await save(fields, { url: '', minutes: '0' });
+
+            assert.equal(fields.status.textContent, invalidUrlMessage);
+        });
+
+        // An old invalid wait time must not keep the user from switching the custom settings off. The fields are
+        // disabled then and their values do not count, so the stored custom values stay as they are.
+        it('stores only the switch when the custom settings are switched off, also with an invalid wait time and URL', async () => {
+            const storedSettings = { ...STORED_SETTINGS, customTimeMin: 0 };
+            const page = await openPage({ storage: storedSettings });
+            const fields = fieldsOf(page);
+
+            fields.url.value = '';
+            fields.useCustom.checked = false;
+            fields.useCustom.emit('change');
+            fields.saveButton.click();
+            await settle();
+
+            assert.deepEqual(page.browser.storedValues(), { ...storedSettings, useCustom: false });
+            assert.equal(fields.status.textContent, savedMessage);
+            assert.equal(fields.status.className, '');
         });
 
         it(`shows "${savedMessage}" for two seconds after saving`, async () => {

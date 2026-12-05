@@ -17,14 +17,21 @@ public sealed class ToggleAppAutoStartUseCase(IInboundPortSettingsStore settings
 
         if (_settingsStore.Current.Settings.StartWithWindows && !isEnabledInOs)
         {
+            // Also repairs an entry that still names a moved or older program file.
             await _autoStartRepository.EnableAutoStartAsync().ConfigureAwait(false);
-            return true;
+
+            // Still off if the user switched it off in the Task Manager; the options then show it as off.
+            return await _autoStartRepository.IsAutoStartEnabledAsync().ConfigureAwait(false);
         }
 
         return isEnabledInOs;
     }
 
-    public async Task ToggleAsync(bool shouldEnable)
+    /// <returns>
+    /// Whether Windows starts eBRestarter now. After switching it on this can still be <see langword="false"/>, when
+    /// the Task Manager keeps the autostart of eBRestarter switched off.
+    /// </returns>
+    public async Task<bool> ToggleAsync(bool shouldEnable)
     {
         if (shouldEnable)
         {
@@ -36,5 +43,7 @@ public sealed class ToggleAppAutoStartUseCase(IInboundPortSettingsStore settings
         }
 
         _settingsStore.Update(config => config with { Settings = config.Settings with { StartWithWindows = shouldEnable } });
+
+        return shouldEnable && await _autoStartRepository.IsAutoStartEnabledAsync().ConfigureAwait(false);
     }
 }
