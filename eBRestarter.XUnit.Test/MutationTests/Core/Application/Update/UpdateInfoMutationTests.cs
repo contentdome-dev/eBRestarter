@@ -12,6 +12,7 @@ public sealed class UpdateInfoMutationTests
         var info = new UpdateInfo();
 
         info.IsUpdateAvailable.ShouldBeFalse();
+        info.CheckFailed.ShouldBeFalse();
         info.LatestVersion.ShouldBe(string.Empty);
         info.CurrentVersion.ShouldBe(string.Empty);
         info.DownloadUrl.ShouldBe(string.Empty);

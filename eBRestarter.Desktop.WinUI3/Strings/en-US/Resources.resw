@@ -804,13 +804,22 @@ Setup will ask you to close eBRestarter. Start the app again after the installat
     <value>Error</value>
   </data>
   <data name="Options_UpdateCheckError_Message" xml:space="preserve">
-    <value>An error occurred while checking for updates.</value>
+    <value>An error occurred while checking for updates. Please check the internet connection and try again later.</value>
   </data>
   <data name="Options_UpdateFailed_Title" xml:space="preserve">
     <value>Update failed</value>
   </data>
   <data name="Options_UpdateFailed_Message" xml:space="preserve">
     <value>The update could not be downloaded or installed.</value>
+  </data>
+  <data name="Options_UpdateNotInstalled_Title" xml:space="preserve">
+    <value>Update not installed</value>
+  </data>
+  <data name="Options_UpdateRejected_Message" xml:space="preserve">
+    <value>The update was not installed for security reasons: the release contains no validly signed setup from GitHub.</value>
+  </data>
+  <data name="Options_UpdateInstallerNotCompleted_Message" xml:space="preserve">
+    <value>Setup was cancelled or failed. The update was not installed.</value>
   </data>
   <data name="General_Yes" xml:space="preserve">
     <value>Yes</value>

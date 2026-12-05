@@ -161,7 +161,7 @@ Der Tab Restarter ist eine Begleiterweiterung für Chromium-basierte Browser (z.
 
 ![Infocenter mit Version, Update-Suche, Hardware- und Windows-Informationen](assets/infocenter.png)
 
-* **Updates:** Auf Ihren Klick sucht eBRestarter auf GitHub nach einer neuen Version. Wenn Sie zustimmen, lädt die App das Update herunter, prüft die Signatur und startet das Setup. Windows fragt dabei nach Administratorrechten. Schließen Sie eBRestarter, wenn das Setup Sie dazu auffordert, und starten Sie die App nach der Installation wieder.
+* **Updates:** Auf Ihren Klick sucht eBRestarter auf GitHub nach einer neuen Version. Wenn Sie zustimmen, lädt die App das Update herunter, prüft die Signatur und startet das Setup. Windows fragt dabei nach Administratorrechten. Schließen Sie eBRestarter, wenn das Setup Sie dazu auffordert, und starten Sie die App nach der Installation wieder. Brechen Sie das Setup ab oder schlägt es fehl, bleibt eBRestarter geöffnet und meldet, dass das Update nicht installiert wurde.
 * **Systeminformationen:** Hardware- und Windows-Angaben lassen sich kopieren, zum Beispiel für eine Supportanfrage.
 * **Browser-Downloads:** Links zu den offiziellen Download-Seiten aller unterstützten Browser.
 * **Mitwirkende und Lizenzen:** Informationen zur Entwicklung, zur Lizenz und zu den Browserlogos.
@@ -206,7 +206,7 @@ Die Surfbar, Download-Seiten und Add-on-Seiten öffnen sich im Browser. Bei alle
 | Es werden keine Punkte angezeigt. | Verbinden Sie unter „Optionen“ die eBesucher-API. Neue Werte lädt die App beim Start und danach stündlich. |
 | eBRestarter bemerkt nicht, dass Edge geschlossen wurde. | Schalten Sie in Edge den Startup-Boost aus, siehe [Einstellungen](#einstellungen). |
 | Die automatische Anmeldung lässt sich nicht ändern. | Starten Sie eBRestarter als Administrator. Geben Sie Ihr Windows-Kennwort ein, nicht die PIN. Bei einem lokalen Konto lassen Sie das Feld „Domäne“ leer. |
-| Ein Browser oder ein Update wird nicht installiert. | Möglicherweise hat die Datei keine gültige digitale Signatur. Dann löscht eBRestarter sie. Details stehen im Protokoll. |
+| Ein Browser oder ein Update wird nicht installiert. | Möglicherweise hat die Datei keine gültige digitale Signatur. Dann löscht eBRestarter sie und meldet das bei Updates. Details stehen im Protokoll. |
 | Es tritt ein anderer Fehler auf. | Die Protokolle liegen in `%LocalAppData%\Skylar\eBRestarter\logs`. Prüfen Sie sie auf persönliche Daten, bevor Sie sie weitergeben. |
 
 ## Deinstallation

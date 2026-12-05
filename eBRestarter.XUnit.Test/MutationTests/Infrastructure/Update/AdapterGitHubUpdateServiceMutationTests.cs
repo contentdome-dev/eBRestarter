@@ -1,12 +1,15 @@
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
@@ -34,6 +37,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     private readonly IOutboundPortApplicationLifetime _applicationLifetime = Substitute.For<IOutboundPortApplicationLifetime>();
     private readonly IOutboundPortHttpDownload _download = Substitute.For<IOutboundPortHttpDownload>();
     private readonly IOutboundPortFileSystem _fileSystem = Substitute.For<IOutboundPortFileSystem>();
+    private readonly FakeLogger<AdapterGitHubUpdateService> _logger = new();
     private readonly IOutboundPortOsProcessControl _processControl = Substitute.For<IOutboundPortOsProcessControl>();
     private readonly IRestClient _restClient = Substitute.For<IRestClient>();
     private readonly IOutboundPortExecutableSignatureVerifier _signatureVerifier = Substitute.For<IOutboundPortExecutableSignatureVerifier>();
@@ -84,6 +88,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
+        result.CheckFailed.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
         result.LatestVersion.ShouldBe("99.0.0");
         result.DownloadUrl.ShouldBe(SetupUrl);
@@ -91,29 +96,55 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         result.PublishedAt.ShouldBe(new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc));
     }
 
-    [Fact]
-    public async Task CheckForUpdateAsync_ShouldReportNoUpdate_WhenTheRequestFailsEvenIfContentIsPresent()
+    // No connection, a server error or a rate limit say nothing about the version: the check failed.
+    [Theory]
+    [InlineData(ResponseCode.NoConnectionToServer)]
+    [InlineData(ResponseCode.GeneralExceptionError)]
+    [InlineData(ResponseCode.HTTPTimeout)]
+    [InlineData(ResponseCode.HttpRE429)]
+    [InlineData(ResponseCode.InternalServerError)]
+    public async Task CheckForUpdateAsync_ShouldReportAFailedCheckAndWarn_WhenTheRequestFails(ResponseCode statusCode)
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.NoConnectionToServer, Content = ReleaseJson() });
+            .Returns(new ApiResponse { IsSuccess = false, StatusCode = statusCode, Content = ReleaseJson() });
 
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
+        result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
         result.LatestVersion.ShouldBeEmpty();
+        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        entry.Id.Id.ShouldBe(LogEventIds.Update.UpdateCheckFailed);
+        entry.Level.ShouldBe(LogLevel.Warning);
+    }
+
+    // GitHub answers 404 for releases/latest as long as the repository has no release.
+    [Fact]
+    public async Task CheckForUpdateAsync_ShouldReportNoUpdateWithoutAFailure_WhenTheRepositoryHasNoRelease()
+    {
+        _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.NotFound, Content = "{}" });
+
+        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+
+        result.CheckFailed.ShouldBeFalse();
+        result.IsUpdateAvailable.ShouldBeFalse();
+        result.CurrentVersion.ShouldBe(CurrentVersion);
+        _logger.Collector.Count.ShouldBe(0);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public async Task CheckForUpdateAsync_ShouldReportNoUpdate_WhenTheSuccessfulResponseHasNoContent(string? content)
+    public async Task CheckForUpdateAsync_ShouldReportAFailedCheck_WhenTheSuccessfulResponseHasNoContent(string? content)
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
 
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
+        result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
     }
@@ -136,6 +167,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
 
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
+        result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
         result.LatestVersion.ShouldBeEmpty();
@@ -161,6 +193,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeFalse();
+        result.CheckFailed.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
         result.LatestVersion.ShouldBeEmpty();
     }
@@ -258,23 +291,26 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     [InlineData("""{ "tag_name": "v99.0.0", "assets": [], "body": "x", "published_at": "2026-11-30T12:00:00Z" /* comment */ }""")]
     [InlineData("""{ "tag_name": "v99.0.0", "assets": [], "body": "x" }""")]
     [InlineData("""{ "tag_name": "v99.0.0", "assets": [], "body": "x", "published_at": "2026-11-30T12:00:00Z""")]
-    public async Task CheckForUpdateAsync_ShouldReportNoUpdate_WhenTheReleaseJsonIsNotStrictlyValid(string json)
+    public async Task CheckForUpdateAsync_ShouldReportAFailedCheck_WhenTheReleaseJsonIsNotStrictlyValid(string json)
     {
         RespondWith(json);
 
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
+        result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
+        result.CurrentVersion.ShouldBe(CurrentVersion);
     }
 
     [Fact]
-    public async Task CheckForUpdateAsync_ShouldReportNoUpdate_WhenTheJsonIsNestedDeeperThanAllowed()
+    public async Task CheckForUpdateAsync_ShouldReportAFailedCheck_WhenTheJsonIsNestedDeeperThanAllowed()
     {
         string deeplyNested = new string('[', 40) + new string(']', 40);
         RespondWith($$"""{ "tag_name": "v99.0.0", "assets": [], "body": "x", "published_at": "2026-11-30T12:00:00Z", "extra": {{deeplyNested}} }""");
 
         var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
+        result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
     }
 
@@ -287,20 +323,23 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task DownloadAndInstallAsync_ShouldDoNothing_WhenTheDownloadUrlIsMissing(string downloadUrl)
+    public async Task DownloadAndInstallAsync_ShouldRejectTheDownload_WhenTheDownloadUrlIsMissing(string downloadUrl)
     {
-        await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
 
+        outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
+        _logger.Collector.GetSnapshot().ShouldHaveSingleItem().Id.Id.ShouldBe(LogEventIds.Update.UpdateDownloadUrlMissing);
         await _download.DidNotReceiveWithAnyArgs().DownloadFileAsync(default!, default!, default!, default);
         _fileSystem.DidNotReceiveWithAnyArgs().CreateDirectory(default!);
     }
 
     [Theory]
     [MemberData(nameof(RejectedDownloadUrls))]
-    public async Task DownloadAndInstallAsync_ShouldRefuseTheDownload_WhenTheUrlIsNotAnApprovedHttpsGitHubUrl(string downloadUrl)
+    public async Task DownloadAndInstallAsync_ShouldRejectTheDownload_WhenTheUrlIsNotAnApprovedHttpsGitHubUrl(string downloadUrl)
     {
-        await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
 
+        outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
         await _download.DidNotReceiveWithAnyArgs().DownloadFileAsync(default!, default!, default!, default);
         await _processControl.DidNotReceiveWithAnyArgs().StartExecutableAsync(default!);
         _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
@@ -329,10 +368,13 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     }
 
     [Fact]
-    public async Task DownloadAndInstallAsync_ShouldStartTheVerifiedInstallerAndExit_WhenTheSignatureIsTrusted()
+    public async Task DownloadAndInstallAsync_ShouldStartTheVerifiedInstallerAndExit_WhenSetupSucceeds()
     {
-        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(0);
 
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        outcome.ShouldBe(UpdateInstallOutcome.Installed);
         string downloadedFile = DownloadedFile();
         _signatureVerifier.Received(1).IsTrustedPublisher(downloadedFile);
         await _processControl.Received(1).StartExecutableAsync(downloadedFile);
@@ -340,13 +382,34 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _fileSystem.DidNotReceiveWithAnyArgs().DeleteFile(default!);
     }
 
+    // Inno Setup ends with 2 when the installation is cancelled before it starts and with 5 when it is cancelled
+    // while it runs; null means that Setup did not start at all.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(-1)]
+    [InlineData(null)]
+    public async Task DownloadAndInstallAsync_ShouldKeepTheAppOpenAndWarn_WhenSetupDoesNotComplete(int? exitCode)
+    {
+        _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(exitCode);
+
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+
+        outcome.ShouldBe(UpdateInstallOutcome.InstallerNotCompleted);
+        _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
+        var warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Warning).ShouldHaveSingleItem();
+        warning.Id.Id.ShouldBe(LogEventIds.Update.UpdateInstallerNotCompleted);
+    }
+
     [Fact]
     public async Task DownloadAndInstallAsync_ShouldDeleteTheFileAndNotStartIt_WhenTheSignatureIsNotTrusted()
     {
         _signatureVerifier.IsTrustedPublisher(Arg.Any<string>()).Returns(false);
 
-        await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
+        outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
         _fileSystem.Received(1).DeleteFile(DownloadedFile());
         await _processControl.DidNotReceiveWithAnyArgs().StartExecutableAsync(default!);
         _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
@@ -394,7 +457,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _applicationLifetime,
         _fileSystem,
         _download,
-        new FakeLogger<AdapterGitHubUpdateService>(),
+        _logger,
         _processControl,
         _restClient,
         _signatureVerifier);

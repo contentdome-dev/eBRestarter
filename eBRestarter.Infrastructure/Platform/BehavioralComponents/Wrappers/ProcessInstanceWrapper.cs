@@ -16,6 +16,8 @@ public sealed class ProcessInstanceWrapper(
 
     public int Id => _process.Id;
 
+    public int ExitCode => _process.ExitCode;
+
     public bool HasExited => _process.HasExited;
 
     public string ProcessName => _process.ProcessName;

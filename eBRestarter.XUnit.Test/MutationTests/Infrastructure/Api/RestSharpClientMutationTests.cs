@@ -238,7 +238,8 @@ public sealed class RestSharpClientMutationTests
     [InlineData(HttpStatusCode.TooManyRequests, ResponseCode.HttpRE429)]
     [InlineData(HttpStatusCode.RequestTimeout, ResponseCode.HTTPTimeout)]
     [InlineData(HttpStatusCode.GatewayTimeout, ResponseCode.HTTPTimeout)]
-    [InlineData(HttpStatusCode.NotFound, ResponseCode.NoConnectionToServer)]
+    [InlineData(HttpStatusCode.NotFound, ResponseCode.NotFound)]
+    [InlineData(HttpStatusCode.Forbidden, ResponseCode.NoConnectionToServer)]
     public async Task ExecuteGetAsync_ShouldMapTheHttpStatusOfAFailedResponse(HttpStatusCode statusCode, ResponseCode expectedCode)
     {
         UseHandler(RecordingHttpMessageHandler.Returning(statusCode, "failure"));

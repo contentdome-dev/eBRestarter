@@ -62,6 +62,7 @@ public static class LogEventIds
         public const int UpdateDownloadUrlMissing = 4002;
         public const int UpdateDownloaded = 4003;
         public const int UpdatePayloadTooLarge = 4004;
+        public const int UpdateInstallerNotCompleted = 4005;
         public const int BrowserInstallerCleanupFailed = 4010;
     }
 

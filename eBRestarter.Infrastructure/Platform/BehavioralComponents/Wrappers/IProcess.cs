@@ -20,6 +20,9 @@ public interface IProcess : IDisposable
     /// <summary>Throws <see cref="InvalidOperationException"/> if no process is associated with this object.</summary>
     bool HasExited { get; }
 
+    /// <summary>Throws <see cref="InvalidOperationException"/> if the process has not exited yet.</summary>
+    int ExitCode { get; }
+
     /// <summary>
     /// Sends a close message to the main window; <see langword="false"/> if the process has no main window or
     /// the message could not be sent.

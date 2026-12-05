@@ -9,6 +9,7 @@ using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Update.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
@@ -96,18 +97,24 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
 
         var response = await _restClientUseCase.ExecuteGetAsync(request, cancellationToken).ConfigureAwait(false);
 
+        // GitHub answers 404 as long as the repository has no release: then there is simply no update.
+        if (response.StatusCode == ResponseCode.NotFound)
+        {
+            return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
+        }
+
         if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
         {
             LogUpdateCheckFailed(_logger, response.StatusCode);
 
-            return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
+            return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
 
         if (response.Content.Length > MaximumUpdateJsonCharacterCount)
         {
             LogUpdatePayloadTooLarge(_logger);
 
-            return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
+            return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
 
         try
@@ -156,28 +163,28 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         {
             LogUpdateResponseParsingFailed(_logger, exception);
 
-            return new UpdateInfo { IsUpdateAvailable = false };
+            return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
     }
 
-    public Task DownloadAndInstallAsync(UpdateInfo updateInfo, CancellationToken cancellationToken = default)
+    public Task<UpdateInstallOutcome> DownloadAndInstallAsync(UpdateInfo updateInfo, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(updateInfo);
 
         return DownloadAndInstallCoreAsync(updateInfo, cancellationToken);
     }
 
-    private async Task DownloadAndInstallCoreAsync(UpdateInfo updateInfo, CancellationToken cancellationToken)
+    private async Task<UpdateInstallOutcome> DownloadAndInstallCoreAsync(UpdateInfo updateInfo, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(updateInfo.DownloadUrl))
         {
             LogUpdateDownloadUrlMissing(_logger);
-            return;
+            return UpdateInstallOutcome.DownloadRejected;
         }
 
         if (!IsApprovedDownloadUrl(updateInfo.DownloadUrl))
         {
-            return;
+            return UpdateInstallOutcome.DownloadRejected;
         }
 
         try
@@ -204,12 +211,22 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
                 LogSignatureVerificationRejected(_logger, tempFile);
                 _fileSystemPort.DeleteFile(tempFile);
 
-                return;
+                return UpdateInstallOutcome.DownloadRejected;
             }
 
-            await _processControlPort.StartExecutableAsync(tempFile).ConfigureAwait(false);
+            int? exitCode = await _processControlPort.StartExecutableAsync(tempFile).ConfigureAwait(false);
+
+            // Only a successful Setup replaces the app; after a cancelled or failed one the app stays usable.
+            if (exitCode != 0)
+            {
+                LogInstallerNotCompleted(_logger, exitCode);
+
+                return UpdateInstallOutcome.InstallerNotCompleted;
+            }
 
             _applicationLifetimeUseCase.ExitApplication(0);
+
+            return UpdateInstallOutcome.Installed;
         }
         catch (Exception exception)
         {
@@ -266,6 +283,12 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         Level = LogLevel.Information,
         Message = "Update downloaded to: {Path}")]
     private static partial void LogUpdateDownloaded(ILogger logger, string path);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.UpdateInstallerNotCompleted,
+        Level = LogLevel.Warning,
+        Message = "Setup did not complete (exit code {ExitCode}); the application stays open.")]
+    private static partial void LogInstallerNotCompleted(ILogger logger, int? exitCode);
 
     [LoggerMessage(
         EventId = LogEventIds.Security.SignatureVerificationRejected,

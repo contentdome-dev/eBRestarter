@@ -192,25 +192,32 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
         Should.NotThrow(() => CreateSut().ShutdownComputer());
     }
 
-    [Fact]
-    public async Task StartExecutableAsync_ShouldStartTheFileThroughTheShellAndWaitForIt()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task StartExecutableAsync_ShouldStartTheFileThroughTheShell_AndReturnTheExitCodeOnceItEnds(int exitCode)
     {
         var process = CreateProcess("setup");
+        var exited = new TaskCompletionSource();
+        process.WaitForExitAsync().Returns(exited.Task);
+        process.ExitCode.Returns(exitCode);
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(process);
 
-        await CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe");
+        var running = CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe");
 
+        running.IsCompleted.ShouldBeFalse();
+        exited.SetResult();
+        (await running).ShouldBe(exitCode);
         _processWrapper.Received(1).Start(Arg.Is<ProcessStartInfo>(info => info.FileName == @"C:\Setup\setup.exe" && info.UseShellExecute));
-        await process.Received(1).WaitForExitAsync();
         process.Received(1).Dispose();
     }
 
     [Fact]
-    public async Task StartExecutableAsync_ShouldComplete_WhenTheProcessDoesNotStart()
+    public async Task StartExecutableAsync_ShouldReturnNoExitCode_WhenTheProcessDoesNotStart()
     {
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns((IProcess?)null);
 
-        await Should.NotThrowAsync(() => CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe"));
+        (await CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe")).ShouldBeNull();
     }
 
     [Fact]

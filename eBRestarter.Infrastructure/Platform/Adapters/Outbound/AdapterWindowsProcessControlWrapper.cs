@@ -220,14 +220,14 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         }
     }
 
-    public Task StartExecutableAsync(string exeFilePath)
+    public Task<int?> StartExecutableAsync(string exeFilePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(exeFilePath);
 
         return StartExecutableCoreAsync(exeFilePath);
     }
 
-    private async Task StartExecutableCoreAsync(string exeFilePath)
+    private async Task<int?> StartExecutableCoreAsync(string exeFilePath)
     {
         try
         {
@@ -250,16 +250,18 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
-                    _logger.LogDebug(LogEventIds.OperatingSystem.ProcessTerminated, "Executable was terminated: {Path}", exeFilePath);
+                    _logger.LogDebug(LogEventIds.OperatingSystem.ProcessTerminated, "Executable was terminated with exit code {ExitCode}: {Path}", process.ExitCode, exeFilePath);
                 }
+
+                return process.ExitCode;
             }
-            else
+
+            if (_logger.IsEnabled(LogLevel.Warning))
             {
-                if (_logger.IsEnabled(LogLevel.Warning))
-                {
-                    _logger.LogWarning(LogEventIds.OperatingSystem.InstallerNotStarted, "Process could not be started (received null): {Path}", exeFilePath);
-                }
+                _logger.LogWarning(LogEventIds.OperatingSystem.InstallerNotStarted, "Process could not be started (received null): {Path}", exeFilePath);
             }
+
+            return null;
         }
         catch (Exception exception)
         {

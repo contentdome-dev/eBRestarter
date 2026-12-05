@@ -218,6 +218,7 @@ public sealed partial class RestSharpClient(
         var errorCode = response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => ResponseCode.HttpRE401,
+            HttpStatusCode.NotFound => ResponseCode.NotFound,
             HttpStatusCode.TooManyRequests => ResponseCode.HttpRE429,
             HttpStatusCode.InternalServerError => ResponseCode.InternalServerError,
             HttpStatusCode.RequestTimeout => ResponseCode.HTTPTimeout,

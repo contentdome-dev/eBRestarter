@@ -5,6 +5,7 @@ using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Update.Ports.Outbound;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
@@ -119,6 +120,24 @@ public sealed class ViewModelUpdateCheckMutationTests
     }
 
     [Fact]
+    public async Task CheckForUpdates_ShouldShowAnErrorAndKeepTheEarlierResult_WhenTheCheckReportsAFailure()
+    {
+        _updatePort.CheckForUpdateAsync().Returns(NewerVersion, new UpdateInfo { CheckFailed = true });
+        var sut = Create();
+        await sut.CheckForUpdatesCommand.ExecuteAsync(null);
+        string earlierMessage = sut.UpdateMessage;
+
+        await sut.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Options_UpdateError_Title", "Options_UpdateCheckError_Message", DialogIcon.Error);
+        await _dialogService.DidNotReceive().ShowMessageAsync("Options_UpdateNoUpdate_Title", Arg.Any<string>(), Arg.Any<DialogIcon>());
+        await _dialogService.Received(1).ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>());
+        sut.IsUpdateAvailable.ShouldBeTrue();
+        sut.UpdateMessage.ShouldBe(earlierMessage);
+        sut.IsCheckingForUpdates.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task CheckForUpdates_ShouldBlockAnotherCheck_WhileItRuns()
     {
         var pendingCheck = new TaskCompletionSource<UpdateInfo>();
@@ -154,6 +173,48 @@ public sealed class ViewModelUpdateCheckMutationTests
         await _updatePort.Received(1).DownloadAndInstallAsync(NewerVersion);
         sut.IsCheckingForUpdates.ShouldBeFalse();
         await _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
+    }
+
+    [Theory]
+    [InlineData(UpdateInstallOutcome.DownloadRejected, "Options_UpdateRejected_Message", DialogIcon.Error)]
+    [InlineData(UpdateInstallOutcome.InstallerNotCompleted, "Options_UpdateInstallerNotCompleted_Message", DialogIcon.Warning)]
+    public async Task PerformUpdate_ShouldExplainWhyTheUpdateWasNotInstalled(UpdateInstallOutcome outcome, string expectedMessage, DialogIcon expectedIcon)
+    {
+        _updatePort.CheckForUpdateAsync().Returns(NewerVersion);
+        _updatePort.DownloadAndInstallAsync(NewerVersion).Returns(outcome);
+        var sut = Create();
+
+        await sut.PerformUpdateCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Options_UpdateNotInstalled_Title", expectedMessage, expectedIcon);
+        sut.IsCheckingForUpdates.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task PerformUpdate_ShouldReportThatTheAppIsUpToDate_WhenTheUpdateIsGoneMeanwhile()
+    {
+        _updatePort.CheckForUpdateAsync().Returns(NewerVersion, new UpdateInfo { IsUpdateAvailable = false });
+        var sut = Create();
+        await sut.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        await sut.PerformUpdateCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Options_UpdateNoUpdate_Title", "Options_UpdateNoUpdate_Message", DialogIcon.Information);
+        await _updatePort.DidNotReceiveWithAnyArgs().DownloadAndInstallAsync(default!);
+        sut.IsUpdateAvailable.ShouldBeFalse();
+        sut.UpdateMessage.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task PerformUpdate_ShouldShowTheCheckError_WhenTheCheckBeforeTheDownloadFails()
+    {
+        _updatePort.CheckForUpdateAsync().Returns(new UpdateInfo { CheckFailed = true });
+        var sut = Create();
+
+        await sut.PerformUpdateCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("Options_UpdateError_Title", "Options_UpdateCheckError_Message", DialogIcon.Error);
+        await _updatePort.DidNotReceiveWithAnyArgs().DownloadAndInstallAsync(default!);
     }
 
     [Fact]

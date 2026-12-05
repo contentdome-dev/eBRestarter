@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Core.Application.Common.Attributes;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -23,8 +24,11 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
     private const string KeyUpdateErrorTitle = "Options_UpdateError_Title";
     private const string KeyUpdateFailedMessage = "Options_UpdateFailed_Message";
     private const string KeyUpdateFailedTitle = "Options_UpdateFailed_Title";
+    private const string KeyUpdateInstallerNotCompletedMessage = "Options_UpdateInstallerNotCompleted_Message";
     private const string KeyUpdateNoUpdateMessage = "Options_UpdateNoUpdate_Message";
     private const string KeyUpdateNoUpdateTitle = "Options_UpdateNoUpdate_Title";
+    private const string KeyUpdateNotInstalledTitle = "Options_UpdateNotInstalled_Title";
+    private const string KeyUpdateRejectedMessage = "Options_UpdateRejected_Message";
     private const string KeyVersionPrefix = "About_VersionPrefix";
 
     private readonly IDialogService _dialogService;
@@ -68,7 +72,12 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         {
             var response = await _manageApplicationUpdatesUseCase.CheckForUpdatesAsync();
 
-            if (response.IsUpdateAvailable)
+            if (response.CheckFailed)
+            {
+                // The check says nothing about the version, so an earlier result stays.
+                await ShowCheckErrorAsync();
+            }
+            else if (response.IsUpdateAvailable)
             {
                 IsUpdateAvailable = true;
                 UpdateMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyUpdateAvailable), response.LatestVersion);
@@ -83,23 +92,14 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
             }
             else
             {
-                IsUpdateAvailable = false;
-                UpdateMessage = string.Empty;
-
-                await _dialogService.ShowMessageAsync(
-                    _localization.RetrieveString(KeyUpdateNoUpdateTitle),
-                    _localization.RetrieveString(KeyUpdateNoUpdateMessage),
-                    DialogIcon.Information);
+                await ShowUpToDateAsync();
             }
         }
         catch (Exception exception)
         {
             _logger.LogError(LogEventIds.Update.UpdateCheckFailed, exception, "Checking for application updates failed.");
 
-            await _dialogService.ShowMessageAsync(
-                _localization.RetrieveString(KeyUpdateErrorTitle),
-                _localization.RetrieveString(KeyUpdateCheckErrorMessage),
-                DialogIcon.Error);
+            await ShowCheckErrorAsync();
         }
         finally
         {
@@ -119,7 +119,9 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
 
         try
         {
-            await _manageApplicationUpdatesUseCase.PerformUpdateAsync();
+            var outcome = await _manageApplicationUpdatesUseCase.PerformUpdateAsync();
+
+            await ReportInstallOutcomeAsync(outcome);
         }
         catch (Exception exception)
         {
@@ -134,5 +136,37 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         {
             IsCheckingForUpdates = false;
         }
+    }
+
+    // After a successful installation the app exits, so there is nothing to report.
+    private Task ReportInstallOutcomeAsync(UpdateInstallOutcome outcome) => outcome switch
+    {
+        UpdateInstallOutcome.NoUpdateAvailable => ShowUpToDateAsync(),
+        UpdateInstallOutcome.CheckFailed => ShowCheckErrorAsync(),
+        UpdateInstallOutcome.DownloadRejected => _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
+            _localization.RetrieveString(KeyUpdateRejectedMessage),
+            DialogIcon.Error),
+        UpdateInstallOutcome.InstallerNotCompleted => _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
+            _localization.RetrieveString(KeyUpdateInstallerNotCompletedMessage),
+            DialogIcon.Warning),
+        _ => Task.CompletedTask,
+    };
+
+    private Task ShowCheckErrorAsync() => _dialogService.ShowMessageAsync(
+        _localization.RetrieveString(KeyUpdateErrorTitle),
+        _localization.RetrieveString(KeyUpdateCheckErrorMessage),
+        DialogIcon.Error);
+
+    private Task ShowUpToDateAsync()
+    {
+        IsUpdateAvailable = false;
+        UpdateMessage = string.Empty;
+
+        return _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(KeyUpdateNoUpdateTitle),
+            _localization.RetrieveString(KeyUpdateNoUpdateMessage),
+            DialogIcon.Information);
     }
 }

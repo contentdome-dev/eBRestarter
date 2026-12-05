@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Update.Ports.Outbound;
 
 namespace eBRestarter.Core.Application.Update.UseCases;
@@ -18,18 +19,24 @@ public sealed class ManageApplicationUpdatesUseCase(
     public async Task<CheckUpdateResponse> CheckForUpdatesAsync()
     {
         var updateInfo = await _updateService.CheckForUpdateAsync().ConfigureAwait(false);
-        return new CheckUpdateResponse(updateInfo.IsUpdateAvailable, updateInfo.LatestVersion);
+        return new CheckUpdateResponse(updateInfo.IsUpdateAvailable, updateInfo.LatestVersion, updateInfo.CheckFailed);
     }
 
-    public async Task PerformUpdateAsync()
+    /// <summary>Checks again and installs the latest release if it is newer.</summary>
+    public async Task<UpdateInstallOutcome> PerformUpdateAsync()
     {
         var updateInfo = await _updateService.CheckForUpdateAsync().ConfigureAwait(false);
-        
-        if (!updateInfo.IsUpdateAvailable)
+
+        if (updateInfo.CheckFailed)
         {
-            return;
+            return UpdateInstallOutcome.CheckFailed;
         }
 
-        await _updateService.DownloadAndInstallAsync(updateInfo).ConfigureAwait(false);
+        if (!updateInfo.IsUpdateAvailable)
+        {
+            return UpdateInstallOutcome.NoUpdateAvailable;
+        }
+
+        return await _updateService.DownloadAndInstallAsync(updateInfo).ConfigureAwait(false);
     }
 }

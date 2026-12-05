@@ -804,13 +804,22 @@ Das Setup fordert dich auf, eBRestarter zu schließen. Starte die App nach der I
     <value>Fehler</value>
   </data>
   <data name="Options_UpdateCheckError_Message" xml:space="preserve">
-    <value>Bei der Suche nach Updates ist ein Fehler aufgetreten.</value>
+    <value>Bei der Suche nach Updates ist ein Fehler aufgetreten. Bitte die Internetverbindung prüfen und später erneut versuchen.</value>
   </data>
   <data name="Options_UpdateFailed_Title" xml:space="preserve">
     <value>Update fehlgeschlagen</value>
   </data>
   <data name="Options_UpdateFailed_Message" xml:space="preserve">
     <value>Das Update konnte nicht heruntergeladen oder installiert werden.</value>
+  </data>
+  <data name="Options_UpdateNotInstalled_Title" xml:space="preserve">
+    <value>Update nicht installiert</value>
+  </data>
+  <data name="Options_UpdateRejected_Message" xml:space="preserve">
+    <value>Das Update wurde aus Sicherheitsgründen nicht installiert: Das Release enthält kein gültig signiertes Setup von GitHub.</value>
+  </data>
+  <data name="Options_UpdateInstallerNotCompleted_Message" xml:space="preserve">
+    <value>Das Setup wurde abgebrochen oder ist fehlgeschlagen. Das Update wurde nicht installiert.</value>
   </data>
   <data name="General_Yes" xml:space="preserve">
     <value>Ja</value>
