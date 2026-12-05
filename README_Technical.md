@@ -392,7 +392,7 @@ The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutati
 
 #### Tests of the Tab Restarter extension
 
-The browser extension has its own tests in `eBRestarter.TabRestarterExtension/tests/`. They run the unchanged scripts with Node.js (22.18, or 24.11 and later) in an isolated context with fakes for the browser API (`chrome.*`), `fetch`, timers and the DOM. They also check the manifest: every file it names exists with exactly this spelling, no web page may read the extension's files, and there is no script that the browser does not load. Mutation testing uses [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/):
+The browser extension has its own tests in `eBRestarter.TabRestarterExtension/tests/`. They run the unchanged scripts with Node.js (22.18, or 24.11 and later) in an isolated context with fakes for the browser API (`chrome.*`), `fetch`, timers and the DOM. They also check the manifest: every file it names exists with exactly this spelling, no web page may read the extension's files, there is no script that the browser does not load, and Chrome (`service_worker`) and Firefox (`scripts`, from Firefox 121) start the same background script. Mutation testing uses [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/):
 
 ```powershell
 cd eBRestarter.TabRestarterExtension

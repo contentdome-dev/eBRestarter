@@ -19,14 +19,24 @@ describe('manifest', () => {
             ...Object.values(manifest.action.default_icon),
             manifest.action.default_popup,
             manifest.background.service_worker,
+            ...manifest.background.scripts,
             ...popupScripts,
         ];
 
         assert.deepEqual(namedFiles.filter((file) => !extensionFileExists(file)), []);
     });
 
+    // Chrome runs background.service_worker and, from Chrome 121, ignores background.scripts. Firefox supports no
+    // service worker for extensions and runs background.scripts; from Firefox 121 it does so although
+    // service_worker is present as well.
+    it('starts the same background script in Chrome and in Firefox', () => {
+        assert.equal(manifest.background.service_worker, 'background.js');
+        assert.deepEqual(manifest.background.scripts, [manifest.background.service_worker]);
+        assert.ok(Number.parseFloat(manifest.browser_specific_settings.gecko.strict_min_version) >= 121);
+    });
+
     it('contains no script that the browser does not load', () => {
-        const loadedScripts = [manifest.background.service_worker, ...popupScripts];
+        const loadedScripts = [manifest.background.service_worker, ...manifest.background.scripts, ...popupScripts];
 
         const unusedScripts = listExtensionFiles().filter((file) => file.endsWith('.js') && !loadedScripts.includes(file));
 
