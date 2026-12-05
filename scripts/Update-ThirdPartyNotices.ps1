@@ -212,7 +212,7 @@ if (-not $buildProperties.NuGetPackageRoot) {
     throw 'The packages are not restored yet. Build the app first.'
 }
 
-$lock = Get-Content $lockFile -Raw | ConvertFrom-Json
+$lock = Get-Content -LiteralPath $lockFile -Raw | ConvertFrom-Json
 $packages = @(
     [pscustomobject]@{
         Id = 'Microsoft.NETCore.App.Runtime.win-x64'
@@ -271,7 +271,7 @@ foreach ($component in $components) {
                     Package = $package.Id
                     Name = $file.Name
                     Path = $file.FullName
-                    Hash = (Get-FileHash $file.FullName).Hash
+                    Hash = (Get-FileHash -LiteralPath $file.FullName).Hash
                 }
             }
         }
