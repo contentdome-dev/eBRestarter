@@ -1,3 +1,6 @@
+// Längste Wartezeit: 2^31 - 1 Millisekunden (rund 24,8 Tage), so viel fasst auch WARTEZEIT_MS der App
+const MAX_WAIT_MINUTES = 35791;
+
 // --- DICTIONARY ---
 const dict = {
     "DE": {
@@ -12,7 +15,8 @@ const dict = {
         urlLabel: "Ziel-URL:",
         timeLabel: "Wartezeit (Minuten):",
         saveBtn: "Einstellungen Speichern",
-        savedMsg: "Gespeichert!"
+        savedMsg: "Gespeichert!",
+        invalidTimeMsg: `Wartezeit: 1 bis ${MAX_WAIT_MINUTES} ganze Minuten`
     },
     "EN": {
         title: "Tab Restarter",
@@ -26,19 +30,25 @@ const dict = {
         urlLabel: "Target URL:",
         timeLabel: "Wait time (minutes):",
         saveBtn: "Save Settings",
-        savedMsg: "Saved!"
+        savedMsg: "Saved!",
+        invalidTimeMsg: `Wait time: 1 to ${MAX_WAIT_MINUTES} whole minutes`
     }
 };
 
 let currentLang = "DE"; // Aktuelle Anzeigesprache
 let configLang = "DE";  // Die Sprache, die in der config.json steht
 
+// Nur Sprachen mit Übersetzung zählen; hasOwn, damit geerbte Namen wie "constructor" nicht als Sprache gelten
+function isKnownLanguage(lang) {
+    return Object.hasOwn(dict, lang);
+}
+
 // Funktion zum Anwenden der Sprache auf das HTML
 function applyLanguage() {
     const elements = document.querySelectorAll('[data-i18n]');
     elements.forEach(el => {
         const key = el.dataset.i18n;
-        if (dict[currentLang]?.[key]) {
+        if (dict[currentLang][key]) {
             el.innerHTML = dict[currentLang][key];
         }
     });
@@ -49,7 +59,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const response = await fetch(chrome.runtime.getURL('tab_restarter_config.json'));
         const config = await response.json();
-        if (config.LANGUAGE && dict[config.LANGUAGE]) {
+        if (isKnownLanguage(config.LANGUAGE)) {
             configLang = config.LANGUAGE;
         }
     } catch (error) {
@@ -59,8 +69,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 2. GESPEICHERTE EINSTELLUNGEN LADEN
     const data = await chrome.storage.local.get(['selectedLang', 'isActive', 'useCustom', 'customUrl', 'customTimeMin']);
 
-    // Sprache einstellen (Wenn nichts gewählt ist, nimm "AUTO")
-    const userLangChoice = data.selectedLang || "AUTO";
+    // Sprache einstellen (Wenn nichts oder eine unbekannte Sprache gespeichert ist, nimm "AUTO")
+    const userLangChoice = isKnownLanguage(data.selectedLang) ? data.selectedLang : "AUTO";
     document.getElementById('languageSelect').value = userLangChoice;
 
     if (userLangChoice === "AUTO") {
@@ -129,11 +139,37 @@ function toggleFields() {
     area.style.pointerEvents = isChecked ? "auto" : "none";
 }
 
+// Wartezeit aus dem Feld: nur ganze Minuten von 1 bis MAX_WAIT_MINUTES, sonst null (ein leeres Feld ergibt 0)
+function parseWaitTime(text) {
+    const minutes = Number(text);
+    return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_WAIT_MINUTES ? minutes : null;
+}
+
+let statusTimer; // Blendet die Erfolgsmeldung wieder aus
+
+// Erfolg verschwindet nach 2 Sekunden, ein Fehler bleibt bis zum nächsten Speichern stehen.
+// Der Timer einer älteren Meldung darf eine neuere nicht löschen.
+function showStatus(text, isError) {
+    const status = document.getElementById('status');
+    clearTimeout(statusTimer);
+    status.textContent = text;
+    status.className = isError ? "error" : "";
+    if (!isError) {
+        statusTimer = setTimeout(() => status.textContent = "", 2000);
+    }
+}
+
 // Speichern
 document.getElementById('saveBtn').addEventListener('click', () => {
     const useCustom = document.getElementById('useCustom').checked;
     let customUrl = document.getElementById('zielUrl').value.trim();
-    const customTimeMin = Number.parseInt(document.getElementById('wartezeitMin').value, 10);
+    const customTimeMin = parseWaitTime(document.getElementById('wartezeitMin').value);
+
+    // Ungültige Wartezeit nicht speichern: Der Hintergrund würde die eigenen Werte sonst stillschweigend ignorieren
+    if (customTimeMin === null) {
+        showStatus(dict[currentLang].invalidTimeMsg, true);
+        return;
+    }
 
     if (customUrl && !customUrl.startsWith('http://') && !customUrl.startsWith('https://')) {
         customUrl = 'https://' + customUrl;
@@ -141,8 +177,6 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     }
 
     chrome.storage.local.set({ useCustom, customUrl, customTimeMin }, () => {
-        const status = document.getElementById('status');
-        status.textContent = dict[currentLang].savedMsg;
-        setTimeout(() => status.textContent = "", 2000);
+        showStatus(dict[currentLang].savedMsg, false);
     });
 });

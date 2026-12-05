@@ -22,12 +22,15 @@ public sealed class TimeDisplayHelperMutationTests
         TimeDisplayHelper.FormatDuration(seconds).ShouldBe(expected);
     }
 
-    [Fact]
-    public void FormatDuration_ShouldDropWholeDays()
+    [Theory]
+    [InlineData(86400, "24:00:00")]
+    [InlineData(86400 + 3661, "25:01:01")]
+    [InlineData(100 * 3600 + 59, "100:00:59")]
+    public void FormatDuration_ShouldCountTheHoursOnPastADay(int seconds, string expected)
     {
         using var culture = CultureScope.Invariant();
 
-        TimeDisplayHelper.FormatDuration(86400 + 3661).ShouldBe("01:01:01");
+        TimeDisplayHelper.FormatDuration(seconds).ShouldBe(expected);
     }
 
     [Fact]
@@ -36,6 +39,24 @@ public sealed class TimeDisplayHelperMutationTests
         using var culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(new TimeSpan(2, 3, 4)).ShouldBe("02:03:04");
+    }
+
+    [Fact]
+    public void FormatDuration_ShouldShowATimeSpanOfSeveralDays()
+    {
+        using var culture = CultureScope.Invariant();
+
+        TimeDisplayHelper.FormatDuration(new TimeSpan(2, 1, 2, 3)).ShouldBe("49:02:03");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void FormatDuration_ShouldShowZero_ForATimeSpanThatIsNotPositive(int seconds)
+    {
+        using var culture = CultureScope.Invariant();
+
+        TimeDisplayHelper.FormatDuration(TimeSpan.FromSeconds(seconds)).ShouldBe("00:00:00");
     }
 
     [Theory]

@@ -136,6 +136,7 @@
 
                     <Button
                         x:Name="BtnGoToeVisitorAPI"
+                        x:Uid="Go_to_API_options_Button"
                         Padding="16,12"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"

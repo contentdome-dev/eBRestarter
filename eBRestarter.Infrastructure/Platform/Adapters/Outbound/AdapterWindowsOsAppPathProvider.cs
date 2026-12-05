@@ -15,7 +15,7 @@ public sealed class AdapterWindowsOsAppPathProvider(
     private const string BrowserProfilesFolderName = "BrowserProfiles";
     private const string ConfigFileName = "eBRestarterConfig.json";
     private const string DownloadsFolderName = "Downloads";
-    private const string LogFileName = "log.txt";
+    private const string LogFolderName = "logs";
     private const string SkylarFolderName = "Skylar";
 
 
@@ -32,7 +32,7 @@ public sealed class AdapterWindowsOsAppPathProvider(
 
     public string RetrieveDownloadsPath() => Path.Combine(_pathProvider.RetrieveUserProfileDirectory(), DownloadsFolderName);
 
-    public string RetrieveLogFilePath() => Path.Combine(RetrieveAppDataPath(), LogFileName);
+    public string RetrieveLogDirectoryPath() => Path.Combine(RetrieveAppDataPath(), LogFolderName);
 
     public string RetrieveBrowserProfilesPath() => Path.Combine(RetrieveAppDataPath(), BrowserProfilesFolderName);
 }

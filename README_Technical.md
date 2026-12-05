@@ -366,7 +366,7 @@ dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj
 
 The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutation`); filter with `--filter "Category=Unit"`.
 
-- **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on no other layer, the application depends neither on the infrastructure nor on the UI and does not use `Process`, `File`, `Directory` or `Registry`, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure. Composition tests build the DI container of the application and the infrastructure with `ValidateOnBuild` and check the dependencies of every ViewModel.
+- **Architecture tests** (`ArchitectureTests/`) check the classification rules described above and the dependency rules on the compiled assemblies: the domain depends on no other layer, the application depends neither on the infrastructure nor on the UI and does not use `Process`, `File`, `Directory` or `Registry`, ViewModels only use application services and never an outbound port (any application interface the infrastructure implements), and only the composition root of the WinUI project references the infrastructure or an outbound port. Composition tests build the DI container of the application and the infrastructure with `ValidateOnBuild` and check the dependencies of every ViewModel.
 - **License tests** (`ArchitectureTests/LicenseNoticeTests.cs`) check that every shipped package in the lock file and every browser logo is listed, that the license texts exist and that the copyright in the app matches `NOTICE`. They do not check the .NET version, see [After a package or .NET update](#after-a-package-or-net-update).
 - **ViewModel tests** and the tests of the other UI logic run without WinUI thanks to the presentation project; `ImmediateUiDispatcher` replaces the UI thread.
 - Tests of time-based logic use `FakeTimeProvider`, and the restarter cycle is tested with substituted phase handlers.
@@ -392,7 +392,7 @@ The tests are tagged by category (`Unit`, `Integration`, `Architecture`, `Mutati
 
 #### Tests of the Tab Restarter extension
 
-The browser extension has its own tests in `eBRestarter.TabRestarterExtension/tests/`. They run the unchanged scripts with Node.js (22.18, or 24.11 and later) in an isolated context with fakes for the browser API (`chrome.*`), `fetch`, timers and the DOM. Mutation testing uses [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/):
+The browser extension has its own tests in `eBRestarter.TabRestarterExtension/tests/`. They run the unchanged scripts with Node.js (22.18, or 24.11 and later) in an isolated context with fakes for the browser API (`chrome.*`), `fetch`, timers and the DOM. They also check the manifest: every file it names exists with exactly this spelling, no web page may read the extension's files, and there is no script that the browser does not load. Mutation testing uses [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/):
 
 ```powershell
 cd eBRestarter.TabRestarterExtension
@@ -452,7 +452,7 @@ The installer is built with Inno Setup. Its script is not part of this repositor
 - **Microsoft license terms:** Users have to accept the terms in [dotnet-library](licenses/dotnet-library), [windows-app-sdk](licenses/windows-app-sdk), [windows-sdk](licenses/windows-sdk) and [visual-cpp-redistributable](licenses/visual-cpp-redistributable) before the installation.
 - **Visual C++ runtime:** `SkiaSharp.Views.WinUI.Native.dll` needs it. Only licensed Visual Studio users may distribute `vc_redist.x64.exe`. It has to be at least as new as the MSVC version used to build the native files.
 - **Signature:** The update function only starts files with a valid signature from a certificate that Windows trusts. It deletes all others. Sign the installer and attach it to the GitHub release as the only `.exe` file. Do not attach an `.msi` file, because the update function saves every download as an `.exe` file. The app is still running when Setup starts, so Setup has to ask the user to close it.
-- **Tab Restarter:** Releases do not include the extension yet. The app expects it in the `TabRestarterExtension` folder next to the exe and copies it to `%AppData%` when the options are opened.
+- **Tab Restarter:** Releases do not include the extension yet. The app expects it in the `TabRestarterExtension` folder next to the exe and copies it to `%AppData%` when the options are opened. Later calls copy only new or changed files, so an app update brings its extension along; the deployed `tab_restarter_config.json` with the user's settings stays.
 
 ---
 *Disclaimer: eBRestarter is an unofficial tool and is not affiliated with eBesucher or TurboAd GmbH.*

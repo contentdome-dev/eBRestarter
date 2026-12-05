@@ -120,7 +120,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
         axis.Name.ShouldBe("Chart_YAxisPoints {0}");
         axis.NameTextSize.ShouldBe(12);
         axis.TextSize.ShouldBe(12);
-        axis.MinStep.ShouldBe(100);
+        // Hourly values below 100 still need labels above 0.
+        axis.MinStep.ShouldBe(1);
         axis.MinLimit.ShouldBe(0);
         axis.LabelsDensity.ShouldBe(1);
     }

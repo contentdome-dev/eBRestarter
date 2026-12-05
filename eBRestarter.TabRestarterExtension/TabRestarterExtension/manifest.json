@@ -18,25 +18,19 @@
     "alarms"
   ],
   "icons": {
-    "16": "icons/eBRestarter_Redirect_On_small.png",
-    "48": "icons/eBRestarter_Redirect_On_small.png",
-    "128": "icons/eBRestarter_Redirect_On_small.png"
+    "16": "Icons/eBRestarter_Redirect_On_small.png",
+    "48": "Icons/eBRestarter_Redirect_On_small.png",
+    "128": "Icons/eBRestarter_Redirect_On_small.png"
   },
   "action": {
     "default_title": "Tab Restarter Settings",
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "icons/eBRestarter_Redirect_On_small.png",
-      "32": "icons/eBRestarter_Redirect_On_small.png"
+      "16": "Icons/eBRestarter_Redirect_On_small.png",
+      "32": "Icons/eBRestarter_Redirect_On_small.png"
     }
   },
   "background": {
     "service_worker": "background.js"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [ "tab_restarter_config.json" ],
-      "matches": [ "<all_urls>" ]
-    }
-  ]
+  }
 }

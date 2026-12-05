@@ -20,8 +20,8 @@ public sealed class DialogIconHelperMutationTests
         { DialogIcon.Information, "\uE946", 0xFF6495ED },
         { DialogIcon.Success, "\uE73E", 0xFF32CD32 },
         { DialogIcon.Question, "\uE9CE", null },
-        // The warning shows the same glyph as the question, in orange.
-        { DialogIcon.Warning, "\uE9CE", 0xFFFFA500 },
+        // Warning triangle; before, warnings showed the question mark.
+        { DialogIcon.Warning, "\uE7BA", 0xFFFFA500 },
         { (DialogIcon)99, "", null },
     };
 

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createFakeBrowser, EXTENSION_ORIGIN } = require('./fake-browser');
-const { createDocument, createDocumentFromHtml } = require('./fake-document');
+const { createDocumentFromHtml } = require('./fake-document');
 const { FakeClock } = require('./fake-clock');
 const { settle } = require('./settle');
 
@@ -14,20 +14,36 @@ const CONFIG_FILE_NAME = 'tab_restarter_config.json';
 /** The config file that the tests use unless they pass their own. */
 const TEST_CONFIG = Object.freeze({ LANGUAGE: 'EN', ZIEL_URL: 'https://target.example/', WARTEZEIT_MS: 300_000 });
 
-/** options.js has no HTML page in the extension; these are the elements it looks up. */
-const OPTIONS_PAGE_ELEMENTS = Object.freeze([
-    { tagName: 'input', id: 'useCustom', type: 'checkbox' },
-    { tagName: 'div', id: 'settingsArea', style: 'opacity: 0.5; pointer-events: none;' },
-    { tagName: 'input', id: 'zielUrl', type: 'text' },
-    { tagName: 'input', id: 'wartezeitMin', type: 'number' },
-    { tagName: 'button', id: 'saveBtn' },
-    { tagName: 'div', id: 'status' },
-]);
-
 const silentConsole = Object.freeze({ log() {}, debug() {}, info() {}, warn() {}, error() {} });
 
 function readExtensionFile(fileName) {
     return fs.readFileSync(path.join(EXTENSION_DIRECTORY, fileName), 'utf8');
+}
+
+/**
+ * Whether the extension contains the file with exactly this spelling. Windows ignores the case of file
+ * names, but a packed extension and other systems do not, so each folder and file name has to match.
+ * @param {string} relativePath Path from the extension folder, with forward slashes.
+ */
+function extensionFileExists(relativePath) {
+    const names = relativePath.split('/').filter((name) => name !== '');
+    let directory = EXTENSION_DIRECTORY;
+    for (const [index, name] of names.entries()) {
+        const entry = fs.readdirSync(directory, { withFileTypes: true }).find((candidate) => candidate.name === name);
+        const isFileName = index === names.length - 1;
+        if (entry === undefined || (isFileName ? !entry.isFile() : !entry.isDirectory())) {
+            return false;
+        }
+        directory = path.join(directory, name);
+    }
+    return names.length > 0;
+}
+
+/** The files of the extension, as paths from the extension folder with forward slashes. */
+function listExtensionFiles() {
+    return fs.readdirSync(EXTENSION_DIRECTORY, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.relative(EXTENSION_DIRECTORY, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 }
 
 /**
@@ -70,7 +86,7 @@ function runExtensionScript(fileName, globals) {
 
 function createEnvironment({ storage, tabs, alarms, config = TEST_CONFIG } = {}) {
     const clock = new FakeClock();
-    const browser = createFakeBrowser({ clock, storage, tabs, alarms });
+    const browser = createFakeBrowser({ clock, extensionFileExists, storage, tabs, alarms });
     const globals = {
         chrome: browser.chrome,
         fetch: createFakeFetch(config),
@@ -117,15 +133,4 @@ function loadPopup(options) {
     return { clock, browser, document, open: () => fireDomContentLoaded(document) };
 }
 
-/**
- * Loads options.js into the form elements it expects. open() works as for loadPopup().
- * @param {EnvironmentOptions} [options]
- */
-function loadOptionsPage(options) {
-    const { clock, browser, globals } = createEnvironment(options);
-    const document = createDocument(OPTIONS_PAGE_ELEMENTS);
-    runExtensionScript('options.js', { ...globals, document });
-    return { clock, browser, document, open: () => fireDomContentLoaded(document) };
-}
-
-module.exports = { loadOptionsPage, loadPopup, readExtensionFile, startBackground, TEST_CONFIG };
+module.exports = { extensionFileExists, listExtensionFiles, loadPopup, readExtensionFile, startBackground, TEST_CONFIG };

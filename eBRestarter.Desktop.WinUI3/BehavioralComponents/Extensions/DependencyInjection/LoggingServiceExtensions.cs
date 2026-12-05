@@ -8,22 +8,21 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
 
+using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
+
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 
 public static class LoggingServiceExtensions
 {
-    private const string AppFolderName = "eBRestarter";
     private const int DefaultRetainedFileCount = 7;
     private const long DefaultFileSizeLimitBytes = 10L * 1024 * 1024;
     private const string LogFileNameTemplate = "ebrestarter-.log";
-    private const string LogFolderName = "logs";
 
     private const string MinimumLevelConfigurationKey = "Logging:MinimumLevel";
 
     private const string OutputTemplate =
         "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] ({SourceContext}) {Message:lj}{NewLine}{Properties:j}{NewLine}{Exception}";
-
-    private const string SkylarFolderName = "Skylar";
 
     public static IServiceCollection AddApplicationLogging(
         this IServiceCollection services,
@@ -32,14 +31,15 @@ public static class LoggingServiceExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var logDirectory = ResolveLogDirectory();
+        // Logging starts before the service provider exists, so the path adapters are created here directly.
+        var logDirectory = new AdapterWindowsOsAppPathProvider(new AdapterWindowsAppPathProvider()).RetrieveLogDirectoryPath();
         Directory.CreateDirectory(logDirectory);
 
         var logFilePath = Path.Combine(logDirectory, LogFileNameTemplate);
-        var minimumLevel = ResolveMinimumLevel(configuration);
+        var minimumLevel = LogLevelHelper.ParseMinimumLevel(configuration[MinimumLevelConfigurationKey]);
 
         var serilogLogger = new LoggerConfiguration()
-            .MinimumLevel.Is(minimumLevel)
+            .MinimumLevel.Is(ToSerilogLevel(minimumLevel))
             .Enrich.FromLogContext()
             .WriteTo.File(
                 path: logFilePath,
@@ -57,36 +57,19 @@ public static class LoggingServiceExtensions
             builder.AddDebug();
 
             builder.AddSerilog(serilogLogger, dispose: true);
-            builder.SetMinimumLevel(ToMicrosoftLevel(minimumLevel));
+            builder.SetMinimumLevel(minimumLevel);
         });
 
         return services;
     }
 
-    private static string ResolveLogDirectory()
+    private static LogEventLevel ToSerilogLevel(LogLevel level) => level switch
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-
-        return Path.Combine(localAppData, SkylarFolderName, AppFolderName, LogFolderName);
-    }
-
-    private static LogEventLevel ResolveMinimumLevel(IConfiguration configuration)
-    {
-        var configuredValue = configuration[MinimumLevelConfigurationKey];
-
-        return Enum.TryParse(configuredValue, ignoreCase: true, out LogEventLevel parsedLevel)
-            ? parsedLevel
-            : LogEventLevel.Information;
-    }
-
-    private static LogLevel ToMicrosoftLevel(LogEventLevel level) => level switch
-    {
-        LogEventLevel.Verbose => LogLevel.Trace,
-        LogEventLevel.Debug => LogLevel.Debug,
-        LogEventLevel.Information => LogLevel.Information,
-        LogEventLevel.Warning => LogLevel.Warning,
-        LogEventLevel.Error => LogLevel.Error,
-        LogEventLevel.Fatal => LogLevel.Critical,
-        _ => LogLevel.Information
+        LogLevel.Trace => LogEventLevel.Verbose,
+        LogLevel.Debug => LogEventLevel.Debug,
+        LogLevel.Warning => LogEventLevel.Warning,
+        LogLevel.Error => LogEventLevel.Error,
+        LogLevel.Critical => LogEventLevel.Fatal,
+        _ => LogEventLevel.Information
     };
 }

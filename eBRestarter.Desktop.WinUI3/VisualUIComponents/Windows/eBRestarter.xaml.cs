@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using System;
 using System.IO;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Core.Application.Update.UseCases;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
@@ -20,7 +20,6 @@ public sealed partial class EBRestarter : Window
     private const int NavigationFrameCacheSize = 10;
 
     private readonly IAppWindowHelper _appWindowHelper;
-    private readonly IOutboundPortAppVersionInfoProvider? _appVersionInfoService;
     private readonly IMainWindowProvider _mainWindowProvider;
     private readonly INavigationHost _navigationService;
 
@@ -28,14 +27,13 @@ public sealed partial class EBRestarter : Window
 
     public EBRestarter(
         IAppWindowHelper appWindowHelper,
-        IOutboundPortAppVersionInfoProvider appVersionInfoService,
+        ManageApplicationUpdatesUseCase manageApplicationUpdatesUseCase,
         IMainWindowProvider mainWindowProvider,
         INavigationHost navigationService)
     {
         InitializeComponent();
 
         _appWindowHelper = appWindowHelper;
-        _appVersionInfoService = appVersionInfoService;
         _mainWindowProvider = mainWindowProvider;
         _navigationService = navigationService;
 
@@ -65,7 +63,7 @@ public sealed partial class EBRestarter : Window
             presenter.Maximize();
         }
 
-        TxbVersion.Text = $"v{_appVersionInfoService?.RetrieveAppVersion()}";
+        TxbVersion.Text = $"v{manageApplicationUpdatesUseCase.CurrentVersion}";
     }
 
     private void AppTitleBar_BackRequested(TitleBar sender, object eventArgs)

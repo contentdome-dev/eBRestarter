@@ -8,19 +8,18 @@ namespace eBRestarter.Presentation.BehavioralComponents.Helpers;
 public static class TimeDisplayHelper
 {
     private const string DefaultTimeFormat = "00:00:00";
+    private const string DurationFormat = "{0:00}:{1:00}:{2:00}";
     private const string FullHourFormat = "{0:00}:00";
-    private const string TimeSpanFormatPattern = @"hh\:mm\:ss";
 
     /// <summary>
-    /// Shows a number of seconds or a <see cref="TimeSpan"/> as hh:mm:ss; whole days are not shown. Negative seconds
-    /// and other values show 00:00:00.
+    /// Shows a number of seconds or a <see cref="TimeSpan"/> as hours:minutes:seconds. The hours go on past a day,
+    /// so 25 hours show 25:00:00. Negative durations and other values show 00:00:00.
     /// </summary>
     public static string FormatDuration(object? value)
     {
         if (value is int seconds)
         {
-            TimeSpan time = TimeSpan.FromSeconds(Math.Max(seconds, 0));
-            return FormatTimeSpan(time);
+            return FormatTimeSpan(TimeSpan.FromSeconds(seconds));
         }
 
         if (value is TimeSpan timeSpan)
@@ -38,6 +37,10 @@ public static class TimeDisplayHelper
 
     private static string FormatTimeSpan(TimeSpan time)
     {
-        return time.ToString(TimeSpanFormatPattern);
+        // A negative duration counts as none.
+        TimeSpan duration = TimeSpan.FromTicks(Math.Max(time.Ticks, 0));
+
+        long totalHours = (long)duration.TotalHours;
+        return string.Format(CultureInfo.InvariantCulture, DurationFormat, totalHours, duration.Minutes, duration.Seconds);
     }
 }

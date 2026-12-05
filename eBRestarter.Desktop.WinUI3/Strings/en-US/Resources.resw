@@ -1267,4 +1267,28 @@ Do you want to restart now?</value>
   <data name="Startup_SchedulerError_Message" xml:space="preserve">
     <value>The scheduled PC restart is not available, so the PC will not restart automatically. See the log for details.</value>
   </data>
+  <data name="Options_RestartTimeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Restart time</value>
+  </data>
+  <data name="Infocenter_CopyHardware.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copy hardware details</value>
+  </data>
+  <data name="Infocenter_CopyWindows.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copy Windows details</value>
+  </data>
+  <data name="Dashlet_RuntimeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Browser runtime</value>
+  </data>
+  <data name="Dashlet_PauseSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Pause before the restart</value>
+  </data>
+  <data name="Browser_DownloadButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Infocenter_CheckUpdatesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Go_to_API_options_Button.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Go to API options</value>
+  </data>
 </root>

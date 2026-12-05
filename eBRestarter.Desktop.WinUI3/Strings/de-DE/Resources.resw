@@ -1267,4 +1267,28 @@ Möchtest du die Anwendung jetzt neu starten?</value>
   <data name="Startup_SchedulerError_Message" xml:space="preserve">
     <value>Der geplante PC-Neustart ist nicht verfügbar, der PC wird nicht automatisch neu gestartet. Details stehen im Protokoll.</value>
   </data>
+  <data name="Options_RestartTimeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Uhrzeit des Neustarts</value>
+  </data>
+  <data name="Infocenter_CopyHardware.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Hardware-Angaben kopieren</value>
+  </data>
+  <data name="Infocenter_CopyWindows.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Windows-Angaben kopieren</value>
+  </data>
+  <data name="Dashlet_RuntimeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Browserlaufzeit</value>
+  </data>
+  <data name="Dashlet_PauseSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Pause vor dem Neustart</value>
+  </data>
+  <data name="Browser_DownloadButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Herunterladen</value>
+  </data>
+  <data name="Infocenter_CheckUpdatesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nach Updates suchen</value>
+  </data>
+  <data name="Go_to_API_options_Button.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Zu den API-Optionen</value>
+  </data>
 </root>

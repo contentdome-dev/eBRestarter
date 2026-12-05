@@ -14,7 +14,7 @@ public static class DialogIconHelper
     private const string GlyphInformation = "\uE946";
     private const string GlyphQuestion = "\uE9CE";
     private const string GlyphSuccess = "\uE73E";
-    private const string GlyphWarning = "\uE9CE";
+    private const string GlyphWarning = "\uE7BA";
 
     private const uint CornflowerBlue = 0xFF6495ED;
     private const uint LimeGreen = 0xFF32CD32;

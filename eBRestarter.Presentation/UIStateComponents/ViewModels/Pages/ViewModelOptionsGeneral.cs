@@ -190,12 +190,12 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
         var (titleKey, messageKey, icon) = result switch
         {
-            AutoLogonDeactivated => (GeneralInfoKey, KeyAutoLogonDeactivated, DialogIcon.None),
-            AutoLogonActivated => (GeneralSuccessKey, KeyAutoLogonActivated, DialogIcon.None),
+            AutoLogonDeactivated => (GeneralInfoKey, KeyAutoLogonDeactivated, DialogIcon.Information),
+            AutoLogonActivated => (GeneralSuccessKey, KeyAutoLogonActivated, DialogIcon.Success),
             AutoLogonWindowsHelloBlockActive => (KeyAutoLogonWindowsHelloErrorTitle, KeyAutoLogonWindowsHelloErrorMessage, DialogIcon.Error),
             AutoLogonAdminRequired => (GeneralErrorKey, KeyAdminRequired, DialogIcon.Error),
-            AutoLogonValidationError => (GeneralErrorKey, KeyAutoLogonValidationError, DialogIcon.None),
-            AutoLogonDomainError => (GeneralErrorKey, KeyAutoLogonDomainError, DialogIcon.None),
+            AutoLogonValidationError => (GeneralErrorKey, KeyAutoLogonValidationError, DialogIcon.Error),
+            AutoLogonDomainError => (GeneralErrorKey, KeyAutoLogonDomainError, DialogIcon.Error),
             _ => (GeneralErrorKey, KeyUnexpectedErrorSeeLog, DialogIcon.Error),
         };
 

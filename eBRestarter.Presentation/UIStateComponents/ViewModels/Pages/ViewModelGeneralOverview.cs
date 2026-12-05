@@ -43,7 +43,8 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private const int InitialHourlyChartSlotCount = 24;
     private const int MidnightHour = 0;
     private const int XAxisStep = 1;
-    private const int YAxisMinStep = 100;
+    // Whole points. A larger minimum hid every label but 0 when all hourly values stayed below it.
+    private const int YAxisMinStep = 1;
     private const string DateFormatDayMonthYear = "dd.MM.yyyy";
     private const string DateFormatMonthFull = "MMMM";
     private const string DateFormatTimeHourMinute = "HH:mm";

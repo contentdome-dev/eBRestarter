@@ -26,6 +26,11 @@ class FakeClock {
         return this.#now;
     }
 
+    /** Number of timers that have neither run nor been cleared. */
+    get pendingTimers() {
+        return this.#timers.size;
+    }
+
     /**
      * Lets the pending work settle, then moves the time forward and runs the timers that fall due,
      * earliest first. The work that a timer starts settles before the next timer runs, as in the browser.

@@ -6,13 +6,15 @@ const { settle } = require('./settle');
 
 const ENABLED_FIELDS = { opacity: '1', pointerEvents: 'auto' };
 const DISABLED_FIELDS = { opacity: '0.5', pointerEvents: 'none' };
+const STORED_SETTINGS = Object.freeze({ useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 7 });
 
 /**
- * Tests of the custom settings form, which the popup and the options page share.
+ * Tests of the custom settings form of the popup.
  * @param {(options?: object) => { browser: object, clock: object, document: object, open: () => Promise<void> }} loadPage
- * @param {{ savedMessage: string }} expectations The confirmation that the page shows after saving.
+ * @param {{ savedMessage: string, invalidWaitTimeMessage: string }} expectations The confirmation that the page shows
+ * after saving, and the explanation that it shows instead when the wait time is not valid.
  */
-function describeSettingsForm(loadPage, { savedMessage }) {
+function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }) {
     async function openPage(options) {
         const page = loadPage(options);
         await page.open();
@@ -35,14 +37,25 @@ function describeSettingsForm(loadPage, { savedMessage }) {
         return { ...element.style };
     }
 
+    async function save(fields, { url, minutes }) {
+        fields.useCustom.checked = true;
+        fields.url.value = url;
+        fields.minutes.value = minutes;
+        fields.saveButton.click();
+        await settle();
+    }
+
     async function saveWithUrl(url) {
         const page = await openPage();
         const fields = fieldsOf(page);
-        fields.useCustom.checked = true;
-        fields.url.value = url;
-        fields.minutes.value = '7';
-        fields.saveButton.click();
-        await settle();
+        await save(fields, { url, minutes: '7' });
+        return { page, fields };
+    }
+
+    async function saveWithMinutes(minutes) {
+        const page = await openPage({ storage: STORED_SETTINGS });
+        const fields = fieldsOf(page);
+        await save(fields, { url: 'https://other.example/', minutes });
         return { page, fields };
     }
 
@@ -104,10 +117,60 @@ function describeSettingsForm(loadPage, { savedMessage }) {
             const { page, fields } = await saveWithUrl('https://custom.example/');
 
             assert.equal(fields.status.textContent, savedMessage);
+            assert.equal(fields.status.className, '');
             await page.clock.tick(1999);
             assert.equal(fields.status.textContent, savedMessage);
             await page.clock.tick(1);
             assert.equal(fields.status.textContent, '');
+        });
+
+        // 35791 minutes are the longest wait time that fits into 2^31 - 1 milliseconds.
+        for (const minutes of ['1', '35791']) {
+            it(`stores a wait time of ${minutes} minutes`, async () => {
+                const { page, fields } = await saveWithMinutes(minutes);
+
+                assert.equal(page.browser.storedValues().customTimeMin, Number(minutes));
+                assert.equal(fields.status.textContent, savedMessage);
+            });
+        }
+
+        for (const minutes of ['', '0', '-5', '1.5', '35792']) {
+            it(`keeps the stored settings and explains the wait time when it is "${minutes}"`, async () => {
+                const { page, fields } = await saveWithMinutes(minutes);
+
+                assert.deepEqual(page.browser.storedValues(), STORED_SETTINGS);
+                assert.equal(fields.status.textContent, invalidWaitTimeMessage);
+                assert.equal(fields.status.className, 'error');
+                assert.equal(fields.minutes.value, minutes);
+            });
+        }
+
+        it('keeps the explanation of an invalid wait time until the next save', async () => {
+            const { page, fields } = await saveWithMinutes('0');
+
+            await page.clock.tick(60_000);
+
+            assert.equal(fields.status.textContent, invalidWaitTimeMessage);
+        });
+
+        it('does not let the timer of an earlier confirmation hide the explanation', async () => {
+            const { page, fields } = await saveWithMinutes('5');
+            await page.clock.tick(1000);
+
+            await save(fields, { url: 'https://other.example/', minutes: '0' });
+            await page.clock.tick(1000);
+
+            assert.equal(fields.status.textContent, invalidWaitTimeMessage);
+        });
+
+        it(`shows "${savedMessage}" as a success after an invalid wait time was corrected`, async () => {
+            const { page, fields } = await saveWithMinutes('0');
+
+            await save(fields, { url: 'https://other.example/', minutes: '5' });
+
+            assert.deepEqual(page.browser.storedValues(), { useCustom: true, customUrl: 'https://other.example/', customTimeMin: 5 });
+            assert.equal(fields.status.textContent, savedMessage);
+            assert.equal(fields.status.className, '');
         });
     });
 }

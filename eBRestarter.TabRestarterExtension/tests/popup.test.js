@@ -30,6 +30,8 @@ const ENGLISH_LABELS = {
 };
 
 const GERMAN_CONFIG = { ...TEST_CONFIG, LANGUAGE: 'DE' };
+const GERMAN_INVALID_WAIT_TIME = 'Wartezeit: 1 bis 35791 ganze Minuten';
+const ENGLISH_INVALID_WAIT_TIME = 'Wait time: 1 to 35791 whole minutes';
 
 async function openPopup(options) {
     const popup = loadPopup(options);
@@ -83,6 +85,18 @@ describe('popup', () => {
             assert.deepEqual(labelsOf(document), ENGLISH_LABELS);
             assert.equal(document.getElementById('languageSelect').value, 'EN');
         });
+
+        // "constructor" is a name that every object inherits, so it must not count as a translated language.
+        for (const storedLanguage of ['FR', 'constructor']) {
+            it(`uses the language of the config file and fills the form when the stored language "${storedLanguage}" has no translations`, async () => {
+                const { document } = await openPopup({ config: TEST_CONFIG, storage: { selectedLang: storedLanguage } });
+
+                assert.deepEqual(labelsOf(document), ENGLISH_LABELS);
+                assert.equal(document.getElementById('languageSelect').value, 'AUTO');
+                assert.deepEqual(onOffButtonOf(document), { text: 'ON', className: 'btn-on' });
+                assert.equal(document.getElementById('wartezeitMin').value, '3');
+            });
+        }
 
         it('stores a newly chosen language and translates the popup at once', async () => {
             const { browser, document } = await openPopup({ config: TEST_CONFIG });
@@ -186,15 +200,26 @@ describe('popup', () => {
             assert.equal(document.getElementById('status').textContent, 'Gespeichert!');
         });
 
-        it('confirms in German when saving before the popup has read its settings', async () => {
-            const { document } = loadPopup({ config: TEST_CONFIG });
+        it('explains an invalid wait time in German when the popup is German', async () => {
+            const { document } = await openPopup({ config: GERMAN_CONFIG });
+
+            document.getElementById('wartezeitMin').value = '0';
+            document.getElementById('saveBtn').click();
+            await settle();
+
+            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
+        });
+
+        it('stores nothing and explains the empty wait time in German when saving before the popup has read its settings', async () => {
+            const { browser, document } = loadPopup({ config: TEST_CONFIG });
 
             document.getElementById('saveBtn').click();
             await settle();
 
-            assert.equal(document.getElementById('status').textContent, 'Gespeichert!');
+            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
+            assert.deepEqual(browser.storedValues(), {});
         });
     });
 
-    describeSettingsForm(loadPopup, { savedMessage: 'Saved!' });
+    describeSettingsForm(loadPopup, { savedMessage: 'Saved!', invalidWaitTimeMessage: ENGLISH_INVALID_WAIT_TIME });
 });

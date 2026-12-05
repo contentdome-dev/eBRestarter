@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -36,14 +38,56 @@ public sealed class AdapterWindowsApplicationLifetimeHandlerMutationTests
     }
 
     [Fact]
-    public void ExitApplication_ShouldStillEndTheProcess_WhenReleasingTheServicesFails()
+    public void ExitApplication_ShouldStillReleaseTheServicesAndEndTheProcess_WhenFlushingTheLogsFails()
     {
         _loggerFactory.When(factory => factory.Dispose()).Throw(new ObjectDisposedException("logger factory"));
 
         new AdapterWindowsApplicationLifetimeHandler(_environmentExit, _serviceProvider).ExitApplication(5);
 
+        ((IDisposable)_serviceProvider).Received(1).Dispose();
         _environmentExit.Received(1).Exit(5);
-        ((IDisposable)_serviceProvider).DidNotReceive().Dispose();
+    }
+
+    [Fact]
+    public void ExitApplication_ShouldStillEndTheProcess_WhenReleasingTheServicesFails()
+    {
+        ((IDisposable)_serviceProvider).When(provider => provider.Dispose()).Throw(new InvalidOperationException("dispose failed"));
+
+        new AdapterWindowsApplicationLifetimeHandler(_environmentExit, _serviceProvider).ExitApplication(4);
+
+        _environmentExit.Received(1).Exit(4);
+    }
+
+    [Fact]
+    public void ExitApplication_ShouldStillReleaseTheServices_WhenTheLoggerFactoryCannotBeResolved()
+    {
+        _serviceProvider.GetService(typeof(ILoggerFactory)).Throws(new ObjectDisposedException("service provider"));
+
+        new AdapterWindowsApplicationLifetimeHandler(_environmentExit, _serviceProvider).ExitApplication(6);
+
+        ((IDisposable)_serviceProvider).Received(1).Dispose();
+        _environmentExit.Received(1).Exit(6);
+    }
+
+    [Fact]
+    public void ExitApplication_ShouldWriteAFailedReleaseToTheTraceOutput()
+    {
+        _loggerFactory.When(factory => factory.Dispose()).Throw(new ObjectDisposedException("logger factory"));
+        using var listener = new RecordingTraceListener();
+        Trace.Listeners.Add(listener);
+
+        try
+        {
+            new AdapterWindowsApplicationLifetimeHandler(_environmentExit, _serviceProvider).ExitApplication(5);
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+        }
+
+        listener.Messages.ShouldContain(message =>
+            message.Contains("Releasing ILoggerFactory before the exit failed", StringComparison.Ordinal)
+            && message.Contains(nameof(ObjectDisposedException), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -76,5 +120,22 @@ public sealed class AdapterWindowsApplicationLifetimeHandlerMutationTests
 
         _environmentExit.Received(1).Exit(1);
         _serviceProvider.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    private sealed class RecordingTraceListener : TraceListener
+    {
+        private readonly ConcurrentQueue<string> _messages = new();
+
+        public IReadOnlyCollection<string> Messages => _messages;
+
+        public override void Write(string? message)
+        {
+            if (message is not null)
+            {
+                _messages.Enqueue(message);
+            }
+        }
+
+        public override void WriteLine(string? message) => Write(message);
     }
 }

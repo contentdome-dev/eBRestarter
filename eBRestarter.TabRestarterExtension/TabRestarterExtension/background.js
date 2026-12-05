@@ -1,8 +1,17 @@
 chrome.runtime.onInstalled.addListener(() => {
-    chrome.storage.local.set({ isActive: true });
+    storeDefaultSwitch();
     chrome.alarms.create("master_heartbeat", { periodInMinutes: 1 });
     checkAndCleanTabs();
 });
+
+// onInstalled kommt auch bei Updates der Erweiterung und des Browsers: Nur einschalten, wenn noch
+// nichts gespeichert ist, sonst wäre ein "AUS" des Nutzers nach jedem Update wieder "AN"
+async function storeDefaultSwitch() {
+    const result = await chrome.storage.local.get(['isActive']);
+    if (result.isActive === undefined) {
+        chrome.storage.local.set({ isActive: true });
+    }
+}
 
 chrome.runtime.onStartup.addListener(() => {
     chrome.alarms.create("master_heartbeat", { periodInMinutes: 1 });
@@ -11,8 +20,8 @@ chrome.runtime.onStartup.addListener(() => {
 
 function updateIcon(isActive) {
     const path = isActive
-        ? { "16": "icons/eBRestarter_Redirect_On_small.png", "32": "icons/eBRestarter_Redirect_On_small.png" }
-        : { "16": "icons/icon16_off.png", "32": "icons/icon32_off.png" };
+        ? { "16": "Icons/eBRestarter_Redirect_On_small.png", "32": "Icons/eBRestarter_Redirect_On_small.png" }
+        : { "16": "Icons/eBRestarter_Redirect_Off_small.png", "32": "Icons/eBRestarter_Redirect_Off_small.png" };
     chrome.action.setIcon({ path: path });
 }
 
@@ -30,7 +39,8 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
 
 async function getActiveSettings() {
     const uiData = await chrome.storage.local.get(['useCustom', 'customUrl', 'customTimeMin']);
-    if (uiData.useCustom && uiData.customUrl && uiData.customTimeMin) {
+    // Eigene Werte nur mit gültiger Wartezeit nutzen (ältere Popups speicherten auch null, 0 oder negative Werte)
+    if (uiData.useCustom && uiData.customUrl && uiData.customTimeMin > 0) {
         return {
             ZIEL_URL: uiData.customUrl,
             WARTEZEIT_MS: uiData.customTimeMin * 60000
@@ -49,14 +59,17 @@ async function getActiveSettings() {
 // =========================================================================
 // KUGELSICHERER KIOSK-MODUS & TAB-KILLER
 // =========================================================================
-let isEnforcing = false;
+// Schloss der laufenden Umleitung (null = frei). Jede Umleitung bekommt ein eigenes Schloss-Objekt,
+// damit nur sie selbst es wieder öffnen kann.
+let enforcementLock = null;
 
 async function forceSingleTabRedirect(newUrl) {
-    if (isEnforcing) return;
-    isEnforcing = true;
+    if (enforcementLock) return;
+    const lock = {};
+    enforcementLock = lock;
 
     // Failsafe: Schloss auf jeden Fall nach 5 Sekunden öffnen, falls Chrome einfriert
-    setTimeout(() => { isEnforcing = false; }, 5000);
+    lock.failsafe = setTimeout(() => releaseLock(lock), 5000);
 
     console.log(`Erzwinge Redirect auf: ${newUrl}. Schließe alle alten Tabs.`);
 
@@ -73,10 +86,7 @@ async function forceSingleTabRedirect(newUrl) {
 
         // 3. Wenn es alte Tabs gab, diese gnadenlos löschen
         if (oldTabIds.length > 0) {
-            await new Promise(resolve => chrome.tabs.remove(oldTabIds, resolve));
-            if (chrome.runtime.lastError) {
-                console.debug("Ignoriere Fehler beim Schließen alter Tabs:", chrome.runtime.lastError.message);
-            }
+            await closeTabs(oldTabIds);
 
             // 4. Doppelter Check nach 1 Sekunde! (Falls alte Tabs hängen geblieben sind)
             setTimeout(async () => {
@@ -84,22 +94,42 @@ async function forceSingleTabRedirect(newUrl) {
                 const strayTabs = checkTabs.filter(t => t.id !== newTab.id).map(t => t.id);
                 if (strayTabs.length > 0) {
                     console.log("Stray Tabs gefunden! Trete nochmal nach...");
-                    chrome.tabs.remove(strayTabs);
+                    closeTabs(strayTabs);
                 }
-                isEnforcing = false; // Reguläres Entsperren
+                releaseLock(lock); // Reguläres Entsperren
             }, 1000);
         } else {
-            isEnforcing = false;
+            releaseLock(lock);
         }
     } catch (e) {
         console.error(e);
-        isEnforcing = false;
+        releaseLock(lock);
     }
+}
+
+// Stoppt den Failsafe und öffnet das Schloss. Wird ein alter Lauf erst nach seinem Failsafe fertig,
+// gehört das Schloss womöglich schon einer neueren Umleitung und bleibt zu.
+function releaseLock(lock) {
+    clearTimeout(lock.failsafe);
+    if (enforcementLock === lock) {
+        enforcementLock = null;
+    }
+}
+
+// Schließt Tabs und ignoriert Fehler, z. B. wenn ein Tab schon zu ist. runtime.lastError gibt es nur
+// im Callback; bleibt er dort ungelesen, meldet Chrome "Unchecked runtime.lastError".
+function closeTabs(tabIds) {
+    return new Promise(resolve => chrome.tabs.remove(tabIds, () => {
+        if (chrome.runtime.lastError) {
+            console.debug("Ignoriere Fehler beim Schließen von Tabs:", chrome.runtime.lastError.message);
+        }
+        resolve();
+    }));
 }
 
 // Sucht nach unerlaubten Zweit-Tabs (z.B. beim Start oder durch Popups)
 async function checkAndCleanTabs() {
-    if (isEnforcing) return;
+    if (enforcementLock) return;
     const result = await chrome.storage.local.get(['isActive']);
     if (result.isActive === false) return;
 
@@ -174,11 +204,16 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     }
 });
 
+// Abgebrochene Navigationen sind keine Ladefehler: Der Nutzer stoppt, ein Download startet, eine neue
+// Navigation ersetzt die alte oder Firefox wechselt von http auf https. Chrome meldet net::ERR_ABORTED,
+// Firefox NS_BINDING_ABORTED (0x804B0002) als Zahl.
+const ABORTED_NAVIGATION_ERRORS = ["net::ERR_ABORTED", "Error code 2152398850"];
+
 // Echte Fehler sofort abfangen (DNS-Ausfall etc.)
 chrome.webNavigation.onErrorOccurred.addListener(async (details) => {
-    if (details.frameId === 0) {
+    if (details.frameId === 0 && !ABORTED_NAVIGATION_ERRORS.includes(details.error)) {
         const result = await chrome.storage.local.get(['isActive']);
-        if (result.isActive) {
+        if (result.isActive !== false) {
             const config = await getActiveSettings();
             if (config) {
                 console.log("Navigation Error erkannt! Bereinige sofort.");

@@ -49,7 +49,7 @@ public sealed partial class WindowsBrowserProcessService(
         {
             return _wmiQuery.Query(query, QueriedProperties)
                 .Where(process => process[CommandLineProperty] is string commandLine
-                    && commandLine.Contains(normalizedProfile, StringComparison.OrdinalIgnoreCase))
+                    && NamesProfile(commandLine, normalizedProfile))
                 .Select(process => Convert.ToInt32(process[ProcessIdProperty], CultureInfo.InvariantCulture))
                 .ToList();
         }
@@ -109,6 +109,33 @@ public sealed partial class WindowsBrowserProcessService(
             }
         }
     }
+
+    /// <summary>
+    /// True when the command line names the profile folder itself: the path has to end at a quote, a space, a path
+    /// separator or the end of the line, so the profile "…\Chrome" does not match "…\Chrome2".
+    /// </summary>
+    private static bool NamesProfile(string commandLine, string normalizedProfile)
+    {
+        int index = commandLine.IndexOf(normalizedProfile, StringComparison.OrdinalIgnoreCase);
+
+        while (index >= 0)
+        {
+            int end = index + normalizedProfile.Length;
+
+            if (end == commandLine.Length || IsEndOfPath(commandLine[end]))
+            {
+                return true;
+            }
+
+            index = commandLine.IndexOf(normalizedProfile, index + 1, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
+    }
+
+    private static bool IsEndOfPath(char character) =>
+        character is '"' or '\'' || char.IsWhiteSpace(character)
+        || character == Path.DirectorySeparatorChar || character == Path.AltDirectorySeparatorChar;
 
     private bool IsAnyProcessRunning(string processName)
     {

@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
+    xmlns:controls="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:helpers="using:eBRestarter.Presentation.BehavioralComponents.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -25,14 +26,14 @@
             <ToggleSwitch x:Uid="TS_OptionsStartWithWindows" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" />
         </toolkit:SettingsCard>
 
-        <toolkit:SettingsCard
+        <controls:InvokableSettingsCard
             x:Uid="Options_AutoLogonCard"
             Command="{x:Bind ViewModel.ConfigureAutoLogonCommand}"
             IsClickEnabled="True">
-            <toolkit:SettingsCard.HeaderIcon>
+            <controls:InvokableSettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE8D7;" />
-            </toolkit:SettingsCard.HeaderIcon>
-        </toolkit:SettingsCard>
+            </controls:InvokableSettingsCard.HeaderIcon>
+        </controls:InvokableSettingsCard>
 
         <toolkit:SettingsExpander
             x:Uid="Options_RestartCard"
@@ -69,6 +70,7 @@
                             Text="{x:Bind helpers:TimeDisplayHelper.FormatFullHour(ViewModel.ComputerRestartClockTime), Mode=OneWay}"
                             Typography.NumeralAlignment="Tabular" />
                         <Slider
+                            x:Uid="Options_RestartTimeSlider"
                             Width="220"
                             VerticalAlignment="Center"
                             Maximum="{x:Bind ViewModel.ComputerRestartClockTimeMax, Mode=OneTime}"
@@ -138,17 +140,17 @@
             </StackPanel>
         </toolkit:SettingsCard>
 
-        <toolkit:SettingsCard
+        <controls:InvokableSettingsCard
             x:Uid="Options_StorageCard"
             Command="{x:Bind ViewModel.OpenSettingsDataFolderCommand}"
             IsClickEnabled="True">
-            <toolkit:SettingsCard.HeaderIcon>
+            <controls:InvokableSettingsCard.HeaderIcon>
                 <FontIcon Glyph="&#xE8B7;" />
-            </toolkit:SettingsCard.HeaderIcon>
-            <toolkit:SettingsCard.ActionIcon>
+            </controls:InvokableSettingsCard.HeaderIcon>
+            <controls:InvokableSettingsCard.ActionIcon>
                 <FontIcon Glyph="&#xE8A7;" />
-            </toolkit:SettingsCard.ActionIcon>
-        </toolkit:SettingsCard>
+            </controls:InvokableSettingsCard.ActionIcon>
+        </controls:InvokableSettingsCard>
 
     </StackPanel>
 

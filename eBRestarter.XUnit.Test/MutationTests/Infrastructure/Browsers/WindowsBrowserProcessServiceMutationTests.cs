@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
@@ -55,6 +56,48 @@ public sealed class WindowsBrowserProcessServiceMutationTests
             (104u, $"{ChromePath} --type=gpu-process --user-data-dir=\"{Profile.ToUpperInvariant()}\""));
 
         _sut.FindProfileProcesses(Executable, Profile).ShouldBe(new[] { 101, 104 });
+    }
+
+    [Fact]
+    public void FindProfileProcesses_ShouldIgnoreProfilesWhosePathOnlyStartsWithTheProfile()
+    {
+        CommandLines(
+            (101u, $"{ChromePath} --user-data-dir=\"{Profile}2\""),
+            (102u, $"{ChromePath} --user-data-dir=\"{Profile}_Backup\" --no-first-run"),
+            (103u, $"{ChromePath} --user-data-dir=\"{Profile}\""));
+
+        _sut.FindProfileProcesses(Executable, Profile).ShouldBe(new[] { 103 });
+    }
+
+    [Theory]
+    [InlineData("--user-data-dir={0}")]
+    [InlineData("--user-data-dir={0} --no-first-run")]
+    [InlineData("--user-data-dir={0}\t--no-first-run")]
+    [InlineData("--user-data-dir='{0}'")]
+    [InlineData("--user-data-dir=\"{0}\\\"")]
+    [InlineData("--user-data-dir={0}/ --no-first-run")]
+    [InlineData("--user-data-dir=\"{0}2\" --profile-directory=\"{0}\"")]
+    public void FindProfileProcesses_ShouldFindTheProfile_WhereverItsPathEnds(string argumentsPattern)
+    {
+        CommandLines((101u, $"{ChromePath} {string.Format(CultureInfo.InvariantCulture, argumentsPattern, Profile)}"));
+
+        _sut.FindProfileProcesses(Executable, Profile).ShouldBe(new[] { 101 });
+    }
+
+    [Fact]
+    public void FindProfileProcesses_ShouldFindTheProfile_AtTheStartOfTheCommandLine()
+    {
+        CommandLines((101u, $"{Profile} --no-first-run"));
+
+        _sut.FindProfileProcesses(Executable, Profile).ShouldBe(new[] { 101 });
+    }
+
+    [Fact]
+    public void FindProfileProcesses_ShouldIgnoreAProfileThatIsOnlyPartOfALongerName_AtEveryPlaceInTheLine()
+    {
+        CommandLines((101u, $"{ChromePath} --user-data-dir=\"{Profile}2\" --log=\"{Profile}.log\""));
+
+        _sut.FindProfileProcesses(Executable, Profile).ShouldBeEmpty();
     }
 
     [Fact]

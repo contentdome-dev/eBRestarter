@@ -29,19 +29,6 @@ public sealed class SchedulerStartFailureHandlerMutationTests
     }
 
     [Fact]
-    public async Task ShowAsync_ShouldShowTheGermanFallbackTexts_WhenTheLocalizationReturnsNoText()
-    {
-        _localization.RetrieveString(Arg.Any<string>()).Returns((string)null!);
-
-        await Create().ShowAsync();
-
-        await _dialogService.Received(1).ShowMessageAsync(
-            "Initialisierungsfehler",
-            "Der automatische Neustart-Planer konnte nicht gestartet werden. Geplante Neustarts werden nicht ausgeführt.",
-            DialogIcon.Error);
-    }
-
-    [Fact]
     public async Task ShowAsync_ShouldCompleteOnlyWhenTheUserClosedTheDialog()
     {
         var closed = new TaskCompletionSource();

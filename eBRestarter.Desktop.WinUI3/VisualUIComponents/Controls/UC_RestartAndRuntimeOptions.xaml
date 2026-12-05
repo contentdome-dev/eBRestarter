@@ -48,6 +48,7 @@
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </TextBlock>
                     <Slider
+                        x:Uid="Dashlet_RuntimeSlider"
                         Maximum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMax, Mode=OneTime}"
                         Minimum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}"
                         StepFrequency="1"
@@ -81,6 +82,7 @@
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </TextBlock>
                     <Slider
+                        x:Uid="Dashlet_PauseSlider"
                         Maximum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}"
                         Minimum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}"
                         StepFrequency="1"

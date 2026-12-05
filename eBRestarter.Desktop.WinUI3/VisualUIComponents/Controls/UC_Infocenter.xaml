@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:VM="using:eBRestarter.Presentation.UIStateComponents.ViewModels.Pages"
+    xmlns:controls="using:eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
@@ -55,7 +56,7 @@
                                 Height="20"
                                 IsActive="{x:Bind UpdateCheck.IsCheckingForUpdates, Mode=OneWay}"
                                 Visibility="{x:Bind UpdateCheck.IsCheckingForUpdates, Mode=OneWay}" />
-                            <Button Command="{x:Bind UpdateCheck.CheckForUpdatesCommand}">
+                            <Button x:Uid="Infocenter_CheckUpdatesButton" Command="{x:Bind UpdateCheck.CheckForUpdatesCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon FontSize="14" Glyph="&#xE895;" />
                                     <TextBlock x:Uid="Infocenter_CheckUpdates" d:Text="Nach Updates suchen" />
@@ -74,7 +75,7 @@
                     <toolkit:SettingsExpander.HeaderIcon>
                         <FontIcon Glyph="&#xEEA1;" />
                     </toolkit:SettingsExpander.HeaderIcon>
-                    <Button Command="{x:Bind ViewModelInfocenter.CopyHardwareCommand}">
+                    <Button x:Uid="Infocenter_CopyHardware" Command="{x:Bind ViewModelInfocenter.CopyHardwareCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="14" Glyph="&#xE8C8;" />
                             <TextBlock x:Uid="Infocenter_Copy" d:Text="Kopieren" />
@@ -97,7 +98,7 @@
                     <toolkit:SettingsExpander.HeaderIcon>
                         <FontIcon Glyph="&#xE7F4;" />
                     </toolkit:SettingsExpander.HeaderIcon>
-                    <Button Command="{x:Bind ViewModelInfocenter.CopyWindowsCommand}">
+                    <Button x:Uid="Infocenter_CopyWindows" Command="{x:Bind ViewModelInfocenter.CopyWindowsCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="14" Glyph="&#xE8C8;" />
                             <TextBlock x:Uid="Infocenter_Copy" d:Text="Kopieren" />
@@ -129,66 +130,66 @@
                         <FontIcon Glyph="&#xE896;" />
                     </toolkit:SettingsExpander.HeaderIcon>
                     <toolkit:SettingsExpander.Items>
-                        <toolkit:SettingsCard
+                        <controls:InvokableSettingsCard
                             Command="{x:Bind ViewModelInfocenter.OpenSupportWebsiteCommand}"
                             CommandParameter="https://brave.com/de/download/"
                             Header="Brave"
                             IsClickEnabled="True">
-                            <toolkit:SettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.HeaderIcon>
                                 <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/fa_brave.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.ActionIcon>
+                            </controls:InvokableSettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />
-                            </toolkit:SettingsCard.ActionIcon>
-                        </toolkit:SettingsCard>
-                        <toolkit:SettingsCard
+                            </controls:InvokableSettingsCard.ActionIcon>
+                        </controls:InvokableSettingsCard>
+                        <controls:InvokableSettingsCard
                             Command="{x:Bind ViewModelInfocenter.OpenSupportWebsiteCommand}"
                             CommandParameter="https://www.google.com/chrome/"
                             Header="Chrome"
                             IsClickEnabled="True">
-                            <toolkit:SettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.HeaderIcon>
                                 <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/fa_chrome.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.ActionIcon>
+                            </controls:InvokableSettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />
-                            </toolkit:SettingsCard.ActionIcon>
-                        </toolkit:SettingsCard>
-                        <toolkit:SettingsCard
+                            </controls:InvokableSettingsCard.ActionIcon>
+                        </controls:InvokableSettingsCard>
+                        <controls:InvokableSettingsCard
                             Command="{x:Bind ViewModelInfocenter.OpenSupportWebsiteCommand}"
                             CommandParameter="https://www.microsoft.com/de-de/edge"
                             Header="Edge"
                             IsClickEnabled="True">
-                            <toolkit:SettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.HeaderIcon>
                                 <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/fa_edge.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.ActionIcon>
+                            </controls:InvokableSettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />
-                            </toolkit:SettingsCard.ActionIcon>
-                        </toolkit:SettingsCard>
-                        <toolkit:SettingsCard
+                            </controls:InvokableSettingsCard.ActionIcon>
+                        </controls:InvokableSettingsCard>
+                        <controls:InvokableSettingsCard
                             Command="{x:Bind ViewModelInfocenter.OpenSupportWebsiteCommand}"
                             CommandParameter="https://www.mozilla.org/de/firefox/new/"
                             Header="Firefox"
                             IsClickEnabled="True">
-                            <toolkit:SettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.HeaderIcon>
                                 <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/fa_firefox.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.ActionIcon>
+                            </controls:InvokableSettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />
-                            </toolkit:SettingsCard.ActionIcon>
-                        </toolkit:SettingsCard>
-                        <toolkit:SettingsCard
+                            </controls:InvokableSettingsCard.ActionIcon>
+                        </controls:InvokableSettingsCard>
+                        <controls:InvokableSettingsCard
                             Command="{x:Bind ViewModelInfocenter.OpenSupportWebsiteCommand}"
                             CommandParameter="https://vivaldi.com/download/"
                             Header="Vivaldi"
                             IsClickEnabled="True">
-                            <toolkit:SettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.HeaderIcon>
                                 <BitmapIcon ShowAsMonochrome="False" UriSource="ms-appx:///Resources/Visuals/Icons/Intersection/si_vivaldi.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.ActionIcon>
+                            </controls:InvokableSettingsCard.HeaderIcon>
+                            <controls:InvokableSettingsCard.ActionIcon>
                                 <FontIcon Glyph="&#xE8A7;" />
-                            </toolkit:SettingsCard.ActionIcon>
-                        </toolkit:SettingsCard>
+                            </controls:InvokableSettingsCard.ActionIcon>
+                        </controls:InvokableSettingsCard>
                     </toolkit:SettingsExpander.Items>
                 </toolkit:SettingsExpander>
 
@@ -197,14 +198,14 @@
                     d:Text="Über diese App"
                     Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
 
-                <toolkit:SettingsCard
+                <controls:InvokableSettingsCard
                     x:Uid="Infocenter_CreditsCard"
                     Command="{x:Bind ViewModelInfocenter.ShowAboutInfoCommand}"
                     IsClickEnabled="True">
-                    <toolkit:SettingsCard.HeaderIcon>
+                    <controls:InvokableSettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE716;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                </toolkit:SettingsCard>
+                    </controls:InvokableSettingsCard.HeaderIcon>
+                </controls:InvokableSettingsCard>
 
             </StackPanel>
 

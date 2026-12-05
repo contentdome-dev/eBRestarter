@@ -16,15 +16,16 @@ public static class AppThemeHelper
         !string.IsNullOrEmpty(savedThemeName) ? savedThemeName : DefaultThemeName;
 
     /// <summary>
-    /// Reads a theme name without regard to case; an unknown name falls back to the light theme.
+    /// Reads a theme name without regard to case. Only "Dark" selects the dark theme; every other name, also
+    /// "Default" or a number, selects the light theme, so the window, the charts and the options always agree.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="themeName"/> is empty or white space.</exception>
     public static AppTheme ParseThemeName(string themeName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeName);
 
-        return Enum.TryParse<AppTheme>(themeName, true, out var result)
-            ? result
+        return string.Equals(themeName, nameof(AppTheme.Dark), StringComparison.OrdinalIgnoreCase)
+            ? AppTheme.Dark
             : AppTheme.Light;
     }
 }

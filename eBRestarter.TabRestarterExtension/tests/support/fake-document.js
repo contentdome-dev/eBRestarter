@@ -17,7 +17,7 @@ class FakeEventTarget {
 }
 
 /**
- * The parts of an HTML element that the popup and the options script use. innerHTML and textContent
+ * The parts of an HTML element that the popup uses. innerHTML and textContent
  * share one content, and value and checked convert what is assigned, as in the DOM.
  */
 class FakeElement extends FakeEventTarget {
@@ -120,12 +120,4 @@ function createDocumentFromHtml(html) {
     return new FakeDocument(elements);
 }
 
-/**
- * Builds a document from element descriptions, for scripts without an HTML page.
- * @param {{ tagName: string, [attribute: string]: string }[]} descriptions
- */
-function createDocument(descriptions) {
-    return new FakeDocument(descriptions.map(({ tagName, ...attributes }) => new FakeElement(tagName, attributes)));
-}
-
-module.exports = { createDocument, createDocumentFromHtml, FakeElement };
+module.exports = { createDocumentFromHtml, FakeElement };

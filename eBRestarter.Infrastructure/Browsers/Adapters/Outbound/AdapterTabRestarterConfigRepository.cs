@@ -5,6 +5,7 @@ using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Browsers.Ports.Outbound;
 using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Serialization;
 
@@ -18,7 +19,6 @@ public sealed partial class AdapterTabRestarterConfigRepository(
     IOutboundPortFileSystem fileSystem,
     ILogger<AdapterTabRestarterConfigRepository> logger) : IOutboundPortTabRestarterConfigRepository
 {
-    private const string ConfigFileName = "tab_restarter_config.json";
     private const string EnglishCode = "EN";
     private const string GermanCode = "DE";
 
@@ -77,7 +77,7 @@ public sealed partial class AdapterTabRestarterConfigRepository(
         _fileSystem.WriteAllText(ConfigFilePath, JsonSerializer.Serialize(dto, TabRestarterJsonContext.Default.ExtensionConfig));
     }
 
-    private string ConfigFilePath => _fileSystem.CombinePaths(_pathProvider.RetrieveExtensionFolderPath(), ConfigFileName);
+    private string ConfigFilePath => _fileSystem.CombinePaths(_pathProvider.RetrieveExtensionFolderPath(), TabRestarterExtensionFiles.ConfigFileName);
 
     [LoggerMessage(EventId = LogEventIds.UserInterface.ExtensionConfigReadFailed, Level = LogLevel.Warning,
         Message = "The TabRestarter configuration {Path} could not be read; defaults are used.")]

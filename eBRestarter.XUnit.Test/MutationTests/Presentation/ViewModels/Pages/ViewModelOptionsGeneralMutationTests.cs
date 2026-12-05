@@ -31,6 +31,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
 {
     private readonly IAppRestarter _appRestarter = Substitute.For<IAppRestarter>();
     private readonly IOutboundPortOsAutoLogonRepository _autoLogon = Substitute.For<IOutboundPortOsAutoLogonRepository>();
+    private readonly IOutboundPortCredentialValidationProvider _credentials = Substitute.For<IOutboundPortCredentialValidationProvider>();
     private readonly IOutboundPortAutoStartRepository _autoStart = Substitute.For<IOutboundPortAutoStartRepository>();
     private readonly IDialogService _dialogService = Substitute.For<IDialogService>();
     private readonly ILanguageHandler _languageHandler = Substitute.For<ILanguageHandler>();
@@ -64,7 +65,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
             _appRestarter,
             new ConfigureAutoLogonUseCase(
                 _autoLogon,
-                Substitute.For<IOutboundPortCredentialValidationProvider>(),
+                _credentials,
                 Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>(),
                 _systemInfo,
                 _validator),
@@ -331,7 +332,74 @@ public sealed class ViewModelOptionsGeneralMutationTests
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
         _autoLogon.Received(1).DisableAutoLogon();
-        await _dialogService.Received(1).ShowMessageAsync("General_Info", "Options_AutoLogon_Deactivated", DialogIcon.None);
+        await _dialogService.Received(1).ShowMessageAsync("General_Info", "Options_AutoLogon_Deactivated", DialogIcon.Information);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldConfirmAnActivation_WithTheSuccessIcon()
+    {
+        _credentials.ValidateCredentials("Surf", "PC", "secret").Returns(true);
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
+            .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "secret")));
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        _autoLogon.Received(1).EnableAutoLogon("Surf", "PC", "secret");
+        await _dialogService.Received(1).ShowMessageAsync("General_Success", "Options_AutoLogon_Success", DialogIcon.Success);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldReportInvalidCredentials_WithTheErrorIcon()
+    {
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
+            .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "wrong")));
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        _autoLogon.DidNotReceiveWithAnyArgs().EnableAutoLogon(default!, default!, default!);
+        await _dialogService.Received(1).ShowMessageAsync("General_Error", "Options_AutoLogon_ValidationError", DialogIcon.Error);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldReportADomainError_WithTheErrorIcon()
+    {
+        _credentials.ValidateCredentials(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ => throw new InvalidOperationException("The domain controller cannot be reached."));
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
+            .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "DOMAIN", "secret")));
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("General_Error", "Options_AutoLogon_DomainError", DialogIcon.Error);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldReportTheWindowsHelloBlock_WithTheErrorIcon()
+    {
+        _autoLogon.IsPasswordlessAuthEnabled().Returns(true);
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
+            .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "secret")));
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync(
+            "Options_AutoLogon_WindowsHelloErrorTitle", "Options_AutoLogon_WindowsHelloErrorMessage", DialogIcon.Error);
+    }
+
+    [Fact]
+    public async Task ConfigureAutoLogon_ShouldReportAnUnexpectedError_WithTheErrorIcon()
+    {
+        _autoLogon.When(repository => repository.DisableAutoLogon()).Do(_ => throw new UnauthorizedAccessException());
+        _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
+        var sut = Create();
+
+        await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
+
+        await _dialogService.Received(1).ShowMessageAsync("General_Error", "General_UnexpectedErrorSeeLog", DialogIcon.Error);
     }
 
     [Fact]

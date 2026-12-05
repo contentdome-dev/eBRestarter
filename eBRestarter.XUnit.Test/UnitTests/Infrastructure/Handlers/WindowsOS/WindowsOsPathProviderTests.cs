@@ -60,14 +60,14 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Handlers.WindowsOS
         }
 
         [Fact]
-        public void GetLogFilePath_ShouldCombineAppDataPath_WithLogFileName()
+        public void GetLogDirectoryPath_ShouldCombineAppDataPath_WithLogFolderName()
         {
             string fakeLocalAppData = @"C:\FakeUsers\Max\AppData\Local";
             _mockPathProvider.RetrieveLocalAppDataDirectory().Returns(fakeLocalAppData);
 
-            string expectedPath = Path.Combine(fakeLocalAppData, "Skylar", "eBRestarter", "log.txt");
+            string expectedPath = Path.Combine(fakeLocalAppData, "Skylar", "eBRestarter", "logs");
 
-            string actualPath = _sut.RetrieveLogFilePath();
+            string actualPath = _sut.RetrieveLogDirectoryPath();
 
             actualPath.ShouldBe(expectedPath);
         }

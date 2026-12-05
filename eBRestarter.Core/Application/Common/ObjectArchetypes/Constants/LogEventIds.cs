@@ -35,9 +35,8 @@ public static class LogEventIds
         public const int BrowserCacheFileDeletionFailed = 2021;
         public const int BrowserCacheDirectoryNotRemoved = 2022;
         public const int BrowserCacheReparsePointSkipped = 2023;
-        public const int BrowserCachePathOutsideRoot = 2024;
+        // 2024 and 2026 are retired; older log files may still contain them, so they are not reused.
         public const int BrowserCacheSingleFileDeletionFailed = 2025;
-        public const int BrowserCachePathResolutionFailed = 2026;
         public const int BrowserCacheReparsePointEvaluationFailed = 2027;
         public const int BrowserCleanupFailed = 2028;
     }

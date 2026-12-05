@@ -8,7 +8,10 @@ public interface IOutboundPortOsAppPathProvider
 
     string RetrieveConfigFilePath();
 
-    string RetrieveLogFilePath();
+    /// <summary>
+    /// Folder of the log files.
+    /// </summary>
+    string RetrieveLogDirectoryPath();
 
     /// <summary>
     /// Root folder of the dedicated browser profiles (one sub folder per browser).

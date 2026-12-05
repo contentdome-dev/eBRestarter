@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using eBRestarter.Core.Application.Browsers.Ports.Outbound;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
@@ -45,6 +46,11 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProvider : IOutbound
     }
 
 
+    /// <summary>
+    /// Copies every file of the extension that the deployed copy lacks or that differs there, so the extension of a
+    /// newer app version replaces the old one and an interrupted copy is completed on the next call. The deployed
+    /// settings file stays, because the app writes the user's settings into it.
+    /// </summary>
     public void EnsureExtensionIsDeployed()
     {
         if (_loadsFromExtensionProject)
@@ -52,16 +58,16 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProvider : IOutbound
             return;
         }
 
-        string targetPath = RetrieveExtensionFolderPath();
         string sourcePath = Path.Combine(_applicationBaseDirectory, ExtensionFolderName);
 
-        if (Directory.Exists(targetPath) || !Directory.Exists(sourcePath))
+        if (!Directory.Exists(sourcePath))
         {
             return;
         }
 
+        string targetPath = RetrieveExtensionFolderPath();
         Directory.CreateDirectory(targetPath);
-        CopyDirectoryContents(sourcePath, targetPath);
+        CopyChangedFiles(sourcePath, targetPath);
     }
 
     public string RetrieveExtensionFolderPath()
@@ -76,7 +82,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProvider : IOutbound
         return Path.Combine(_pathProvider.RetrieveAppDataDirectory(), ExtensionFolderName);
     }
 
-    private static void CopyDirectoryContents(string sourceDir, string targetDir)
+    private static void CopyChangedFiles(string sourceDir, string targetDir)
     {
         foreach (var dirPath in Directory.GetDirectories(sourceDir, AllDirectoriesSearchPattern, SearchOption.AllDirectories))
         {
@@ -84,10 +90,24 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProvider : IOutbound
             Directory.CreateDirectory(Path.Combine(targetDir, relativePath));
         }
 
-        foreach (var newPath in Directory.GetFiles(sourceDir, AllFilesSearchPattern, SearchOption.AllDirectories))
+        foreach (var sourceFile in Directory.GetFiles(sourceDir, AllFilesSearchPattern, SearchOption.AllDirectories))
         {
-            var relativePath = Path.GetRelativePath(sourceDir, newPath);
-            File.Copy(newPath, Path.Combine(targetDir, relativePath), overwrite: true);
+            var relativePath = Path.GetRelativePath(sourceDir, sourceFile);
+            var targetFile = Path.Combine(targetDir, relativePath);
+
+            if (File.Exists(targetFile) && (IsSettingsFile(relativePath) || HaveSameContent(sourceFile, targetFile)))
+            {
+                continue;
+            }
+
+            File.Copy(sourceFile, targetFile, overwrite: true);
         }
     }
+
+    private static bool IsSettingsFile(string relativePath) =>
+        string.Equals(relativePath, TabRestarterExtensionFiles.ConfigFileName, StringComparison.OrdinalIgnoreCase);
+
+    private static bool HaveSameContent(string firstFile, string secondFile) =>
+        new FileInfo(firstFile).Length == new FileInfo(secondFile).Length
+        && File.ReadAllBytes(firstFile).AsSpan().SequenceEqual(File.ReadAllBytes(secondFile));
 }

@@ -81,17 +81,97 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
     }
 
     [Fact]
-    public void EnsureExtensionIsDeployed_ShouldKeepAnExistingDeployment()
+    public void EnsureExtensionIsDeployed_ShouldReplaceChangedFilesAndAddNewOnes_WhenAnOlderExtensionIsDeployed()
     {
         CreateSourceFile("manifest.json", ManifestContent);
-        CreateSourceFile("background.js", "new");
-        Directory.CreateDirectory(_target);
-        File.WriteAllText(Path.Combine(_target, "manifest.json"), "old");
+        CreateSourceFile(Path.Combine("Icons", "on.png"), "png");
+        CreateTargetFile("manifest.json", "old");
 
         CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
 
-        File.ReadAllText(Path.Combine(_target, "manifest.json")).ShouldBe("old");
-        File.Exists(Path.Combine(_target, "background.js")).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(_target, "manifest.json")).ShouldBe(ManifestContent);
+        File.ReadAllText(Path.Combine(_target, "Icons", "on.png")).ShouldBe("png");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldReplaceAFileOfTheSameSize_WhenItsContentDiffers()
+    {
+        CreateSourceFile("background.js", "new");
+        CreateTargetFile("background.js", "old");
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "background.js")).ShouldBe("new");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldCompleteAnInterruptedCopy()
+    {
+        CreateSourceFile("background.js", "console.log('complete');");
+        CreateTargetFile("background.js", "console.lo");
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "background.js")).ShouldBe("console.log('complete');");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldNotRewriteFilesThatAreUpToDate()
+    {
+        var lastWrite = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        CreateSourceFile("manifest.json", ManifestContent);
+        CreateTargetFile("manifest.json", ManifestContent);
+        File.SetLastWriteTimeUtc(Path.Combine(_target, "manifest.json"), lastWrite);
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.GetLastWriteTimeUtc(Path.Combine(_target, "manifest.json")).ShouldBe(lastWrite);
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldKeepTheDeployedSettings()
+    {
+        CreateSourceFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
+        CreateTargetFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "tab_restarter_config.json"))
+            .ShouldBe("""{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldCopyTheSettingsTemplate_WhenNoSettingsAreDeployedYet()
+    {
+        CreateSourceFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
+        CreateTargetFile("manifest.json", ManifestContent);
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "tab_restarter_config.json"))
+            .ShouldBe("""{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldReplaceASettingsFileInASubFolder()
+    {
+        CreateSourceFile(Path.Combine("data", "tab_restarter_config.json"), "new");
+        CreateTargetFile(Path.Combine("data", "tab_restarter_config.json"), "old");
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "data", "tab_restarter_config.json")).ShouldBe("new");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldKeepFilesThatTheNewExtensionNoLongerHas()
+    {
+        CreateSourceFile("manifest.json", ManifestContent);
+        CreateTargetFile("options.js", "old");
+
+        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "options.js")).ShouldBe("old");
     }
 
     [Fact]
@@ -116,9 +196,13 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
     private AdapterWindowsBrowserExtensionDeploymentProvider CreateSut(bool loadsFromExtensionProject) =>
         new(_pathProvider, _applicationBaseDirectory, loadsFromExtensionProject);
 
-    private void CreateSourceFile(string relativePath, string content)
+    private void CreateSourceFile(string relativePath, string content) => CreateFile(_source, relativePath, content);
+
+    private void CreateTargetFile(string relativePath, string content) => CreateFile(_target, relativePath, content);
+
+    private static void CreateFile(string folder, string relativePath, string content)
     {
-        string path = Path.Combine(_source, relativePath);
+        string path = Path.Combine(folder, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
     }

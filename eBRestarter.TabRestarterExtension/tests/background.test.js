@@ -8,9 +8,10 @@ const { settle } = require('./support/settle');
 const TARGET_URL = TEST_CONFIG.ZIEL_URL;
 const TWO_TABS = ['https://first.example/', 'https://second.example/'];
 const HEARTBEAT = { master_heartbeat: { periodInMinutes: 1 } };
-const ACTIVE_ICON = { 16: 'icons/eBRestarter_Redirect_On_small.png', 32: 'icons/eBRestarter_Redirect_On_small.png' };
-// background.js names these files, but the extension does not contain them (known bug).
-const INACTIVE_ICON = { 16: 'icons/icon16_off.png', 32: 'icons/icon32_off.png' };
+const ACTIVE_ICON = { 16: 'Icons/eBRestarter_Redirect_On_small.png', 32: 'Icons/eBRestarter_Redirect_On_small.png' };
+const INACTIVE_ICON = { 16: 'Icons/eBRestarter_Redirect_Off_small.png', 32: 'Icons/eBRestarter_Redirect_Off_small.png' };
+// Chrome refuses to close tabs while the user drags one.
+const TABS_LOCKED = 'Tabs cannot be edited right now (user may be dragging a tab).';
 
 /** Copies a value that the script created into this realm, so that deepEqual can compare it. */
 function plain(value) {
@@ -27,6 +28,19 @@ describe('background service worker', () => {
             assert.deepEqual(browser.storedValues(), { isActive: true });
             assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } });
         });
+
+        // onInstalled also reports updates of the extension and of the browser (Chrome: chrome_update, Firefox: browser_update).
+        for (const reason of ['update', 'chrome_update', 'browser_update']) {
+            it(`keeps the redirect switched off and starts the heartbeat when onInstalled reports "${reason}"`, async () => {
+                const { browser } = startBackground({ storage: { isActive: false }, tabs: TWO_TABS });
+
+                await browser.chrome.runtime.onInstalled.dispatch({ reason });
+
+                assert.deepEqual(browser.storedValues(), { isActive: false });
+                assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+                assert.deepEqual(browser.scheduledAlarms(), HEARTBEAT);
+            });
+        }
 
         it('starts the heartbeat and cleans up the tabs when the browser starts', async () => {
             const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
@@ -84,13 +98,17 @@ describe('background service worker', () => {
             assert.deepEqual(plain(await background.getActiveSettings()), { ZIEL_URL: 'https://custom.example/', WARTEZEIT_MS: 120_000 });
         });
 
-        const incompleteCustomSettings = {
-            'switched off': { useCustom: false, customUrl: 'https://custom.example/', customTimeMin: 2 },
+        // Earlier versions of the popup stored an empty wait time as NaN, which the storage keeps as null, and 0 as it was.
+        const unusableCustomSettings = {
+            'that are switched off': { useCustom: false, customUrl: 'https://custom.example/', customTimeMin: 2 },
             'without a URL': { useCustom: true, customUrl: '', customTimeMin: 2 },
             'without a wait time': { useCustom: true, customUrl: 'https://custom.example/' },
+            'with an empty wait time': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: null },
+            'with a wait time of 0 minutes': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 0 },
+            'with a negative wait time': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: -5 },
         };
-        for (const [description, storage] of Object.entries(incompleteCustomSettings)) {
-            it(`uses the config file when the custom settings are ${description}`, async () => {
+        for (const [description, storage] of Object.entries(unusableCustomSettings)) {
+            it(`uses the config file for custom settings ${description}`, async () => {
                 const { background } = startBackground({ storage });
 
                 assert.deepEqual(plain(await background.getActiveSettings()), TEST_CONFIG);
@@ -230,6 +248,82 @@ describe('background service worker', () => {
             background.forceSingleTabRedirect('https://second-target.example/');
             await settle();
             assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+        });
+
+        const redirectEndings = {
+            'when no tab was open': { tabs: [] },
+            'after the check one second later': { tabs: TWO_TABS },
+            'when the new tab cannot be opened': { tabs: TWO_TABS, arrange: (browser) => browser.failNextTabCreation('No current window.') },
+        };
+        for (const [description, { tabs, arrange }] of Object.entries(redirectEndings)) {
+            it(`stops the five-second failsafe ${description}`, async () => {
+                const { browser, clock, background } = startBackground({ tabs });
+                arrange?.(browser);
+
+                background.forceSingleTabRedirect(TARGET_URL);
+                await clock.tick(1000);
+
+                assert.equal(clock.pendingTimers, 0);
+            });
+        }
+
+        it('does not let the failsafe of an earlier redirect unlock a running one', async () => {
+            const { browser, clock, background } = startBackground({ tabs: [] });
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await clock.tick(4000);
+            browser.stallNextTabQuery();
+            background.forceSingleTabRedirect('https://second-target.example/');
+
+            await clock.tick(1000);
+            background.forceSingleTabRedirect('https://ignored.example/');
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://first-target.example/' }]);
+        });
+
+        it('does not let an earlier redirect that finishes after its failsafe unlock a running one', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            const answerFirstQuery = browser.stallNextTabQuery();
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await clock.tick(5000);
+            browser.stallNextTabQuery();
+            background.forceSingleTabRedirect('https://second-target.example/');
+
+            answerFirstQuery();
+            await clock.tick(1000);
+            background.forceSingleTabRedirect('https://ignored.example/');
+            await settle();
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://first-target.example/' }]);
+        });
+
+        it('reads the error when the browser cannot close the old tabs and closes them one second later', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            browser.failNextTabRemoval(TABS_LOCKED);
+
+            background.forceSingleTabRedirect(TARGET_URL);
+            await settle();
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2, 3]);
+
+            await clock.tick(1000);
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
+        });
+
+        it('reads the error when the browser cannot close the tabs that are still open one second later', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            background.forceSingleTabRedirect(TARGET_URL);
+            await settle();
+            browser.openTab('https://opened-meanwhile.example/');
+            browser.failNextTabRemoval(TABS_LOCKED);
+
+            await clock.tick(1000);
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }, { id: 4, url: 'https://opened-meanwhile.example/' }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
+
+            background.forceSingleTabRedirect('https://next.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 5, url: 'https://next.example/' }]);
         });
     });
 
@@ -414,6 +508,36 @@ describe('background service worker', () => {
 
             assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
         });
+
+        it('opens the target URL when a page fails to load in Firefox', async () => {
+            const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'] });
+
+            // Firefox names the error by its number, here NS_ERROR_UNKNOWN_HOST (0x804B001E).
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...pageError, error: 'Error code 2152398878' });
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+        });
+
+        it('opens the target URL when a page fails to load while the switch was never stored', async () => {
+            const { browser } = startBackground({ tabs: ['https://broken.example/'] });
+
+            await browser.chrome.webNavigation.onErrorOccurred.dispatch(pageError);
+
+            assert.deepEqual(browser.currentTabs(), [{ id: 2, url: TARGET_URL }]);
+        });
+
+        // A navigation is aborted when the user stops it, when it turns into a download or when another navigation
+        // replaces it, in Firefox also when it switches from http to https. Chrome reports net::ERR_ABORTED,
+        // Firefox reports NS_BINDING_ABORTED (0x804B0002) by its number.
+        for (const error of ['net::ERR_ABORTED', 'Error code 2152398850']) {
+            it(`ignores an aborted navigation (${error})`, async () => {
+                const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://start.example/'] });
+
+                await browser.chrome.webNavigation.onErrorOccurred.dispatch({ ...pageError, error });
+
+                assert.deepEqual(browser.currentTabs(), [{ id: 1, url: 'https://start.example/' }]);
+            });
+        }
 
         it('ignores errors in frames of a page', async () => {
             const { browser } = startBackground({ storage: { isActive: true }, tabs: ['https://broken.example/'] });

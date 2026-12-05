@@ -30,19 +30,22 @@ function toStoredValue(value) {
  * In-memory browser for one extension script: the chrome.* APIs it uses with tabs, alarms and storage,
  * plus helpers for the tests to arrange the state and to inspect the result. Like Chrome, an API answers
  * asynchronously, through the callback if one is passed and through a promise otherwise, and
- * runtime.lastError is only set while a callback runs.
- * @param {{ clock: { now: number }, storage?: object, tabs?: string[], alarms?: object }} options
+ * runtime.lastError is only set while a callback runs. A callback that does not read runtime.lastError
+ * leaves an unchecked error, which Chrome logs as "Unchecked runtime.lastError".
+ * @param {{ clock: { now: number }, extensionFileExists: (path: string) => boolean, storage?: object, tabs?: string[], alarms?: object }} options
  */
-function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: initialAlarms = {} }) {
+function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tabUrls = [], alarms: initialAlarms = {} }) {
     const values = new Map(Object.entries(storage).map(([key, value]) => [key, toStoredValue(value)]));
     const tabs = [];
     const alarms = new Map();
     const calls = [];
+    const nextFailures = new Map();
+    const stalledTabQueries = [];
+    const uncheckedLastErrors = [];
     let nextTabId = 1;
     let lastError;
+    let lastErrorWasRead = false;
     let icon;
-    let stalledTabQueries = 0;
-    let tabCreationError;
 
     function record(api, args) {
         calls.push({ api, args: args.filter((arg) => typeof arg !== 'function').map((arg) => structuredClone(arg)) });
@@ -57,13 +60,26 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
             (result) => callback(result),
             (error) => {
                 lastError = { message: error.message };
+                lastErrorWasRead = false;
                 try {
                     callback();
                 } finally {
+                    if (!lastErrorWasRead) {
+                        uncheckedLastErrors.push(error.message);
+                    }
                     lastError = undefined;
                 }
             });
         return undefined;
+    }
+
+    /** Fails the call if a test asked for it with failNextTabCreation() or failNextTabRemoval(). */
+    function failIfRequested(api) {
+        const message = nextFailures.get(api);
+        if (message !== undefined) {
+            nextFailures.delete(api);
+            throw new Error(message);
+        }
     }
 
     function readValues(keys) {
@@ -77,19 +93,14 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
         }
     }
 
+    function listTabs() {
+        return tabs.map((tab) => ({ ...tab }));
+    }
+
     function openTab(url) {
         const tab = { id: nextTabId++, url };
         tabs.push(tab);
         return { ...tab };
-    }
-
-    function createTab(url) {
-        if (tabCreationError !== undefined) {
-            const message = tabCreationError;
-            tabCreationError = undefined;
-            throw new Error(message);
-        }
-        return openTab(url);
     }
 
     // Chrome closes the tabs in the given order and stops at the first id it does not know.
@@ -101,6 +112,16 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
             }
             tabs.splice(index, 1);
         }
+    }
+
+    // Chrome loads the icon files when they are set and fails for a file that the extension does not contain.
+    function setIconFiles(path) {
+        const files = typeof path === 'string' ? [path] : Object.values(path);
+        const missingFile = files.find((file) => !extensionFileExists(file));
+        if (missingFile !== undefined) {
+            throw new Error(`Failed to set icon '${missingFile}': Failed to fetch`);
+        }
+        icon = structuredClone(path);
     }
 
     function createAlarm(name, alarmInfo) {
@@ -129,6 +150,7 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
             onStartup: new FakeEvent(),
             getURL: (path) => EXTENSION_ORIGIN + path,
             get lastError() {
+                lastErrorWasRead = true;
                 return lastError;
             },
         },
@@ -167,27 +189,28 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
         action: {
             setIcon(details, callback) {
                 record('action.setIcon', [details]);
-                return respond(callback, () => {
-                    icon = structuredClone(details.path);
-                });
+                return respond(callback, () => setIconFiles(details.path));
             },
         },
         tabs: {
             query(queryInfo, callback) {
                 record('tabs.query', [queryInfo]);
-                if (stalledTabQueries > 0) {
-                    stalledTabQueries -= 1;
-                    return typeof callback === 'function' ? undefined : new Promise(() => {});
-                }
-                return respond(callback, () => tabs.map((tab) => ({ ...tab })));
+                const stall = stalledTabQueries.shift();
+                return respond(callback, stall === undefined ? listTabs : () => stall.then(listTabs));
             },
             create(createProperties, callback) {
                 record('tabs.create', [createProperties]);
-                return respond(callback, () => createTab(createProperties.url));
+                return respond(callback, () => {
+                    failIfRequested('tabs.create');
+                    return openTab(createProperties.url);
+                });
             },
             remove(tabIds, callback) {
                 record('tabs.remove', [tabIds]);
-                return respond(callback, () => closeTabs(tabIds));
+                return respond(callback, () => {
+                    failIfRequested('tabs.remove');
+                    closeTabs(tabIds);
+                });
             },
             onCreated: new FakeEvent(),
             onUpdated: new FakeEvent(),
@@ -204,14 +227,26 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
         /** Opens a tab without an event, like a tab that a web page opened in the meantime. */
         openTab,
 
-        /** The next tabs.query never answers, as if the browser hangs. */
+        /**
+         * The next tabs.query does not answer, as if the browser hangs.
+         * @returns {() => void} Lets the query answer late, with the tabs that are open by then.
+         */
         stallNextTabQuery() {
-            stalledTabQueries += 1;
+            let answer;
+            stalledTabQueries.push(new Promise((resolve) => {
+                answer = resolve;
+            }));
+            return answer;
         },
 
         /** The next tabs.create fails and reports the message through runtime.lastError. */
         failNextTabCreation(message) {
-            tabCreationError = message;
+            nextFailures.set('tabs.create', message);
+        },
+
+        /** The next tabs.remove fails and closes no tab, e.g. while the user drags a tab. */
+        failNextTabRemoval(message) {
+            nextFailures.set('tabs.remove', message);
         },
 
         /** Fires an alarm as Chrome does: a one-time alarm is gone before onAlarm is dispatched. */
@@ -226,11 +261,14 @@ function createFakeBrowser({ clock, storage = {}, tabs: tabUrls = [], alarms: in
             await chrome.alarms.onAlarm.dispatch(alarm);
         },
 
-        currentTabs: () => tabs.map((tab) => ({ ...tab })),
+        currentTabs: listTabs,
         storedValues: () => readValues(null),
         scheduledAlarms: () => Object.fromEntries([...alarms].map(([name, alarm]) => [name, structuredClone(alarm.info)])),
         currentIcon: () => structuredClone(icon),
         callsTo: (api) => calls.filter((call) => call.api === api).map((call) => call.args),
+
+        /** The errors that a callback did not read from runtime.lastError; Chrome logs each of them. */
+        uncheckedLastErrors: () => [...uncheckedLastErrors],
     };
 }
 

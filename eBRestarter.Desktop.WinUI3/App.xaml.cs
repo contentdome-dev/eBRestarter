@@ -39,8 +39,6 @@ public sealed partial class App : Application
 
     public static IHost? AppHost { get; private set; }
 
-    public static string? StartupErrorMessage { get; private set; }
-
     public static Microsoft.UI.Dispatching.DispatcherQueue? AppDispatcherQueue { get; private set; }
 
     public static Window? MainWindoweBRestarter { get; private set; }
@@ -66,24 +64,18 @@ public sealed partial class App : Application
         try
         {
             launchConfig = AppHost!.Services.GetRequiredService<IInboundPortStartupConfigProvider>().RetrieveStartupPreferences();
-            string languageCode = launchConfig.LanguageCode;
 
-            ApplicationLanguages.PrimaryLanguageOverride = languageCode;
-
-            CultureInfo culture = new(languageCode);
-            Thread.CurrentThread.CurrentCulture = culture;
-            Thread.CurrentThread.CurrentUICulture = culture;
-            CultureInfo.DefaultThreadCurrentCulture = culture;
-            CultureInfo.DefaultThreadCurrentUICulture = culture;
+            ApplyLanguage(launchConfig.LanguageCode);
         }
         catch (Exception ex)
         {
             LogStartupConfigurationFailed(logger, ex);
 
-            ApplicationLanguages.PrimaryLanguageOverride = DefaultLanguageCode;
+            // Texts, dates and numbers fall back together, not only the texts.
+            ApplyLanguage(DefaultLanguageCode);
         }
 
-        string? schedulerStartError = null;
+        bool schedulerStartFailed = false;
 
         try
         {
@@ -94,8 +86,7 @@ public sealed partial class App : Application
         {
             LogSchedulerStartFailed(logger, ex);
 
-            StartupErrorMessage = ex.Message;
-            schedulerStartError = ex.Message;
+            schedulerStartFailed = true;
         }
 
         MainWindoweBRestarter = AppHost!.Services.GetRequiredService<EBRestarter>();
@@ -117,7 +108,7 @@ public sealed partial class App : Application
 
         MainWindoweBRestarter.Activate();
 
-        if (schedulerStartError is not null)
+        if (schedulerStartFailed)
         {
             AppDispatcherQueue?.TryEnqueue(async () =>
             {
@@ -131,6 +122,17 @@ public sealed partial class App : Application
                 }
             });
         }
+    }
+
+    private static void ApplyLanguage(string languageCode)
+    {
+        CultureInfo culture = new(languageCode);
+
+        ApplicationLanguages.PrimaryLanguageOverride = languageCode;
+        Thread.CurrentThread.CurrentCulture = culture;
+        Thread.CurrentThread.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
     }
 
     private static void RegisterGlobalExceptionHandlers()

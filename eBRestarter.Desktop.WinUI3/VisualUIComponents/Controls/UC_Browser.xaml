@@ -122,6 +122,8 @@
                     Visibility="{x:Bind ViewModel.IsChooseButtonVisible, Mode=OneWay}" />
 
                 <Button
+
+                    x:Uid="Browser_DownloadButton"
                     HorizontalAlignment="Stretch"
                     Command="{x:Bind ViewModel.ToggleDownloadCommand, Mode=OneWay}"
                     Visibility="{x:Bind ViewModel.IsDownloadOfferVisible, Mode=OneWay}">

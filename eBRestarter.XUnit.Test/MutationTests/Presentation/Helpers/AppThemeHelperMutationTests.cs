@@ -22,9 +22,11 @@ public sealed class AppThemeHelperMutationTests
     [InlineData("Dark", AppTheme.Dark)]
     [InlineData("dark", AppTheme.Dark)]
     [InlineData("LIGHT", AppTheme.Light)]
-    [InlineData("Default", AppTheme.Default)]
-    [InlineData("1", AppTheme.Dark)]
     [InlineData("Blue", AppTheme.Light)]
+    // "Default" followed Windows while the charts stayed light, and numbers were read as enum values.
+    [InlineData("Default", AppTheme.Light)]
+    [InlineData("1", AppTheme.Light)]
+    [InlineData("2", AppTheme.Light)]
     public void ParseThemeName_ShouldReadTheNameWithoutRegardToCase_AndFallBackToLight(string themeName, AppTheme expected)
     {
         AppThemeHelper.ParseThemeName(themeName).ShouldBe(expected);
