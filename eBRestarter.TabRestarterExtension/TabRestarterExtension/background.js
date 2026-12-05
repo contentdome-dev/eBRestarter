@@ -25,6 +25,15 @@ function updateIcon(isActive) {
     chrome.action.setIcon({ path: path });
 }
 
+// Nach einem Neustart des Browsers und wenn er die Erweiterung neu lädt, zeigt er wieder das Symbol aus
+// dem Manifest (AN). Deshalb setzt jeder Start dieses Skripts das Symbol passend zum gespeicherten Schalter.
+async function showStoredSwitch() {
+    const result = await chrome.storage.local.get(['isActive']);
+    updateIcon(result.isActive !== false);
+}
+
+showStoredSwitch();
+
 chrome.storage.onChanged.addListener((changes, namespace) => {
     if (namespace === 'local' && changes.isActive !== undefined) {
         updateIcon(changes.isActive.newValue);
@@ -37,13 +46,24 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     }
 });
 
+// Längste Wartezeit: 2^31 - 1 Millisekunden (rund 24,8 Tage), dieselbe Grenze wie im Popup und in der App
+const MAX_WAIT_MINUTES = 35791;
+
+// Dieselbe Regel wie im Popup: nur ganze Minuten von 1 bis MAX_WAIT_MINUTES, sonst null
+function parseWaitTime(value) {
+    const minutes = Number(value);
+    return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_WAIT_MINUTES ? minutes : null;
+}
+
 async function getActiveSettings() {
     const uiData = await chrome.storage.local.get(['useCustom', 'customUrl', 'customTimeMin']);
-    // Eigene Werte nur mit gültiger Wartezeit nutzen (ältere Popups speicherten auch null, 0 oder negative Werte)
-    if (uiData.useCustom && uiData.customUrl && uiData.customTimeMin > 0) {
+    // Eigene Werte nur mit gültiger Wartezeit nutzen. Ältere Popups speicherten auch leere, 0, negative und
+    // zu große Werte; das Popup zeigt eine solche Wartezeit als ungültig an.
+    const customMinutes = parseWaitTime(uiData.customTimeMin);
+    if (uiData.useCustom && uiData.customUrl && customMinutes !== null) {
         return {
             ZIEL_URL: uiData.customUrl,
-            WARTEZEIT_MS: uiData.customTimeMin * 60000
+            WARTEZEIT_MS: customMinutes * 60000
         };
     }
     try {
@@ -73,14 +93,16 @@ async function forceSingleTabRedirect(newUrl) {
 
     console.log(`Erzwinge Redirect auf: ${newUrl}. Schließe alle alten Tabs.`);
 
+    // Die Tab-Aufrufe ohne Callback liefern ein Promise: Ein Fehler kommt als Ausnahme an statt als
+    // runtime.lastError, den niemand liest.
     try {
         // 1. Zuerst ALLE aktuell offenen Tabs aufschreiben
-        const oldTabs = await new Promise(resolve => chrome.tabs.query({}, resolve));
+        const oldTabs = await chrome.tabs.query({});
         const oldTabIds = oldTabs.map(tab => tab.id);
 
         // 2. Den neuen Tab öffnen
-        const newTab = await new Promise(resolve => chrome.tabs.create({ url: newUrl }, resolve));
-        
+        const newTab = await chrome.tabs.create({ url: newUrl });
+
         // Timer für den frisch geschlüpften Tab direkt scharfschalten
         resetTabTimer(newTab.id);
 
@@ -90,13 +112,18 @@ async function forceSingleTabRedirect(newUrl) {
 
             // 4. Doppelter Check nach 1 Sekunde! (Falls alte Tabs hängen geblieben sind)
             setTimeout(async () => {
-                const checkTabs = await new Promise(resolve => chrome.tabs.query({}, resolve));
-                const strayTabs = checkTabs.filter(t => t.id !== newTab.id).map(t => t.id);
-                if (strayTabs.length > 0) {
-                    console.log("Stray Tabs gefunden! Trete nochmal nach...");
-                    closeTabs(strayTabs);
+                try {
+                    const checkTabs = await chrome.tabs.query({});
+                    const strayTabs = checkTabs.filter(t => t.id !== newTab.id).map(t => t.id);
+                    if (strayTabs.length > 0) {
+                        console.log("Stray Tabs gefunden! Trete nochmal nach...");
+                        closeTabs(strayTabs);
+                    }
+                } catch (e) {
+                    console.error(e);
+                } finally {
+                    releaseLock(lock); // Reguläres Entsperren
                 }
-                releaseLock(lock); // Reguläres Entsperren
             }, 1000);
         } else {
             releaseLock(lock);
@@ -133,18 +160,24 @@ async function checkAndCleanTabs() {
     const result = await chrome.storage.local.get(['isActive']);
     if (result.isActive === false) return;
 
-    chrome.tabs.query({}, async (tabs) => {
-        if (tabs.length > 1) {
-            const config = await getActiveSettings();
-            if (config) {
-                console.log("Sanity-Check: Mehr als 1 Tab offen! Bereinige...");
-                forceSingleTabRedirect(config.ZIEL_URL);
-            }
-        } else if (tabs.length === 1) {
-            // Wenn alles sauber ist (1 Tab), sicherstellen dass sein Wecker läuft!
-            startTabTimerIfNotRunning(tabs[0].id);
+    let tabs;
+    try {
+        tabs = await chrome.tabs.query({});
+    } catch (e) {
+        console.error(e);
+        return;
+    }
+
+    if (tabs.length > 1) {
+        const config = await getActiveSettings();
+        if (config) {
+            console.log("Sanity-Check: Mehr als 1 Tab offen! Bereinige...");
+            forceSingleTabRedirect(config.ZIEL_URL);
         }
-    });
+    } else if (tabs.length === 1) {
+        // Wenn alles sauber ist (1 Tab), sicherstellen dass sein Wecker läuft!
+        startTabTimerIfNotRunning(tabs[0].id);
+    }
 }
 
 chrome.tabs.onCreated.addListener((tab) => {

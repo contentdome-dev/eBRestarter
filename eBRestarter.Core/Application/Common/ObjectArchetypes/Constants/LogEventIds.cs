@@ -118,6 +118,7 @@ public static class LogEventIds
         public const int ViewModelOperationFailed = 7020;
         public const int ExtensionConfigReadFailed = 7030;
         public const int ExtensionConfigWriteFailed = 7031;
+        public const int ExtensionObsoleteFileNotRemoved = 7032;
     }
 
     public static class Security

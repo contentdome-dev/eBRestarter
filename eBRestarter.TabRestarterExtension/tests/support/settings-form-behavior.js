@@ -67,6 +67,7 @@ function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }
             assert.equal(fields.url.value, 'https://custom.example/');
             assert.equal(fields.minutes.value, '7');
             assert.deepEqual(styleOf(fields.settingsArea), ENABLED_FIELDS);
+            assert.equal(fields.status.textContent, '');
         });
 
         it('shows no URL and three minutes with disabled fields when nothing is stored', async () => {
@@ -76,7 +77,34 @@ function describeSettingsForm(loadPage, { savedMessage, invalidWaitTimeMessage }
             assert.equal(fields.url.value, '');
             assert.equal(fields.minutes.value, '3');
             assert.deepEqual(styleOf(fields.settingsArea), DISABLED_FIELDS);
+            assert.equal(fields.status.textContent, '');
         });
+
+        it('shows three minutes without an explanation when the custom settings are on but no wait time is stored', async () => {
+            const fields = fieldsOf(await openPage({ storage: { useCustom: true, customUrl: 'https://custom.example/' } }));
+
+            assert.equal(fields.minutes.value, '3');
+            assert.equal(fields.status.textContent, '');
+        });
+
+        // Earlier versions stored an empty wait time as null, and 0, negative and too long wait times as they were.
+        // The background then ignores the custom settings.
+        for (const storedMinutes of [null, 0, -5, 35792]) {
+            it(`keeps the invalid stored wait time ${storedMinutes} in the field and explains it while the custom settings are on`, async () => {
+                const fields = fieldsOf(await openPage({ storage: { ...STORED_SETTINGS, customTimeMin: storedMinutes } }));
+
+                assert.equal(fields.minutes.value, String(storedMinutes ?? ''));
+                assert.equal(fields.status.textContent, invalidWaitTimeMessage);
+                assert.equal(fields.status.className, 'error');
+            });
+
+            it(`shows three minutes instead of the invalid stored wait time ${storedMinutes} while the custom settings are off`, async () => {
+                const fields = fieldsOf(await openPage({ storage: { ...STORED_SETTINGS, useCustom: false, customTimeMin: storedMinutes } }));
+
+                assert.equal(fields.minutes.value, '3');
+                assert.equal(fields.status.textContent, '');
+            });
+        }
 
         it('enables the fields only while the checkbox is checked', async () => {
             const fields = fieldsOf(await openPage());

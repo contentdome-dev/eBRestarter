@@ -359,6 +359,8 @@ From the command line:
 dotnet build eBRestarter.Desktop.WinUI3/eBRestarter.Desktop.WinUI3.csproj -p:Platform=x64
 ```
 
+A Debug build copies the Tab Restarter extension from `eBRestarter.TabRestarterExtension/TabRestarterExtension` to `%AppData%\TabRestarterExtension` the first time you open the extension options after the app starts, just as a release copies it from the app folder. Load the extension in the browser from `%AppData%\TabRestarterExtension`. After you change the extension, restart the app, open the extension options and reload the extension in the browser. The app writes the user's settings only into that copy, never into the repository.
+
 ### Running Tests
 ```bash
 dotnet test eBRestarter.XUnit.Test/eBRestarter.XUnit.Test.csproj
@@ -452,7 +454,7 @@ The installer is built with Inno Setup. Its script is not part of this repositor
 - **Microsoft license terms:** Users have to accept the terms in [dotnet-library](licenses/dotnet-library), [windows-app-sdk](licenses/windows-app-sdk), [windows-sdk](licenses/windows-sdk) and [visual-cpp-redistributable](licenses/visual-cpp-redistributable) before the installation.
 - **Visual C++ runtime:** `SkiaSharp.Views.WinUI.Native.dll` needs it. Only licensed Visual Studio users may distribute `vc_redist.x64.exe`. It has to be at least as new as the MSVC version used to build the native files.
 - **Signature:** The update function only starts files with a valid signature from a certificate that Windows trusts. It deletes all others. Sign the installer and attach it to the GitHub release as the only `.exe` file. Do not attach an `.msi` file, because the update function saves every download as an `.exe` file. The app is still running when Setup starts, so Setup has to ask the user to close it.
-- **Tab Restarter:** Releases do not include the extension yet. The app expects it in the `TabRestarterExtension` folder next to the exe and copies it to `%AppData%` when the options are opened. Later calls copy only new or changed files, so an app update brings its extension along; the deployed `tab_restarter_config.json` with the user's settings stays.
+- **Tab Restarter:** Releases do not include the extension yet. The app expects it in the `TabRestarterExtension` folder next to the exe and copies it to `%AppData%` when the options are opened. Later calls copy only new or changed files and remove the files that the extension no longer contains, so an app update brings its extension along; the deployed `tab_restarter_config.json` with the user's settings stays.
 
 ---
 *Disclaimer: eBRestarter is an unofficial tool and is not affiliated with eBesucher or TurboAd GmbH.*

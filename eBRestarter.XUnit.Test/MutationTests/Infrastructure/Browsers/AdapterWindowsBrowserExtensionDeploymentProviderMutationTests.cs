@@ -1,7 +1,11 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 
@@ -16,17 +20,19 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
 
     private readonly string _appData;
     private readonly string _applicationBaseDirectory;
+    private readonly FakeLogger<AdapterWindowsBrowserExtensionDeploymentProvider> _logger = new();
     private readonly IOutboundPortAppPathProvider _pathProvider = Substitute.For<IOutboundPortAppPathProvider>();
+    private readonly string _project;
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"eB_Mutation_Extension_{Guid.NewGuid():N}");
-    private readonly string _solution;
     private readonly string _source;
     private readonly string _target;
 
     public AdapterWindowsBrowserExtensionDeploymentProviderMutationTests()
     {
         _appData = Path.Combine(_root, "AppData");
-        _solution = Path.Combine(_root, "Solution");
-        _applicationBaseDirectory = Path.Combine(_solution, "eBRestarter.Desktop.WinUI3", "bin", "x64", "Release", "net11.0-windows", "win-x64") + Path.DirectorySeparatorChar;
+        string solution = Path.Combine(_root, "Solution");
+        _applicationBaseDirectory = Path.Combine(solution, "eBRestarter.Desktop.WinUI3", "bin", "x64", "Release", "net11.0-windows", "win-x64") + Path.DirectorySeparatorChar;
+        _project = Path.Combine(solution, "eBRestarter.TabRestarterExtension", "TabRestarterExtension");
         _source = Path.Combine(_applicationBaseDirectory, "TabRestarterExtension");
         _target = Path.Combine(_appData, "TabRestarterExtension");
 
@@ -37,23 +43,41 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
 
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        if (!Directory.Exists(_root))
         {
-            Directory.Delete(_root, recursive: true);
+            return;
         }
+
+        // A read-only file would stop the recursive delete.
+        foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
     }
 
-    [Fact]
-    public void RetrieveExtensionFolderPath_ShouldPointIntoTheApplicationDataFolder_WhenTheExtensionIsDeployed()
+    // The browsers load the deployed copy in every build, so the app never writes the settings into the repository.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetrieveExtensionFolderPath_ShouldPointIntoTheApplicationDataFolder(bool deploysFromExtensionProject)
     {
-        CreateSut(loadsFromExtensionProject: false).RetrieveExtensionFolderPath().ShouldBe(_target);
+        CreateSut(deploysFromExtensionProject).RetrieveExtensionFolderPath().ShouldBe(_target);
     }
 
-    [Fact]
-    public void RetrieveExtensionFolderPath_ShouldPointToTheExtensionProjectOfTheSolution_WhenTheExtensionIsLoadedFromThere()
+    [Theory]
+    [InlineData(false, "app")]
+    [InlineData(true, "project")]
+    public void EnsureExtensionIsDeployed_ShouldCopyTheExtensionOfTheBuild(bool deploysFromExtensionProject, string expectedOrigin)
     {
-        CreateSut(loadsFromExtensionProject: true).RetrieveExtensionFolderPath()
-            .ShouldBe(Path.Combine(_solution, "eBRestarter.TabRestarterExtension", "TabRestarterExtension"));
+        CreateFile(_source, "manifest.json", "app");
+        CreateFile(_project, "manifest.json", "project");
+
+        CreateSut(deploysFromExtensionProject).EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "manifest.json")).ShouldBe(expectedOrigin);
+        File.ReadAllText(Path.Combine(_project, "manifest.json")).ShouldBe("project");
     }
 
     [Fact]
@@ -63,7 +87,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile(Path.Combine("icons", "icon-128.png"), "png");
         Directory.CreateDirectory(Path.Combine(_source, "locales", "de"));
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "manifest.json")).ShouldBe(ManifestContent);
         File.ReadAllText(Path.Combine(_target, "icons", "icon-128.png")).ShouldBe("png");
@@ -75,7 +99,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
     {
         Directory.CreateDirectory(_source);
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         Directory.Exists(_target).ShouldBeTrue();
     }
@@ -87,7 +111,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile(Path.Combine("Icons", "on.png"), "png");
         CreateTargetFile("manifest.json", "old");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "manifest.json")).ShouldBe(ManifestContent);
         File.ReadAllText(Path.Combine(_target, "Icons", "on.png")).ShouldBe("png");
@@ -99,7 +123,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile("background.js", "new");
         CreateTargetFile("background.js", "old");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "background.js")).ShouldBe("new");
     }
@@ -110,7 +134,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile("background.js", "console.log('complete');");
         CreateTargetFile("background.js", "console.lo");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "background.js")).ShouldBe("console.log('complete');");
     }
@@ -123,7 +147,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateTargetFile("manifest.json", ManifestContent);
         File.SetLastWriteTimeUtc(Path.Combine(_target, "manifest.json"), lastWrite);
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.GetLastWriteTimeUtc(Path.Combine(_target, "manifest.json")).ShouldBe(lastWrite);
     }
@@ -134,7 +158,19 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
         CreateTargetFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
+
+        File.ReadAllText(Path.Combine(_target, "tab_restarter_config.json"))
+            .ShouldBe("""{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldKeepTheDeployedSettings_WhenTheExtensionHasNoTemplate()
+    {
+        CreateSourceFile("manifest.json", ManifestContent);
+        CreateTargetFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
+
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "tab_restarter_config.json"))
             .ShouldBe("""{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/Surf" }""");
@@ -146,7 +182,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile("tab_restarter_config.json", """{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
         CreateTargetFile("manifest.json", ManifestContent);
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "tab_restarter_config.json"))
             .ShouldBe("""{ "ZIEL_URL": "https://www.ebesucher.de/surfbar/" }""");
@@ -158,43 +194,98 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         CreateSourceFile(Path.Combine("data", "tab_restarter_config.json"), "new");
         CreateTargetFile(Path.Combine("data", "tab_restarter_config.json"), "old");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
         File.ReadAllText(Path.Combine(_target, "data", "tab_restarter_config.json")).ShouldBe("new");
     }
 
     [Fact]
-    public void EnsureExtensionIsDeployed_ShouldKeepFilesThatTheNewExtensionNoLongerHas()
+    public void EnsureExtensionIsDeployed_ShouldRemoveFilesThatTheExtensionNoLongerHas()
     {
         CreateSourceFile("manifest.json", ManifestContent);
+        CreateSourceFile(Path.Combine("Icons", "on.png"), "png");
         CreateTargetFile("options.js", "old");
+        CreateTargetFile(Path.Combine("Icons", "old.png"), "old");
+        CreateTargetFile(Path.Combine("data", "tab_restarter_config.json"), "old");
 
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
-        File.ReadAllText(Path.Combine(_target, "options.js")).ShouldBe("old");
+        Directory.GetFiles(_target, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(_target, file))
+            .Order(StringComparer.Ordinal)
+            .ShouldBe(new[] { Path.Combine("Icons", "on.png"), "manifest.json" });
+        _logger.Collector.Count.ShouldBe(0);
     }
 
-    [Fact]
-    public void EnsureExtensionIsDeployed_ShouldDoNothing_WhenTheAppContainsNoExtension()
-    {
-        CreateSut(loadsFromExtensionProject: false).EnsureExtensionIsDeployed();
-
-        Directory.Exists(_target).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void EnsureExtensionIsDeployed_ShouldDeployNothing_WhenTheExtensionIsLoadedFromTheProject()
+    [Theory]
+    [InlineData(FileAttributes.Hidden)]
+    [InlineData(FileAttributes.System)]
+    public void EnsureExtensionIsDeployed_ShouldKeepHiddenAndSystemFiles(FileAttributes attributes)
     {
         CreateSourceFile("manifest.json", ManifestContent);
+        CreateTargetFile("desktop.ini", "[.ShellClassInfo]");
+        File.SetAttributes(Path.Combine(_target, "desktop.ini"), attributes);
 
-        CreateSut(loadsFromExtensionProject: true).EnsureExtensionIsDeployed();
+        CreateSut().EnsureExtensionIsDeployed();
 
-        Directory.Exists(_target).ShouldBeFalse();
-        Directory.Exists(Path.Combine(_solution, "eBRestarter.TabRestarterExtension")).ShouldBeFalse();
+        File.Exists(Path.Combine(_target, "desktop.ini")).ShouldBeTrue();
     }
 
-    private AdapterWindowsBrowserExtensionDeploymentProvider CreateSut(bool loadsFromExtensionProject) =>
-        new(_pathProvider, _applicationBaseDirectory, loadsFromExtensionProject);
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldNotFollowALinkOutOfTheDeployedExtension()
+    {
+        string outsideFolder = Path.Combine(_root, "Outside");
+        CreateFile(outsideFolder, "keep.txt", "keep");
+        CreateSourceFile("manifest.json", ManifestContent);
+        string link = Path.Combine(_target, "Link");
+        DirectoryJunction.Create(link, outsideFolder);
+
+        try
+        {
+            File.Exists(Path.Combine(link, "keep.txt")).ShouldBeTrue("The junction must lead to the outside folder.");
+
+            CreateSut().EnsureExtensionIsDeployed();
+
+            File.Exists(Path.Combine(outsideFolder, "keep.txt")).ShouldBeTrue();
+        }
+        finally
+        {
+            // Without "recursive" only the junction itself is removed, never the files it leads to.
+            Directory.Delete(link);
+        }
+    }
+
+    [Fact]
+    public void EnsureExtensionIsDeployed_ShouldWarnAndGoOn_WhenAnOldFileCannotBeRemoved()
+    {
+        CreateSourceFile("manifest.json", ManifestContent);
+        CreateTargetFile("a-locked.js", "old");
+        CreateTargetFile("b-old.js", "old");
+        File.SetAttributes(Path.Combine(_target, "a-locked.js"), FileAttributes.ReadOnly);
+
+        CreateSut().EnsureExtensionIsDeployed();
+
+        File.Exists(Path.Combine(_target, "a-locked.js")).ShouldBeTrue();
+        File.Exists(Path.Combine(_target, "b-old.js")).ShouldBeFalse();
+        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        entry.Id.Id.ShouldBe(LogEventIds.UserInterface.ExtensionObsoleteFileNotRemoved);
+        entry.Level.ShouldBe(LogLevel.Warning);
+        entry.Exception.ShouldBeOfType<UnauthorizedAccessException>();
+        entry.Message.ShouldContain("a-locked.js");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EnsureExtensionIsDeployed_ShouldDoNothing_WhenTheBuildContainsNoExtension(bool deploysFromExtensionProject)
+    {
+        CreateSut(deploysFromExtensionProject).EnsureExtensionIsDeployed();
+
+        Directory.Exists(_target).ShouldBeFalse();
+    }
+
+    private AdapterWindowsBrowserExtensionDeploymentProvider CreateSut(bool deploysFromExtensionProject = false) =>
+        new(_pathProvider, _logger, _applicationBaseDirectory, deploysFromExtensionProject);
 
     private void CreateSourceFile(string relativePath, string content) => CreateFile(_source, relativePath, content);
 

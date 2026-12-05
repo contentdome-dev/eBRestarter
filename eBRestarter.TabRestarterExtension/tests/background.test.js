@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
-const { readExtensionFile, startBackground, TEST_CONFIG } = require('./support/extension-sandbox');
+const { loadPopup, readExtensionFile, startBackground, TEST_CONFIG } = require('./support/extension-sandbox');
 const { settle } = require('./support/settle');
 
 const TARGET_URL = TEST_CONFIG.ZIEL_URL;
@@ -50,11 +50,35 @@ describe('background service worker', () => {
             assert.deepEqual(browser.currentTabs(), [{ id: 3, url: TARGET_URL }]);
             assert.deepEqual(browser.scheduledAlarms(), { ...HEARTBEAT, timeout_3: { delayInMinutes: 5 } });
         });
+
+        // After a restart, and when the browser loads the extension again, it shows the icon of the manifest (ON).
+        const storedSwitches = {
+            'the inactive icon while the redirect is switched off': [{ isActive: false }, INACTIVE_ICON],
+            'the active icon while the redirect is switched on': [{ isActive: true }, ACTIVE_ICON],
+            'the active icon while the switch was never stored': [{}, ACTIVE_ICON],
+        };
+        for (const [description, [storage, icon]] of Object.entries(storedSwitches)) {
+            it(`shows ${description} as soon as the script starts`, async () => {
+                const { browser } = startBackground({ storage });
+
+                await settle();
+
+                assert.deepEqual(browser.callsTo('action.setIcon'), [[{ path: icon }]]);
+            });
+        }
     });
 
     describe('switching the redirect on and off', () => {
+        /** Starts the script with the old switch, then stores the new one, as the popup does before the event. */
+        async function startAndStore(oldValue, newValue, options) {
+            const environment = startBackground({ ...options, storage: { isActive: oldValue } });
+            await settle();
+            await environment.browser.chrome.storage.local.set({ isActive: newValue });
+            return environment;
+        }
+
         it('shows the active icon, starts the heartbeat and cleans up the tabs when switched on', async () => {
-            const { browser } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+            const { browser } = await startAndStore(false, true, { tabs: TWO_TABS });
 
             await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: false, newValue: true } }, 'local');
 
@@ -64,7 +88,7 @@ describe('background service worker', () => {
         });
 
         it('shows the inactive icon and removes all alarms when switched off', async () => {
-            const { browser } = startBackground({ storage: { isActive: false }, alarms: { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } } });
+            const { browser } = await startAndStore(true, false, { alarms: { ...HEARTBEAT, timeout_1: { delayInMinutes: 5 } } });
 
             await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: true, newValue: false } }, 'local');
 
@@ -72,12 +96,13 @@ describe('background service worker', () => {
             assert.deepEqual(browser.scheduledAlarms(), {});
         });
 
+        // The only icon is the one that the start of the script sets.
         it('ignores the switch in other storage areas', async () => {
             const { browser } = startBackground({ storage: { isActive: true }, alarms: HEARTBEAT });
 
             await browser.chrome.storage.onChanged.dispatch({ isActive: { oldValue: true, newValue: false } }, 'sync');
 
-            assert.equal(browser.currentIcon(), undefined);
+            assert.deepEqual(browser.callsTo('action.setIcon'), [[{ path: ACTIVE_ICON }]]);
             assert.deepEqual(browser.scheduledAlarms(), HEARTBEAT);
         });
 
@@ -86,7 +111,7 @@ describe('background service worker', () => {
 
             await browser.chrome.storage.onChanged.dispatch({ customUrl: { newValue: 'https://custom.example/' } }, 'local');
 
-            assert.equal(browser.currentIcon(), undefined);
+            assert.deepEqual(browser.callsTo('action.setIcon'), [[{ path: ACTIVE_ICON }]]);
             assert.deepEqual(browser.scheduledAlarms(), HEARTBEAT);
         });
     });
@@ -98,7 +123,14 @@ describe('background service worker', () => {
             assert.deepEqual(plain(await background.getActiveSettings()), { ZIEL_URL: 'https://custom.example/', WARTEZEIT_MS: 120_000 });
         });
 
-        // Earlier versions of the popup stored an empty wait time as NaN, which the storage keeps as null, and 0 as it was.
+        it('uses the custom settings with the longest wait time of 35791 minutes', async () => {
+            const { background } = startBackground({ storage: { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 35_791 } });
+
+            assert.deepEqual(plain(await background.getActiveSettings()), { ZIEL_URL: 'https://custom.example/', WARTEZEIT_MS: 2_147_460_000 });
+        });
+
+        // Earlier versions of the popup stored an empty wait time as NaN, which the storage keeps as null, and 0,
+        // negative and too long wait times as they were.
         const unusableCustomSettings = {
             'that are switched off': { useCustom: false, customUrl: 'https://custom.example/', customTimeMin: 2 },
             'without a URL': { useCustom: true, customUrl: '', customTimeMin: 2 },
@@ -106,6 +138,8 @@ describe('background service worker', () => {
             'with an empty wait time': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: null },
             'with a wait time of 0 minutes': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 0 },
             'with a negative wait time': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: -5 },
+            'with a wait time above 35791 minutes': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 35_792 },
+            'with a wait time that is not a whole number of minutes': { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 1.5 },
         };
         for (const [description, storage] of Object.entries(unusableCustomSettings)) {
             it(`uses the config file for custom settings ${description}`, async () => {
@@ -141,6 +175,16 @@ describe('background service worker', () => {
                 assert.equal(await background.getActiveSettings(), null);
             });
         }
+
+        // The popup shows a stored wait time as invalid exactly when the background ignores it.
+        it('accepts exactly the wait times that the popup accepts', () => {
+            const { background } = startBackground();
+            const { script: popup } = loadPopup();
+
+            for (const value of [undefined, null, '', 0, -5, 1, 1.5, 7, '7', 35_791, 35_792, Number.NaN]) {
+                assert.equal(background.parseWaitTime(value), popup.parseWaitTime(value), `wait time ${String(value)}`);
+            }
+        });
 
         it('reads the config file that ships with the extension', async () => {
             const { background } = startBackground({ config: JSON.parse(readExtensionFile('tab_restarter_config.json')) });
@@ -248,6 +292,36 @@ describe('background service worker', () => {
             background.forceSingleTabRedirect('https://second-target.example/');
             await settle();
             assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
+        });
+
+        it('keeps the open tabs and accepts the next redirect when the browser cannot list the tabs', async () => {
+            const { browser, background } = startBackground({ tabs: TWO_TABS });
+            browser.failNextTabQuery('No current window.');
+
+            background.forceSingleTabRedirect('https://first-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+
+            background.forceSingleTabRedirect('https://second-target.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 3, url: 'https://second-target.example/' }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
+        });
+
+        it('accepts the next redirect at once when the browser cannot list the tabs one second later', async () => {
+            const { browser, clock, background } = startBackground({ tabs: TWO_TABS });
+            background.forceSingleTabRedirect(TARGET_URL);
+            await settle();
+            browser.failNextTabQuery('No current window.');
+
+            await clock.tick(1000);
+            assert.equal(clock.pendingTimers, 0);
+
+            background.forceSingleTabRedirect('https://next.example/');
+            await settle();
+            assert.deepEqual(browser.currentTabs(), [{ id: 4, url: 'https://next.example/' }]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
         });
 
         const redirectEndings = {
@@ -391,6 +465,16 @@ describe('background service worker', () => {
             await settle();
 
             assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+        });
+
+        it('keeps the tabs when the browser cannot list them', async () => {
+            const { browser, background } = startBackground({ storage: { isActive: true }, tabs: TWO_TABS });
+            browser.failNextTabQuery('No current window.');
+
+            await background.checkAndCleanTabs();
+
+            assert.deepEqual(browser.currentTabs().map((tab) => tab.id), [1, 2]);
+            assert.deepEqual(browser.uncheckedLastErrors(), []);
         });
 
         it('does nothing while a redirect is running', async () => {

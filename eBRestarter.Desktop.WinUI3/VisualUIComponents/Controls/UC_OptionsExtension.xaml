@@ -74,7 +74,8 @@
             </toolkit:SettingsCard.HeaderIcon>
             <NumberBox
                 MinWidth="120"
-                Minimum="1"
+                Maximum="{x:Bind ViewModel.ExtensionWaitTimeMinutesMax, Mode=OneTime}"
+                Minimum="{x:Bind ViewModel.ExtensionWaitTimeMinutesMin, Mode=OneTime}"
                 SpinButtonPlacementMode="Compact"
                 Value="{x:Bind ViewModel.ExtensionWaitTimeMinutes, Mode=TwoWay}" />
         </toolkit:SettingsCard>

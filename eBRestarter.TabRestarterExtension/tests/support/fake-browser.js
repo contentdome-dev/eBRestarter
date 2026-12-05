@@ -73,7 +73,7 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
         return undefined;
     }
 
-    /** Fails the call if a test asked for it with failNextTabCreation() or failNextTabRemoval(). */
+    /** Fails the call if a test asked for it with failNextTabQuery(), failNextTabCreation() or failNextTabRemoval(). */
     function failIfRequested(api) {
         const message = nextFailures.get(api);
         if (message !== undefined) {
@@ -196,7 +196,10 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
             query(queryInfo, callback) {
                 record('tabs.query', [queryInfo]);
                 const stall = stalledTabQueries.shift();
-                return respond(callback, stall === undefined ? listTabs : () => stall.then(listTabs));
+                return respond(callback, () => {
+                    failIfRequested('tabs.query');
+                    return stall === undefined ? listTabs() : stall.then(listTabs);
+                });
             },
             create(createProperties, callback) {
                 record('tabs.create', [createProperties]);
@@ -239,7 +242,12 @@ function createFakeBrowser({ clock, extensionFileExists, storage = {}, tabs: tab
             return answer;
         },
 
-        /** The next tabs.create fails and reports the message through runtime.lastError. */
+        /** The next tabs.query fails: a callback gets the message through runtime.lastError, a promise rejects. */
+        failNextTabQuery(message) {
+            nextFailures.set('tabs.query', message);
+        },
+
+        /** The next tabs.create fails: a callback gets the message through runtime.lastError, a promise rejects. */
         failNextTabCreation(message) {
             nextFailures.set('tabs.create', message);
         },

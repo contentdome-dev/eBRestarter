@@ -66,10 +66,29 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
 
     public ReadOnlyCollection<LanguageOption> ExtensionLanguages { get; }
 
+    public int ExtensionWaitTimeMinutesMax => TabRestarterSettings.MaximumWaitMinutes;
+    public int ExtensionWaitTimeMinutesMin => TabRestarterSettings.MinimumWaitMinutes;
+
     [ObservableProperty] public partial string ExtensionSaveStatus { get; set; } = string.Empty;
     [ObservableProperty] public partial string ExtensionUrl { get; set; } = string.Empty;
     [ObservableProperty] public partial double ExtensionWaitTimeMinutes { get; set; } = 3;
     [ObservableProperty] public partial LanguageOption SelectedExtensionLanguage { get; set; }
+
+    /// <summary>
+    /// Keeps the wait time within the limits, also for a value from an older config file. An empty number box
+    /// reports <see cref="double.NaN"/>; the field then shows the previous value again.
+    /// </summary>
+    partial void OnExtensionWaitTimeMinutesChanged(double oldValue, double newValue)
+    {
+        double validValue = double.IsNaN(newValue)
+            ? oldValue
+            : Math.Clamp(newValue, ExtensionWaitTimeMinutesMin, ExtensionWaitTimeMinutesMax);
+
+        if (!validValue.Equals(newValue))
+        {
+            ExtensionWaitTimeMinutes = validValue;
+        }
+    }
 
     [RelayCommand]
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for opening extension folder in file browser.")]

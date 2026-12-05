@@ -44,6 +44,34 @@ public sealed class TabRestarterExtensionServiceMutationTests
         _configRepository.Received(1).Save(expected);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(TabRestarterSettings.MaximumWaitMinutes)]
+    public void SaveSettings_ShouldAcceptTheLimitsOfTheWaitTime(int minutes)
+    {
+        _sut.SaveSettings(TabRestarterLanguage.German, TimeSpan.FromMinutes(minutes));
+
+        _configRepository.Received(1).Save(Arg.Is<TabRestarterSettings>(settings => settings.WaitTime == TimeSpan.FromMinutes(minutes)));
+    }
+
+    public static TheoryData<TimeSpan> WaitTimesOutsideTheLimits => new()
+    {
+        TimeSpan.FromMinutes(1) - TimeSpan.FromTicks(1),
+        TimeSpan.Zero,
+        TimeSpan.FromMinutes(-5),
+        TimeSpan.FromMinutes(TabRestarterSettings.MaximumWaitMinutes) + TimeSpan.FromTicks(1),
+    };
+
+    [Theory]
+    [MemberData(nameof(WaitTimesOutsideTheLimits))]
+    public void SaveSettings_ShouldThrowArgumentOutOfRangeException_WithoutWriting_WhenTheWaitTimeIsOutsideTheLimits(TimeSpan waitTime)
+    {
+        var exception = Should.Throw<ArgumentOutOfRangeException>(() => _sut.SaveSettings(TabRestarterLanguage.German, waitTime));
+
+        exception.ParamName.ShouldBe("waitTime");
+        _configRepository.DidNotReceiveWithAnyArgs().Save(default!);
+    }
+
     [Fact]
     public void OpenExtensionFolder_ShouldCreateAMissingFolderBeforeOpeningIt()
     {

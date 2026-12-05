@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -6,6 +7,7 @@ using Shouldly;
 using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Core.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
@@ -22,6 +24,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
     private const string ValidJson = """{ "LANGUAGE": "EN", "ZIEL_URL": "https://www.ebesucher.de/surfbar/surfer", "WARTEZEIT_MS": 90000 }""";
 
     private readonly IOutboundPortFileSystem _fileSystem = Substitute.For<IOutboundPortFileSystem>();
+    private readonly FakeLogger<AdapterTabRestarterConfigRepository> _logger = new();
     private readonly IOutboundPortBrowserExtensionPathProvider _pathProvider = Substitute.For<IOutboundPortBrowserExtensionPathProvider>();
 
     public AdapterTabRestarterConfigRepositoryMutationTests()
@@ -69,22 +72,26 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
     }
 
     [Fact]
-    public void Load_ShouldReturnNull_WhenTheFileIsNoJson()
+    public void Load_ShouldReturnNullAndWarn_WhenTheFileIsNoJson()
     {
         GivenConfigFile("{ not json");
 
         CreateSut().Load().ShouldBeNull();
+
+        ShouldHaveWarnedAboutTheUnreadableFile(typeof(JsonException));
     }
 
     [Theory]
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]
-    public void Load_ShouldReturnNull_WhenTheFileCannotBeRead(Type exceptionType)
+    public void Load_ShouldReturnNullAndWarn_WhenTheFileCannotBeRead(Type exceptionType)
     {
         _fileSystem.FileExists(ConfigPath).Returns(true);
         _fileSystem.ReadAllText(ConfigPath).Throws((Exception)Activator.CreateInstance(exceptionType)!);
 
         CreateSut().Load().ShouldBeNull();
+
+        ShouldHaveWarnedAboutTheUnreadableFile(exceptionType);
     }
 
     [Fact]
@@ -120,6 +127,29 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
     }
 
     [Fact]
+    public void Save_ShouldWriteTheLongestWaitTime()
+    {
+        _fileSystem.DirectoryExists(ExtensionFolder).Returns(true);
+
+        CreateSut().Save(new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromMinutes(TabRestarterSettings.MaximumWaitMinutes)));
+
+        using var written = JsonDocument.Parse(WrittenJson());
+        written.RootElement.GetProperty("WARTEZEIT_MS").GetInt32().ShouldBe(2_147_460_000);
+    }
+
+    // 25 days are more milliseconds than the 32-bit number of the config file can hold.
+    [Fact]
+    public void Save_ShouldThrowOverflowException_WithoutWriting_WhenTheWaitTimeDoesNotFit()
+    {
+        _fileSystem.DirectoryExists(ExtensionFolder).Returns(true);
+
+        Should.Throw<OverflowException>(() =>
+            CreateSut().Save(new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromDays(25))));
+
+        _fileSystem.DidNotReceiveWithAnyArgs().WriteAllText(default!, default!);
+    }
+
+    [Fact]
     public void Save_ShouldCreateTheExtensionFolder_WhenItIsMissing()
     {
         CreateSut().Save(new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromMinutes(3)));
@@ -128,8 +158,15 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
         _fileSystem.Received(1).WriteAllText(ConfigPath, Arg.Any<string>());
     }
 
-    private AdapterTabRestarterConfigRepository CreateSut() =>
-        new(_pathProvider, _fileSystem, new FakeLogger<AdapterTabRestarterConfigRepository>());
+    private AdapterTabRestarterConfigRepository CreateSut() => new(_pathProvider, _fileSystem, _logger);
+
+    private void ShouldHaveWarnedAboutTheUnreadableFile(Type exceptionType)
+    {
+        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        entry.Id.Id.ShouldBe(LogEventIds.UserInterface.ExtensionConfigReadFailed);
+        entry.Level.ShouldBe(LogLevel.Warning);
+        entry.Exception.ShouldBeAssignableTo(exceptionType);
+    }
 
     private void GivenConfigFile(string json)
     {

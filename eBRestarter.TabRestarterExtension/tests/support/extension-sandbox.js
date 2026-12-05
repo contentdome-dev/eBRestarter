@@ -123,14 +123,15 @@ function startBackground(options) {
 
 /**
  * Loads popup.js into the elements of popup.html. open() fires DOMContentLoaded and waits until the
- * popup has read its settings.
+ * popup has read its settings. The top-level functions of the script are globals of the returned
+ * script context, e.g. script.parseWaitTime().
  * @param {EnvironmentOptions} [options]
  */
 function loadPopup(options) {
     const { clock, browser, globals } = createEnvironment(options);
     const document = createDocumentFromHtml(readExtensionFile('popup.html'));
-    runExtensionScript('popup.js', { ...globals, document });
-    return { clock, browser, document, open: () => fireDomContentLoaded(document) };
+    const script = runExtensionScript('popup.js', { ...globals, document });
+    return { clock, browser, document, script, open: () => fireDomContentLoaded(document) };
 }
 
 module.exports = { extensionFileExists, listExtensionFiles, loadPopup, readExtensionFile, startBackground, TEST_CONFIG };

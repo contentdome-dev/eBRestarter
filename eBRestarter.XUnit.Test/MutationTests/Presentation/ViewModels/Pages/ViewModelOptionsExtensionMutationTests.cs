@@ -98,6 +98,79 @@ public sealed class ViewModelOptionsExtensionMutationTests
         sut.SelectedExtensionLanguage.Index.ShouldBe(expectedIndex);
     }
 
+    // An older version wrote any number into the config file; the field shows the nearest valid wait time.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(-5, 1)]
+    [InlineData(40_000, 35_791)]
+    public void Constructor_ShouldShowTheNearestValidWaitTime_WhenTheStoredOneIsOutsideTheLimits(int storedMinutes, int expectedMinutes)
+    {
+        _extension.LoadSettings().Returns(new TabRestarterSettings(TabRestarterLanguage.German, "https://surf.example/SurfUser", TimeSpan.FromMinutes(storedMinutes)));
+
+        var sut = Create();
+
+        sut.ExtensionWaitTimeMinutes.ShouldBe(expectedMinutes);
+    }
+
+    [Fact]
+    public void ExtensionWaitTimeMinutes_ShouldOfferTheLimitsOfTheWaitTime()
+    {
+        var sut = Create();
+
+        sut.ExtensionWaitTimeMinutesMin.ShouldBe(TabRestarterSettings.MinimumWaitMinutes);
+        sut.ExtensionWaitTimeMinutesMax.ShouldBe(TabRestarterSettings.MaximumWaitMinutes);
+    }
+
+    [Theory]
+    [InlineData(0.5, 1)]
+    [InlineData(1, 1)]
+    [InlineData(2.5, 2.5)]
+    [InlineData(35_791, 35_791)]
+    [InlineData(35_792, 35_791)]
+    [InlineData(double.PositiveInfinity, 35_791)]
+    public void ExtensionWaitTimeMinutes_ShouldStayWithinTheLimits(double minutes, double expected)
+    {
+        var sut = Create();
+        var notifiedValues = new List<double>();
+        sut.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ViewModelOptionsExtension.ExtensionWaitTimeMinutes))
+            {
+                notifiedValues.Add(sut.ExtensionWaitTimeMinutes);
+            }
+        };
+
+        sut.ExtensionWaitTimeMinutes = minutes;
+
+        sut.ExtensionWaitTimeMinutes.ShouldBe(expected);
+        notifiedValues.ShouldNotBeEmpty();
+        notifiedValues.ShouldAllBe(value => value == expected);
+    }
+
+    [Fact]
+    public void ExtensionWaitTimeMinutes_ShouldKeepThePreviousValue_WhenTheNumberBoxIsEmpty()
+    {
+        var sut = Create();
+        sut.ExtensionWaitTimeMinutes = 7;
+
+        sut.ExtensionWaitTimeMinutes = double.NaN;
+
+        sut.ExtensionWaitTimeMinutes.ShouldBe(7);
+    }
+
+    [Fact]
+    public async Task SaveExtensionConfig_ShouldSaveThePreviousWaitTime_WhenTheNumberBoxIsEmpty()
+    {
+        var sut = CreateSaving();
+        sut.ExtensionWaitTimeMinutes = 7;
+        sut.ExtensionWaitTimeMinutes = double.NaN;
+
+        await sut.SaveExtensionConfigCommand.ExecuteAsync(null);
+
+        _extension.Received(1).SaveSettings(Arg.Any<TabRestarterLanguage>(), TimeSpan.FromMinutes(7));
+        await _dialogService.DidNotReceiveWithAnyArgs().ShowMessageAsync(default!, default!, default);
+    }
+
     [Fact]
     public void Constructor_ShouldKeepTheFirstLanguage_WhenTheStoredOneIsNotOffered()
     {

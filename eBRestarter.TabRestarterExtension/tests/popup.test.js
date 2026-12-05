@@ -210,6 +210,12 @@ describe('popup', () => {
             assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
         });
 
+        it('explains an invalid stored wait time in German when the popup is German', async () => {
+            const { document } = await openPopup({ config: GERMAN_CONFIG, storage: { useCustom: true, customUrl: 'https://custom.example/', customTimeMin: 0 } });
+
+            assert.equal(document.getElementById('status').textContent, GERMAN_INVALID_WAIT_TIME);
+        });
+
         it('stores nothing and explains the empty wait time in German when saving before the popup has read its settings', async () => {
             const { browser, document } = loadPopup({ config: TEST_CONFIG });
 

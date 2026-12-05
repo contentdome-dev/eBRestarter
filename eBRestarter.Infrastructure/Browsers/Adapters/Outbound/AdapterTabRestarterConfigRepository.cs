@@ -71,7 +71,8 @@ public sealed partial class AdapterTabRestarterConfigRepository(
         {
             LANGUAGE = settings.Language == TabRestarterLanguage.English ? EnglishCode : GermanCode,
             ZIEL_URL = settings.TargetUrl,
-            WARTEZEIT_MS = (int)settings.WaitTime.TotalMilliseconds,
+            // A wait time that does not fit fails instead of being cut to the largest number.
+            WARTEZEIT_MS = checked((int)settings.WaitTime.TotalMilliseconds),
         };
 
         _fileSystem.WriteAllText(ConfigFilePath, JsonSerializer.Serialize(dto, TabRestarterJsonContext.Default.ExtensionConfig));

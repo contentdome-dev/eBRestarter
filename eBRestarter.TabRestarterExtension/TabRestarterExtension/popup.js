@@ -94,9 +94,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('useCustom').checked = data.useCustom || false;
     document.getElementById('zielUrl').value = data.customUrl || "";
-    document.getElementById('wartezeitMin').value = data.customTimeMin || 3;
+    showStoredWaitTime(data.useCustom, data.customTimeMin);
     toggleFields();
 });
+
+// Zeigt eine gültige gespeicherte Wartezeit, sonst 3 Minuten. Ältere Versionen speicherten auch leere, 0,
+// negative und zu große Werte. Mit einer solchen Wartezeit nutzt der Hintergrund die eigenen Werte nicht;
+// sind sie eingeschaltet, bleibt die Wartezeit deshalb stehen und die Meldung erklärt, was gültig ist.
+function showStoredWaitTime(useCustom, storedMinutes) {
+    const field = document.getElementById('wartezeitMin');
+    if (parseWaitTime(storedMinutes) !== null) {
+        field.value = storedMinutes;
+    } else if (useCustom && storedMinutes !== undefined) {
+        field.value = storedMinutes ?? "";
+        showStatus(dict[currentLang].invalidTimeMsg, true);
+    } else {
+        field.value = 3;
+    }
+}
 
 // EVENT-LISTENER: Wenn der Nutzer im Dropdown die Sprache ändert
 document.getElementById('languageSelect').addEventListener('change', (e) => {
@@ -139,9 +154,10 @@ function toggleFields() {
     area.style.pointerEvents = isChecked ? "auto" : "none";
 }
 
-// Wartezeit aus dem Feld: nur ganze Minuten von 1 bis MAX_WAIT_MINUTES, sonst null (ein leeres Feld ergibt 0)
-function parseWaitTime(text) {
-    const minutes = Number(text);
+// Wartezeit aus dem Feld oder dem Speicher: nur ganze Minuten von 1 bis MAX_WAIT_MINUTES, sonst null
+// (ein leeres Feld ergibt 0). Der Hintergrund nutzt dieselbe Regel.
+function parseWaitTime(value) {
+    const minutes = Number(value);
     return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_WAIT_MINUTES ? minutes : null;
 }
 
