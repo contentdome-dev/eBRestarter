@@ -124,6 +124,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | GitHub Releases | Check for new eBRestarter versions | HTTPS, REST | `api.github.com` | `AdapterGitHubUpdateService` |
 | Browser vendors | Installers of Chrome, Edge, Firefox, Brave and Vivaldi | HTTPS | – | `AdapterHttpClientDownloadHandler` |
 | Windows DPAPI | Local encryption of the API key, no network connection | Data Protection API | – | `AdapterWindowsEncryptionUtility` |
+| Windows WinTrust | Checks the Authenticode signature of a downloaded browser installer before it starts; the revocation check may contact the certificate authorities | WinVerifyTrust, Authenticode | – | `AdapterWindowsAuthenticodeVerifier` |
 
 ### Hexagon
 
@@ -177,7 +178,7 @@ These rules are not only conventions: `ArchitectureTests/ClassificationRuleTests
 | [`ApiRequest`](eBRestarter.Infrastructure/Api/ObjectArchetypes/Models/ApiRequest.cs#L5) – only requests for points and the login check contain the eBesucher user name and API key; update checks on GitHub and IP requests do not | Name: `Username`; Credentials: `Password` | `EVisitorAccountService`, `ManageApplicationUpdatesUseCase` | – | eBesucher, GitHub Releases |
 | [`AppConfig`](eBRestarter.Core/Domain/ValueObjects/AppConfig.cs#L10) – eBesucher user name of the surf account, stored in the settings file | Name: `Username` | `RestarterCycleService`, `SettingsStoreService` | – | – |
 | [`AutoLogonCredentials`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/AutoLogonCredentials.cs#L3) – Windows account from the auto-logon dialog | Name: `Username`; Credentials: `Password` | – | – | – |
-| [`AutoLogonDialogLayout`](eBRestarter.Presentation/ObjectArchetypes/DTOs/Presentation/AutoLogonDialogLayout.cs#L12) | Name: `Username` | – | – | – |
+| [`AutoLogonDialogLayout`](eBRestarter.Presentation/ObjectArchetypes/DTOs/Presentation/AutoLogonDialogLayout.cs#L12) – current Windows user name and domain that prefill the auto-logon dialog; not stored | Name: `Username` | – | – | – |
 | [`ConfigureAutoLogonRequest`](eBRestarter.Core/Application/AutoLogon/ObjectArchetypes/DTOs/ConfigureAutoLogonRequest.cs#L3) – Windows account for the automatic logon, stored in the registry; Windows stores the password as an LSA secret | Name: `Username`; Credentials: `Password` | `ConfigureAutoLogonUseCase` | – | – |
 | [`GeneralSettings`](eBRestarter.Core/Domain/ValueObjects/GeneralSettings.cs#L8) – eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI) | – | `SettingsStoreService` | – | – |
 | [`IpInfoData`](eBRestarter.Core/Application/Api/ObjectArchetypes/DTOs/IpInfoData.cs#L3) | Network data: `IpAddress` | `EVisitorAccountService` | – | eBesucher |

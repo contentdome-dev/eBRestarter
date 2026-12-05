@@ -1,15 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="1100" height="442" viewBox="0 0 1100 442" role="img" aria-label="System context of eBRestarter: who uses eBRestarter and which external systems it talks to" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" data-generator="ArchitectureAtlas" width="1100" height="518" viewBox="0 0 1100 518" role="img" aria-label="System context of eBRestarter: who uses eBRestarter and which external systems it talks to" xml:lang="en" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
 <title>System context of eBRestarter: who uses eBRestarter and which external systems it talks to</title>
-<rect x="0.5" y="0.5" width="1099" height="441" rx="12" fill="#fdfdfc" stroke="#e4e2dc" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="1099" height="517" rx="12" fill="#fdfdfc" stroke="#e4e2dc" stroke-width="1"/>
 <text x="24" y="42" font-size="18" fill="#121211" font-weight="650">eBRestarter · System context</text>
 <defs><marker id="sc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6a6963"/></marker></defs>
-<path d="M224,241 C310,241 329,241 413,241" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
-<rect x="228" y="224" width="32.2" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
-<text x="232" y="235" font-size="11" fill="#6a6963">uses</text>
-<path d="M655,193 C741,193 760,127 844,127" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
-<path d="M655,225 C741,225 760,203 844,203" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
-<path d="M655,257 C741,257 760,279 844,279" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
-<path d="M655,289 C741,289 760,355 844,355" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M224,279 C310,279 329,279 413,279" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<rect x="228" y="262" width="32.2" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
+<text x="232" y="273" font-size="11" fill="#6a6963">uses</text>
+<path d="M655,225.7 C741,225.7 760,127 844,127" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,252.3 C741,252.3 760,203 844,203" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,279 C741,279 760,279 844,279" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,305.7 C741,305.7 760,355 844,355" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
+<path d="M655,332.3 C741,332.3 760,431 844,431" fill="none" stroke="#6a6963" stroke-width="1.2" marker-end="url(#sc-arrow)"/>
 <rect x="761.7" y="110" width="80.3" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
 <text x="838" y="121" font-size="11" fill="#6a6963" text-anchor="end">HTTPS, REST</text>
 <rect x="761.7" y="186" width="80.3" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
@@ -18,18 +19,20 @@
 <text x="838" y="273" font-size="11" fill="#6a6963" text-anchor="end">HTTPS</text>
 <rect x="731.9" y="338" width="110.1" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
 <text x="838" y="349" font-size="11" fill="#6a6963" text-anchor="end">Data Protection API</text>
+<rect x="683.8" y="414" width="158.2" height="15" rx="3" fill="#fdfdfc" fill-opacity="0.9"/>
+<text x="838" y="425" font-size="11" fill="#6a6963" text-anchor="end">WinVerifyTrust, Authenticode</text>
 <g data-node="sc-user:0" aria-label="Desktop users">
-<rect x="24" y="212" width="200" height="58" rx="10" fill="#f2f1ee" stroke="#d0cec6" stroke-width="1"/>
-<circle cx="46" cy="232" r="6.5" fill="#2a78d6"/>
-<path d="M36,254 C36,242 56,242 56,254 Z" fill="#2a78d6"/>
-<text x="66" y="237" font-size="13" fill="#121211" font-weight="650">Desktop users</text>
-<text x="66" y="255" font-size="11" fill="#6a6963">[Person]</text>
+<rect x="24" y="250" width="200" height="58" rx="10" fill="#f2f1ee" stroke="#d0cec6" stroke-width="1"/>
+<circle cx="46" cy="270" r="6.5" fill="#2a78d6"/>
+<path d="M36,292 C36,280 56,280 56,292 Z" fill="#2a78d6"/>
+<text x="66" y="275" font-size="13" fill="#121211" font-weight="650">Desktop users</text>
+<text x="66" y="293" font-size="11" fill="#6a6963">[Person]</text>
 </g>
 <g data-node="sc-self" aria-label="eBRestarter">
-<rect x="415" y="161" width="240" height="160" rx="14" fill="#2a78d6"/>
-<text x="535" y="219" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">eBRestarter</text>
-<text x="535" y="241" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">[Software system]</text>
-<text x="535" y="267" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">19 use cases</text>
+<rect x="415" y="199" width="240" height="160" rx="14" fill="#2a78d6"/>
+<text x="535" y="257" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">eBRestarter</text>
+<text x="535" y="279" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">[Software system]</text>
+<text x="535" y="305" font-size="12" fill="#ffffff" text-anchor="middle" opacity="0.8">19 use cases</text>
 </g>
 <g data-node="sc-system:config:e-besucher" aria-label="eBesucher">
 <rect x="846" y="96" width="230" height="62" rx="10" fill="#f2f1ee" stroke="#8d8b84" stroke-width="1.5"/>
@@ -59,6 +62,13 @@
 <text x="862" y="362" font-size="11" fill="#6a6963">[External system]</text>
 <text x="862" y="377" font-size="11" fill="#4b4a46">Local encryption of the API key, no n…</text>
 </g>
-<text x="24" y="424" font-size="11" fill="#6a6963">External systems from the outbound adapters and from systems in the configuration.</text>
-<text x="1076" y="424" font-size="11" fill="#6a6963" text-anchor="end">ArchitectureAtlas</text>
+<g data-node="sc-system:config:windows-win-trust" aria-label="Windows WinTrust">
+<rect x="846" y="400" width="230" height="62" rx="10" fill="#f2f1ee" stroke="#8d8b84" stroke-width="1.5"/>
+<rect x="846" y="410" width="4" height="42" rx="2" fill="#8d8b84"/>
+<text x="862" y="422" font-size="13" fill="#121211" font-weight="650">Windows WinTrust</text>
+<text x="862" y="438" font-size="11" fill="#6a6963">[External system]</text>
+<text x="862" y="453" font-size="11" fill="#4b4a46">Checks the Authenticode signature of…</text>
+</g>
+<text x="24" y="500" font-size="11" fill="#6a6963">External systems from the outbound adapters and from systems in the configuration.</text>
+<text x="1076" y="500" font-size="11" fill="#6a6963" text-anchor="end">ArchitectureAtlas</text>
 </svg>

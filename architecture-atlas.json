@@ -18,6 +18,7 @@
       "ApiRequest": "only requests for points and the login check contain the eBesucher user name and API key; update checks on GitHub and IP requests do not",
       "AppConfig": "eBesucher user name of the surf account, stored in the settings file",
       "AutoLogonCredentials": "Windows account from the auto-logon dialog",
+      "AutoLogonDialogLayout": "current Windows user name and domain that prefill the auto-logon dialog; not stored",
       "ConfigureAutoLogonRequest": "Windows account for the automatic logon, stored in the registry; Windows stores the password as an LSA secret",
       "GeneralSettings": "eBesucher API user name and API key, stored in the settings file (key encrypted with DPAPI)"
     }
@@ -27,6 +28,8 @@
     { "name": "eBesucher", "description": "Account, earnings and Surfbar API", "technology": "HTTPS, REST", "hosts": ["ebesucher.de"] },
     { "name": "GitHub Releases", "description": "Check for new eBRestarter versions", "technology": "HTTPS, REST", "hosts": ["github.com"] },
     { "name": "Browser vendors", "description": "Installers of Chrome, Edge, Firefox, Brave and Vivaldi", "technology": "HTTPS", "adapters": ["**/AdapterHttpClientDownloadHandler.cs"] },
-    { "name": "Windows DPAPI", "description": "Local encryption of the API key, no network connection", "technology": "Data Protection API", "adapters": ["**/AdapterWindowsEncryptionUtility.cs"] }
+    { "name": "Windows DPAPI", "description": "Local encryption of the API key, no network connection", "technology": "Data Protection API", "adapters": ["**/AdapterWindowsEncryptionUtility.cs"] },
+    // The WinTrust call is in WinTrustWrapper, so ArchitectureAtlas no longer sees it in the adapter.
+    { "name": "Windows WinTrust", "description": "Checks the Authenticode signature of a downloaded browser installer before it starts; the revocation check may contact the certificate authorities", "technology": "WinVerifyTrust, Authenticode", "adapters": ["**/AdapterWindowsAuthenticodeVerifier.cs"] }
   ]
 }
