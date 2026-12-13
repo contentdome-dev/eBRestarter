@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -14,7 +15,6 @@ using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 using eBRestarter.Infrastructure.Update.Adapters.Outbound;
-using ApiHttpMethod = eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums.HttpMethod;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Update;
 
@@ -76,7 +76,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         await _restClient.Received(1).ExecuteGetAsync(
-            Arg.Is<ApiRequest>(request => request.Url == LatestReleaseApiUrl && request.Method == ApiHttpMethod.GET),
+            Arg.Is<ApiRequest>(request => request.Url == LatestReleaseApiUrl),
             Arg.Any<CancellationToken>());
     }
 
@@ -98,15 +98,15 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
 
     // No connection, a server error or a rate limit say nothing about the version: the check failed.
     [Theory]
-    [InlineData(ResponseCode.NoConnectionToServer)]
-    [InlineData(ResponseCode.GeneralExceptionError)]
-    [InlineData(ResponseCode.HTTPTimeout)]
-    [InlineData(ResponseCode.HttpRE429)]
-    [InlineData(ResponseCode.InternalServerError)]
-    public async Task CheckForUpdateAsync_ShouldReportAFailedCheckAndWarn_WhenTheRequestFails(ResponseCode statusCode)
+    [InlineData(ApiErrorKind.ConnectionFailed, null)]
+    [InlineData(ApiErrorKind.UnexpectedError, null)]
+    [InlineData(ApiErrorKind.Timeout, null)]
+    [InlineData(ApiErrorKind.RateLimited, HttpStatusCode.TooManyRequests)]
+    [InlineData(ApiErrorKind.HttpError, HttpStatusCode.InternalServerError)]
+    public async Task CheckForUpdateAsync_ShouldReportAFailedCheckAndWarn_WhenTheRequestFails(ApiErrorKind errorKind, HttpStatusCode? httpStatusCode)
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = false, StatusCode = statusCode, Content = ReleaseJson() });
+            .Returns(new ApiResponse { IsSuccess = false, ErrorKind = errorKind, HttpStatusCode = httpStatusCode, Content = ReleaseJson() });
 
         UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
@@ -124,7 +124,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     public async Task CheckForUpdateAsync_ShouldReportNoUpdateWithoutAFailure_WhenTheRepositoryHasNoRelease()
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.NotFound, Content = "{}" });
+            .Returns(new ApiResponse { IsSuccess = false, HttpStatusCode = HttpStatusCode.NotFound, ErrorKind = ApiErrorKind.HttpError, Content = "{}" });
 
         UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
@@ -140,7 +140,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     public async Task CheckForUpdateAsync_ShouldReportAFailedCheck_WhenTheSuccessfulResponseHasNoContent(string? content)
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
+            .Returns(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.OK, Content = content });
 
         UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
@@ -560,6 +560,6 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     private void RespondWith(string content)
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
+            .Returns(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.OK, Content = content });
     }
 }

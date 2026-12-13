@@ -1,15 +1,13 @@
-using System;
-using System.IO;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Extensions;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Constants;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Browsers.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Application.Platform.Ports.Outbound;
-using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : IOutboundPortBrowserExtensionDeployment, IOutboundPortBrowserExtensionPathProvider
+public sealed class AdapterWindowsBrowserExtensionDeploymentProvider : IOutboundPortBrowserExtensionDeployment, IOutboundPortBrowserExtensionPathProvider
 {
     private const string AllFilesSearchPattern = "*.*";
     private const string AnyNameSearchPattern = "*";
@@ -40,8 +38,7 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
     [ActivatorUtilitiesConstructor]
     public AdapterWindowsBrowserExtensionDeploymentProvider(
         IOutboundPortAppPathProvider pathProvider,
-        ILogger<AdapterWindowsBrowserExtensionDeploymentProvider> logger)
-        : this(pathProvider, logger, AppDomain.CurrentDomain.BaseDirectory, DeploysFromExtensionProjectInThisBuild)
+        ILogger<AdapterWindowsBrowserExtensionDeploymentProvider> logger) : this(pathProvider, logger, AppDomain.CurrentDomain.BaseDirectory, DeploysFromExtensionProjectInThisBuild)
     {
     }
 
@@ -79,28 +76,35 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
     {
         string sourcePath = RetrieveSourceFolderPath();
 
-        if (!Directory.Exists(sourcePath))
+        if (Directory.Exists(sourcePath) is false)
         {
             return;
         }
 
         string targetPath = RetrieveExtensionFolderPath();
+
         Directory.CreateDirectory(targetPath);
+
         CopyChangedFiles(sourcePath, targetPath);
+
         RemoveFilesTheExtensionNoLongerHas(sourcePath, targetPath);
     }
 
-    public string RetrieveExtensionFolderPath() => Path.Combine(_pathProvider.RetrieveAppDataDirectory(), ExtensionFolderName);
+    public string RetrieveExtensionFolderPath()
+    {
+        return Path.Combine(_pathProvider.RetrieveAppDataDirectory(), ExtensionFolderName);
+    }
 
     private string RetrieveSourceFolderPath()
     {
-        if (!_deploysFromExtensionProject)
+        if (_deploysFromExtensionProject is false)
         {
             return Path.Combine(_applicationBaseDirectory, ExtensionFolderName);
         }
 
         // Navigate 6 directory levels up from the build output to reach the solution root directory.
         string solutionDirectory = Path.GetFullPath(Path.Combine(_applicationBaseDirectory, DebugSolutionRelativePath));
+
         return Path.Combine(solutionDirectory, ExtensionProjectFolderName, ExtensionFolderName);
     }
 
@@ -109,12 +113,14 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
         foreach (string dirPath in Directory.GetDirectories(sourceDir, AnyNameSearchPattern, SearchOption.AllDirectories))
         {
             string relativePath = Path.GetRelativePath(sourceDir, dirPath);
+
             Directory.CreateDirectory(Path.Combine(targetDir, relativePath));
         }
 
         foreach (string sourceFile in Directory.GetFiles(sourceDir, AllFilesSearchPattern, SearchOption.AllDirectories))
         {
             string relativePath = Path.GetRelativePath(sourceDir, sourceFile);
+
             string targetFile = Path.Combine(targetDir, relativePath);
 
             if (File.Exists(targetFile) && (IsSettingsFile(relativePath) || HaveSameContent(sourceFile, targetFile)))
@@ -144,7 +150,7 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // A leftover file does no harm, and the next call tries again.
-                LogObsoleteFileNotRemoved(exception, relativePath);
+                _logger.LogObsoleteFileNotRemoved(exception, relativePath);
             }
         }
     }
@@ -162,11 +168,9 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
         }
 
         byte[] firstBytes = File.ReadAllBytes(firstFile);
+
         byte[] secondBytes = File.ReadAllBytes(secondFile);
+
         return firstBytes.AsSpan().SequenceEqual(secondBytes);
     }
-
-    [LoggerMessage(EventId = LogEventIds.UserInterface.ExtensionObsoleteFileNotRemoved, Level = LogLevel.Warning,
-        Message = "The file {File} of an older TabRestarter extension could not be removed from the deployed copy.")]
-    private partial void LogObsoleteFileNotRemoved(Exception exception, string file);
 }

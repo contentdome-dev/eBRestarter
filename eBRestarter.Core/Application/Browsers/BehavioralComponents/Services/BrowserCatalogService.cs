@@ -28,7 +28,7 @@ public sealed class BrowserCatalogService : IInboundPortBrowserCatalog
     {
         IEnumerable<BrowserInfo> browsers = await _browserDiscovery.FindInstalledBrowsersAsync().ConfigureAwait(false);
 
-        return [.. browsers];
+        return browsers.ToList();
     }
 
     public BrowserInfo Describe(BrowserType type)
@@ -57,21 +57,26 @@ public sealed class BrowserCatalogService : IInboundPortBrowserCatalog
     {
         IOutboundPortBrowser browser = _browserFactory.Create(type);
 
-        return !string.IsNullOrWhiteSpace(browser.ExtensionInstallUrl) && browser.Start(browser.ExtensionInstallUrl);
+        if (string.IsNullOrWhiteSpace(browser.ExtensionInstallUrl))
+        {
+            return false;
+        }
+
+        return browser.Start(browser.ExtensionInstallUrl);
     }
 
     public void SelectBrowser(BrowserType type)
     {
         _settingsStore.Update(config =>
         {
-            BrowserSettings updatedBrowser = config.Browser with
+            BrowserSettings updatedBrowserSettings = config.Browser with
             {
                 Selected = type.ToString()
             };
 
             return config with
             {
-                Browser = updatedBrowser
+                Browser = updatedBrowserSettings
             };
         });
     }

@@ -14,17 +14,23 @@ public sealed class IconCreditProvider : IIconCreditProvider
 
     private static readonly List<IconCredit> StaticIconCredits = BuildIconCredits();
 
-    public List<IconCredit> GetIconCredits() => StaticIconCredits;
+    public List<IconCredit> GetIconCredits()
+    {
+        return StaticIconCredits;
+    }
 
     private static List<IconCredit> BuildIconCredits()
     {
-        static IconCredit CreateCredit(string browser, string creator, string fileName, string url) => new()
+        static IconCredit CreateCredit(string browser, string creator, string fileName, string url)
         {
-            IconCreator = $"{browser}: {creator}",
-            IconImageSource = IconPath + fileName,
-            IconHyperLink = url,
-            IconHyperLinkContent = url
-        };
+            return new()
+            {
+                IconCreator = $"{browser}: {creator}",
+                IconImageSource = IconPath + fileName,
+                IconHyperLink = url,
+                IconHyperLinkContent = url
+            };
+        }
 
         return
         [

@@ -1,4 +1,5 @@
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
+using Microsoft.Win32.SafeHandles;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -15,7 +16,6 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
     {
         LsaUnicodeString secretKey = default;
         LsaUnicodeString secretValue = default;
-        IntPtr lsaPolicyHandle = IntPtr.Zero;
 
         try
         {
@@ -26,17 +26,9 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
                 secretValue = InitLsaString(value);
             }
 
-            LsaObjectAttributes objectAttributes = new();
+            using SafeLsaPolicyHandle lsaPolicyHandle = OpenPolicyHandle();
 
-            // No system name: the policy of this computer.
-            uint result = LsaOpenPolicy(IntPtr.Zero, ref objectAttributes, LsaPolicyAccessRights, out lsaPolicyHandle);
-
-            if (result != 0)
-            {
-                uint winError = LsaNtStatusToWinError(result);
-
-                throw new Win32Exception((int)winError, $"LsaOpenPolicy failed with NTSTATUS 0x{result:X8}.");
-            }
+            uint result;
 
             if (value is null)
             {
@@ -50,7 +42,7 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
             // Deleting a secret that does not exist (auto-logon was never set up or is already off) is no failure.
             bool isMissingSecretDeleted = value is null && result == StatusObjectNameNotFound;
 
-            if (result != 0 && !isMissingSecretDeleted)
+            if (result != 0 && isMissingSecretDeleted is false)
             {
                 uint winError = LsaNtStatusToWinError(result);
 
@@ -59,11 +51,6 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
         }
         finally
         {
-            if (lsaPolicyHandle != IntPtr.Zero)
-            {
-                _ = LsaClose(lsaPolicyHandle);
-            }
-
             FreeLsaString(secretKey);
 
             // The copy of the password is overwritten before the memory is released.
@@ -74,21 +61,40 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
         }
     }
 
-    private static void FreeLsaString(LsaUnicodeString lus)
+    private static SafeLsaPolicyHandle OpenPolicyHandle()
     {
-        if (lus.Buffer != IntPtr.Zero)
+        LsaObjectAttributes objectAttributes = new();
+
+        // No system name: the policy of this computer.
+        uint result = LsaOpenPolicy(IntPtr.Zero, ref objectAttributes, LsaPolicyAccessRights, out SafeLsaPolicyHandle lsaPolicyHandle);
+
+        if (result != 0)
         {
-            Marshal.FreeHGlobal(lus.Buffer);
+            lsaPolicyHandle.Dispose();
+
+            uint winError = LsaNtStatusToWinError(result);
+
+            throw new Win32Exception((int)winError, $"LsaOpenPolicy failed with NTSTATUS 0x{result:X8}.");
+        }
+
+        return lsaPolicyHandle;
+    }
+
+    private static void FreeLsaString(LsaUnicodeString lsaString)
+    {
+        if (lsaString.Buffer != IntPtr.Zero)
+        {
+            Marshal.FreeHGlobal(lsaString.Buffer);
         }
     }
 
-    private static LsaUnicodeString InitLsaString(string s)
+    private static LsaUnicodeString InitLsaString(string value)
     {
         return new LsaUnicodeString
         {
-            Length = (ushort)(s.Length * 2),
-            MaximumLength = (ushort)((s.Length + 1) * 2),
-            Buffer = Marshal.StringToHGlobalUni(s)
+            Length = (ushort)(value.Length * 2),
+            MaximumLength = (ushort)((value.Length + 1) * 2),
+            Buffer = Marshal.StringToHGlobalUni(value)
         };
     }
 
@@ -99,14 +105,26 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
     private static partial uint LsaNtStatusToWinError(uint status);
 
     [LibraryImport("advapi32.dll")]
-    private static partial uint LsaOpenPolicy(IntPtr SystemName, ref LsaObjectAttributes ObjectAttributes, uint DesiredAccess, out IntPtr PolicyHandle);
+    private static partial uint LsaOpenPolicy(IntPtr SystemName, ref LsaObjectAttributes ObjectAttributes, uint DesiredAccess, out SafeLsaPolicyHandle PolicyHandle);
 
     [LibraryImport("advapi32.dll", EntryPoint = "LsaStorePrivateData")]
-    private static partial uint LsaStorePrivateData(IntPtr PolicyHandle, ref LsaUnicodeString KeyName, ref LsaUnicodeString PrivateData);
+    private static partial uint LsaStorePrivateData(SafeLsaPolicyHandle PolicyHandle, ref LsaUnicodeString KeyName, ref LsaUnicodeString PrivateData);
 
     [LibraryImport("advapi32.dll", EntryPoint = "LsaStorePrivateData")]
-    private static partial uint LsaStorePrivateData(IntPtr PolicyHandle, ref LsaUnicodeString KeyName, IntPtr PrivateData);
+    private static partial uint LsaStorePrivateData(SafeLsaPolicyHandle PolicyHandle, ref LsaUnicodeString KeyName, IntPtr PrivateData);
 
+
+    private sealed partial class SafeLsaPolicyHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        public SafeLsaPolicyHandle() : base(ownsHandle: true)
+        {
+        }
+
+        protected override bool ReleaseHandle()
+        {
+            return LsaClose(handle) == 0;
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct LsaUnicodeString

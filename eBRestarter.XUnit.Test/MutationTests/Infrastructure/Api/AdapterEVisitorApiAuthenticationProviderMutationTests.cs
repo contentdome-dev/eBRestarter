@@ -1,9 +1,9 @@
+using System.Net;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
-using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Api;
@@ -35,7 +35,7 @@ public sealed class AdapterEVisitorApiAuthenticationProviderMutationTests
     public async Task VerifyCredentialsAsync_ShouldTreatASuccessfulResponseAsValid_EvenWithAnUnauthorizedStatusCode()
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.HttpRE401 });
+            .Returns(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.Unauthorized });
         AdapterEVisitorApiAuthenticationProvider sut = new(_restClient);
 
         ApiCredentialsCheck result = await sut.VerifyCredentialsAsync("surfer", "api-key");

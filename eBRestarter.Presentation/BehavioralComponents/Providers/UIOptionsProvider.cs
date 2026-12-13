@@ -47,6 +47,7 @@ public sealed class UIOptionsProvider : IUIOptionsProvider
     public IEnumerable<LanguageOption> GetAvailableLanguages()
     {
         string germanName = _localization.RetrieveString(KeyLangGerman);
+
         string englishName = _localization.RetrieveString(KeyLangEnglish);
 
         if (germanName.StartsWith(FallbackBracket))

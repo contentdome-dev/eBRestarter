@@ -24,21 +24,21 @@ public sealed class RestartTaskDisplayStateHandler : IInboundPortRestartTaskDisp
     public RestartTaskDisplayState RetrieveCurrentState()
     {
         AppConfig config = _settingsStore.Current;
-        BrowserSettings browser = config.Browser;
+        BrowserSettings browserSettings = config.Browser;
 
-        int intervalDays = browser.DeleteBrowserCacheIntervalDays;
-        bool isCleanupActive = browser.IsCleanupEnabled;
+        int intervalDays = browserSettings.DeleteBrowserCacheIntervalDays;
+        bool isCleanupActive = browserSettings.IsCleanupEnabled;
 
         return new RestartTaskDisplayState
         {
             Username = config.Username,
-            SelectedBrowser = browser.Selected,
-            RuntimeSeconds = browser.RuntimeHours * SecondsPerHour,
-            PauseSeconds = browser.RuntimePauseSeconds,
-            CheckBrowserAliveRoutine = browser.CheckBrowserAliveRoutine,
+            SelectedBrowser = browserSettings.Selected,
+            RuntimeSeconds = browserSettings.RuntimeHours * SecondsPerHour,
+            PauseSeconds = browserSettings.RuntimePauseSeconds,
+            CheckBrowserAliveRoutine = browserSettings.CheckBrowserAliveRoutine,
             IsCleanupActive = isCleanupActive,
-            NextCleanupDate = isCleanupActive ? browser.NextBrowserDeleteCacheDate : null,
-            IsCleanupDue = isCleanupActive && _cleanupScheduleService.ShouldRunCleanupNow(intervalDays, browser.NextBrowserDeleteCacheDate),
+            NextCleanupDate = isCleanupActive ? browserSettings.NextBrowserDeleteCacheDate : null,
+            IsCleanupDue = isCleanupActive && _cleanupScheduleService.ShouldRunCleanupNow(intervalDays, browserSettings.NextBrowserDeleteCacheDate),
         };
     }
 }

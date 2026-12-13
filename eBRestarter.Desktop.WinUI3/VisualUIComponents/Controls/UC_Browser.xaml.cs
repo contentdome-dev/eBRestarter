@@ -15,8 +15,8 @@ public sealed partial class UC_Browser : UserControl
 
     public ViewModelBrowserItem? ViewModel
     {
-        get => (ViewModelBrowserItem?)GetValue(ViewModelProperty);
-        set => SetValue(ViewModelProperty, value);
+        get { return (ViewModelBrowserItem?)GetValue(ViewModelProperty); }
+        set { SetValue(ViewModelProperty, value); }
     }
 
     public UC_Browser()
@@ -25,11 +25,11 @@ public sealed partial class UC_Browser : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
-    private static void OnViewModelPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnViewModelPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs eventArgs)
     {
-        if (d is UC_Browser control && control.DataContext != e.NewValue)
+        if (dependencyObject is UC_Browser control && control.DataContext != eventArgs.NewValue)
         {
-            control.DataContext = e.NewValue;
+            control.DataContext = eventArgs.NewValue;
         }
     }
 

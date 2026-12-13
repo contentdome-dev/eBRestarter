@@ -1,20 +1,17 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Management;
-using System.Runtime.Versioning;
-using System.Threading.Tasks;
 using eBRestarter.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Infrastructure.SystemInfo.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
+using System.Management;
+using System.Runtime.Versioning;
 
 namespace eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed partial class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvider, IOutboundPortOsEditionProvider
+public sealed class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvider, IOutboundPortOsEditionProvider
 {
     private const long BytesPerKilobyte = 1024;
-    private const string ErrorRetrievingWmiDataLogMessage = "Error retrieving WMI data: {Class}.{Property}";
     private const string NotAvailableFallbackText = "N/A";
     private const string UnknownOsEditionFallbackText = "Windows (Unknown)";
     private const string WmiClassOperatingSystem = "Win32_OperatingSystem";
@@ -33,33 +30,40 @@ public sealed partial class AdapterWmiHardwareProvider : IOutboundPortHardwareIn
     }
 
 
-    public async Task<HardwareInfo> RetrieveHardwareInfoAsync()
+    public Task<HardwareInfo> RetrieveHardwareInfoAsync()
     {
-        return await Task.Run(() =>
-        {
-            string cpu = RetrieveWmiValue(WmiClassProcessor, WmiPropertyName) ?? NotAvailableFallbackText;
-            string gpu = RetrieveWmiValue(WmiClassVideoController, WmiPropertyName) ?? NotAvailableFallbackText;
-            string? ramRaw = RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyTotalVisibleMemorySize);
-
-            string ramFormatted = NotAvailableFallbackText;
-
-            if (long.TryParse(ramRaw, out long ramKb))
-            {
-                ramFormatted = (ramKb * BytesPerKilobyte).ToSizeSuffix();
-            }
-
-            return new HardwareInfo
-            {
-                ProcessorName = cpu,
-                GraphicsCardName = gpu,
-                InstalledRam = ramFormatted
-            };
-        }).ConfigureAwait(false);
+        return Task.Run(RetrieveHardwareInfo);
     }
 
-    public async Task<string> RetrieveOsEditionAsync()
+    public Task<string> RetrieveOsEditionAsync()
     {
-        return await Task.Run(() => RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyCaption) ?? UnknownOsEditionFallbackText).ConfigureAwait(false);
+        return Task.Run(RetrieveOsEdition);
+    }
+
+    private HardwareInfo RetrieveHardwareInfo()
+    {
+        string cpu = RetrieveWmiValue(WmiClassProcessor, WmiPropertyName) ?? NotAvailableFallbackText;
+        string gpu = RetrieveWmiValue(WmiClassVideoController, WmiPropertyName) ?? NotAvailableFallbackText;
+        string? ramRaw = RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyTotalVisibleMemorySize);
+
+        string ramFormatted = NotAvailableFallbackText;
+
+        if (long.TryParse(ramRaw, out long ramKb))
+        {
+            ramFormatted = (ramKb * BytesPerKilobyte).ToSizeSuffix();
+        }
+
+        return new HardwareInfo
+        {
+            ProcessorName = cpu,
+            GraphicsCardName = gpu,
+            InstalledRam = ramFormatted
+        };
+    }
+
+    private string RetrieveOsEdition()
+    {
+        return RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyCaption) ?? UnknownOsEditionFallbackText;
     }
 
     private string? RetrieveWmiValue(string wmiClass, string property)
@@ -71,7 +75,7 @@ public sealed partial class AdapterWmiHardwareProvider : IOutboundPortHardwareIn
 
             using ManagementObjectCollection.ManagementObjectEnumerator enumerator = collection.GetEnumerator();
 
-            if (!enumerator.MoveNext())
+            if (enumerator.MoveNext() is false)
             {
                 return null;
             }
@@ -82,12 +86,9 @@ public sealed partial class AdapterWmiHardwareProvider : IOutboundPortHardwareIn
         }
         catch (Exception exception)
         {
-            LogErrorRetrievingWmiData(exception, wmiClass, property);
+            _logger.LogErrorRetrievingWmiData(exception, wmiClass, property);
         }
 
         return null;
     }
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.WmiQueryFailed, Level = LogLevel.Error, Message = ErrorRetrievingWmiDataLogMessage)]
-    private partial void LogErrorRetrievingWmiData(Exception exception, string @class, string property);
 }

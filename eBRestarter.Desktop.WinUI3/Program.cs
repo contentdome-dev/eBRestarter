@@ -28,7 +28,7 @@ public static partial class Program
 
         AppInstance mainInstance = AppInstance.FindOrRegisterForKey(MainInstanceKey);
 
-        if (!mainInstance.IsCurrent)
+        if (mainInstance.IsCurrent is false)
         {
             RedirectToMainInstance(mainInstance);
             return 0;
@@ -40,7 +40,7 @@ public static partial class Program
         {
             DispatcherQueueSynchronizationContext context = new(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App();
+            new App();
         });
 
         return 0;
@@ -56,7 +56,8 @@ public static partial class Program
         try
         {
             // The redirect runs on a pool thread; waiting on this STA thread pumps COM messages meanwhile.
-            _ = Task.Run(() => mainInstance.RedirectActivationToAsync(activation).AsTask()).Wait(RedirectTimeout);
+            Task redirectTask = Task.Run(() => mainInstance.RedirectActivationToAsync(activation).AsTask());
+            redirectTask.Wait(RedirectTimeout);
         }
         catch (AggregateException)
         {

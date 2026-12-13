@@ -24,14 +24,14 @@ public sealed class ScheduleComputerRestartUseCase
     {
         int hour = Math.Clamp(restartHour, EarliestRestartHour, LatestRestartHour);
 
-        AppConfig config = _settingsStore.Update(current =>
+        AppConfig config = _settingsStore.Update(config =>
         {
-            if (current.Computer.ComputerRestartIntervalDays == intervalDays && current.Computer.RestartClockTime == hour)
+            if (config.Computer.ComputerRestartIntervalDays == intervalDays && config.Computer.RestartClockTime == hour)
             {
-                return current;
+                return config;
             }
 
-            return current with { Computer = current.Computer.WithSchedule(intervalDays, hour, _timeProvider) };
+            return config with { Computer = config.Computer.WithSchedule(intervalDays, hour, _timeProvider) };
         });
 
         return config.Computer;

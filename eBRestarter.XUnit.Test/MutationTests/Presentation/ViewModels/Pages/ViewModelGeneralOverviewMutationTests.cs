@@ -29,9 +29,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     private const string MonthLabels = "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec";
 
     private static readonly GeneralSettings Connected = new() { ApiUsername = "SurfUser", ApiKey = "secret" };
-    private static readonly double[] Hourly = [.. Enumerable.Range(1, 24).Select(hour => hour * 10.0)];
-    private static readonly double[] Daily = [.. Enumerable.Range(1, 31).Select(day => day * 100.0)];
-    private static readonly double[] Monthly = [.. Enumerable.Range(1, 12).Select(month => month * 1000.0)];
+    private static readonly double[] Hourly = Enumerable.Range(1, 24).Select(hour => hour * 10.0).ToArray();
+    private static readonly double[] Daily = Enumerable.Range(1, 31).Select(day => day * 100.0).ToArray();
+    private static readonly double[] Monthly = Enumerable.Range(1, 12).Select(month => month * 1000.0).ToArray();
     private static readonly EarningsData Earnings = new(Hourly, Daily, Monthly, YearlySum: 5_000_000, MonthlySum: 400_000, TodaySum: 15_000);
     private static readonly IpInfoData IpInfo = new("203.0.113.7", "host.example", "DE", "Germany");
 
@@ -90,11 +90,11 @@ public sealed class ViewModelGeneralOverviewMutationTests
     private static ColumnSeries<ObservableValue> Column(ViewModelGeneralOverview sut) =>
         sut.Series.ShouldHaveSingleItem().ShouldBeOfType<ColumnSeries<ObservableValue>>();
 
-    private static List<ObservableValue> ChartValues(ViewModelGeneralOverview sut) => [.. Column(sut).Values!];
+    private static List<ObservableValue> ChartValues(ViewModelGeneralOverview sut) => Column(sut).Values!.ToList();
 
     private static double[] ChartNumbers(ViewModelGeneralOverview sut)
     {
-        return [.. ChartValues(sut).Select(value => value.Value ?? double.NaN)];
+        return ChartValues(sut).Select(value => value.Value ?? double.NaN).ToArray();
     }
 
     private static Axis XAxis(ViewModelGeneralOverview sut, int view)

@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Gecko;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 

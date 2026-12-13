@@ -1,19 +1,9 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-
 using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Extensions;
 
-public static partial class TaskExtensions
+public static class TaskExtensions
 {
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.FireAndForgetTaskFaulted,
-        Level = LogLevel.Error,
-        Message = "Fire-and-forget task {Context} faulted.")]
-    private static partial void LogFireAndForgetTaskFaulted(ILogger logger, Exception exception, string context);
 
     public static void Forget(this Task task, ILogger logger, string context)
     {
@@ -29,13 +19,13 @@ public static partial class TaskExtensions
             return;
         }
 
-        _ = task.ContinueWith(
+        task.ContinueWith(
             static (completedTask, state) =>
             {
-                (ILogger? log, string? ctx) = ((ILogger, string))state!;
+                (ILogger? logger, string? operationContext) = ((ILogger, string))state!;
                 if (completedTask.Exception is not null)
                 {
-                    LogFireAndForgetTaskFaulted(log, completedTask.Exception.Flatten(), ctx);
+                    logger.LogFireAndForgetTaskFaulted(completedTask.Exception.Flatten(), operationContext);
                 }
             },
             (logger, context),
@@ -45,7 +35,7 @@ public static partial class TaskExtensions
 
         void LogFault(AggregateException exception)
         {
-            LogFireAndForgetTaskFaulted(logger, exception.Flatten(), context);
+            logger.LogFireAndForgetTaskFaulted(exception.Flatten(), context);
         }
     }
 }

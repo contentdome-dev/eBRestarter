@@ -2,11 +2,11 @@ using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.BehavioralComponents.Extensions;
 using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
 using eBRestarter.Application.Cleanup.Ports.Outbound;
 using eBRestarter.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Common.Ports.Outbound;
 
@@ -15,7 +15,7 @@ namespace eBRestarter.Application.Cleanup.UseCases;
 /// <summary>
 /// Deletes cache and/or cookies of the dedicated eBRestarter browser profile.
 /// </summary>
-public sealed partial class DeleteBrowserContentUseCase
+public sealed class DeleteBrowserContentUseCase
 {
     private readonly IOutboundPortBrowserFactory _browserFactory;
     private readonly IOutboundPortFileDeletion _fileDeletionService;
@@ -55,9 +55,9 @@ public sealed partial class DeleteBrowserContentUseCase
         CancellationToken cancellationToken)
     {
         ValidationResult validationResult = _validator.Validate(request);
-        if (!validationResult.IsValid)
+        if (validationResult.IsValid is false)
         {
-            LogCleanupRequestRejected(_logger, validationResult.Errors[0].ErrorMessage);
+            _logger.LogCleanupRequestRejected(validationResult.Errors[0].ErrorMessage);
             return new DeleteBrowserContentFailure(CleanupFailureReason.InvalidRequest);
         }
 
@@ -112,7 +112,7 @@ public sealed partial class DeleteBrowserContentUseCase
                 foreach (string cookieFile in browserPaths.CookieFiles)
                 {
                     bool deleted = _fileDeletionService.DeleteSingleFile(cookieFile);
-                    if (!deleted)
+                    if (deleted is false)
                     {
                         itemsNotDeleted++;
                     }
@@ -129,21 +129,9 @@ public sealed partial class DeleteBrowserContentUseCase
         }
         catch (Exception exception)
         {
-            LogUnexpectedCleanupError(_logger, exception, request.BrowserType);
+            _logger.LogUnexpectedCleanupError(exception, request.BrowserType);
 
             return new DeleteBrowserContentFailure(CleanupFailureReason.Unexpected);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCleanupRequestRejected,
-        Level = LogLevel.Warning,
-        Message = "Browser cleanup request rejected: {Reason}")]
-    private static partial void LogCleanupRequestRejected(ILogger logger, string reason);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCleanupFailed,
-        Level = LogLevel.Error,
-        Message = "Unexpected error deleting browser content for browser {BrowserType}.")]
-    private static partial void LogUnexpectedCleanupError(ILogger logger, Exception exception, BrowserType browserType);
 }

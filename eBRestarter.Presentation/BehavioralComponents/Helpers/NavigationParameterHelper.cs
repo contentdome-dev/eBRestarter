@@ -17,6 +17,7 @@ public static class NavigationParameterHelper
         }
 
         index = 0;
+
         return parameter is string text && int.TryParse(text, out index);
     }
 }

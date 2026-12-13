@@ -1,24 +1,17 @@
 using System;
-using System.Collections.Frozen;
-using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Gecko;
 
-namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Factory;
 
 public sealed class AdapterBrowserFactory : IOutboundPortBrowserFactory
 {
 
     private const string UnsupportedBrowserErrorMessagePattern = "Browser '{0}' is not supported by {1}.";
-
-    private static readonly FrozenDictionary<BrowserType, object> BoxedBrowserTypeKeys =
-        Enum.GetValues<BrowserType>()
-            .ToFrozenDictionary(
-                static browserType => browserType,
-                static browserType => (object)browserType,
-                EqualityComparer<BrowserType>.Default);
 
 
     private readonly IServiceProvider _serviceProvider;
@@ -32,8 +25,9 @@ public sealed class AdapterBrowserFactory : IOutboundPortBrowserFactory
 
     public IOutboundPortBrowser Create(BrowserType type)
     {
-        if (BoxedBrowserTypeKeys.TryGetValue(type, out object? cachedKey)
-            && _serviceProvider.GetKeyedService<IOutboundPortBrowser>(cachedKey) is { } keyedBrowser)
+        IOutboundPortBrowser? keyedBrowser = _serviceProvider.GetKeyedService<IOutboundPortBrowser>(type);
+
+        if (keyedBrowser is not null)
         {
             return keyedBrowser;
         }

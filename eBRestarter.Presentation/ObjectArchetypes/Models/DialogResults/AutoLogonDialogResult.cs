@@ -31,5 +31,8 @@ public sealed class AutoLogonDialogResult
         };
     }
 
-    public static AutoLogonDialogResult? Cancel() => null;
+    public static AutoLogonDialogResult? Cancel()
+    {
+        return null;
+    }
 }

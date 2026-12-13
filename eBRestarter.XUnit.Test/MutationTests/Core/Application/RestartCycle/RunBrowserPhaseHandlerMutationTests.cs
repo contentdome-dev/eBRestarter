@@ -78,7 +78,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
     }
 
     private static int[] CountdownFrom(int seconds, int lastReportedSecond = 0) =>
-        [.. Enumerable.Range(lastReportedSecond, seconds - lastReportedSecond + 1).Reverse()];
+        Enumerable.Range(lastReportedSecond, seconds - lastReportedSecond + 1).Reverse().ToArray();
 
     [Fact]
     public async Task ExecuteAsync_ShouldCountDownTheRuntimeAndComplete_WhenTheBrowserKeepsRunning()

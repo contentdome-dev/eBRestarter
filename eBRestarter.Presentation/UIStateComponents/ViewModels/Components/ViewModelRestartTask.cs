@@ -1,20 +1,19 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 using eBRestarter.Application.RestartCycle.Ports.Inbound;
 using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
-using eBRestarter.Domain.ValueObjects;
-using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -141,7 +140,10 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
 
     [ObservableProperty] public partial string Username { get; set; } = FallbackPlaceholder;
 
-    public NoticeSeverity CleanupSeverity => DeleteBrowserContentIsActive ? NoticeSeverity.Success : NoticeSeverity.Informational;
+    public NoticeSeverity CleanupSeverity
+    {
+        get { return DeleteBrowserContentIsActive ? NoticeSeverity.Success : NoticeSeverity.Informational; }
+    }
 
     [RelayCommand]
     private async Task ExecuteStartTimerSchedulerAsync(bool? isChecked)
@@ -149,10 +151,12 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         if (string.IsNullOrEmpty(_settingsStore.Current.Username))
         {
             IsActive = false;
+
             await _dialogService.ShowMessageAsync(
                 _localization.RetrieveString(KeyTaskUsername),
                 _localization.RetrieveString(KeyTaskNoUsernameFound),
                 DialogIcon.Error);
+
             return;
         }
 
@@ -207,6 +211,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         if (state.IsCleanupActive && state.NextCleanupDate is { } nextCleanupDate)
         {
             DeleteIsActivatedMessage = _localization.RetrieveString(KeyActivated);
+
             NextDeletionProcessMessage = _localization.RetrieveString(KeyNextDeletionProcess);
 
             if (state.IsCleanupDue)
@@ -222,14 +227,16 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         else
         {
             DeleteIsActivatedMessage = _localization.RetrieveString(KeyDisabled);
+
             NextDeletionProcessMessage = string.Empty;
+
             NextDeletionProcessDateMessage = string.Empty;
         }
     }
 
     private void OnSettingsChanged(object? sender, AppConfig config)
     {
-        if (!_disposed)
+        if (_disposed is false)
         {
             _uiDispatcher.TryEnqueue(ApplyDisplayState);
         }
@@ -260,14 +267,32 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
 
     private void UpdateStatus()
     {
-        (NoticeSeverity severity, string? labelKey) = (_notice, IsActive) switch
+        if (_notice == CycleNotice.Faulted)
         {
-            (CycleNotice.Faulted, _) => (NoticeSeverity.Error, KeyStateError),
-            (not CycleNotice.None, _) => (NoticeSeverity.Warning, KeyStateNotice),
-            (_, true) => (NoticeSeverity.Success, KeyStateActive),
-            _ => (NoticeSeverity.Informational, KeyStateStopped),
-        };
+            ApplyStatus(NoticeSeverity.Error, KeyStateError);
 
+            return;
+        }
+
+        if (_notice != CycleNotice.None)
+        {
+            ApplyStatus(NoticeSeverity.Warning, KeyStateNotice);
+
+            return;
+        }
+
+        if (IsActive)
+        {
+            ApplyStatus(NoticeSeverity.Success, KeyStateActive);
+
+            return;
+        }
+
+        ApplyStatus(NoticeSeverity.Informational, KeyStateStopped);
+    }
+
+    private void ApplyStatus(NoticeSeverity severity, string labelKey)
+    {
         StatusSeverity = severity;
         StatusLabel = _localization.RetrieveString(labelKey);
     }
@@ -287,11 +312,11 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
             return CompletePhaseProgress * progress.CleanupCompletedSteps / progress.CleanupTotalSteps;
         }
 
-        bool startsNewPhase = progress.State != _phaseState
-            || progress.Notice != _phaseNotice
-            || progress.SecondsRemaining > _phaseTotalSeconds;
+        bool stateChanged = progress.State != _phaseState;
+        bool noticeChanged = progress.Notice != _phaseNotice;
+        bool countdownReset = progress.SecondsRemaining > _phaseTotalSeconds;
 
-        if (startsNewPhase)
+        if (stateChanged || noticeChanged || countdownReset)
         {
             _phaseState = progress.State;
             _phaseNotice = progress.Notice;
@@ -315,6 +340,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
             CycleNotice.BrowserClosedUnexpectedly => KeyNoticeBrowserClosed,
             CycleNotice.CleanupFailed => KeyNoticeCleanupFailed,
             CycleNotice.Faulted => KeyNoticeFaulted,
+
             _ => null,
         };
 
@@ -341,6 +367,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
     private async Task CheckInstalledBrowsersAsync()
     {
         IReadOnlyList<BrowserInfo> browsers = await _browserCatalog.FindBrowsersAsync().ConfigureAwait(false);
+
         bool hasInstalledBrowsers = browsers.Any(browser => browser.IsInstalled);
 
         _uiDispatcher.TryEnqueue(() =>
@@ -352,7 +379,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
 
             HasInstalledBrowsers = hasInstalledBrowsers;
 
-            if (!hasInstalledBrowsers && IsActive)
+            if (hasInstalledBrowsers is false && IsActive)
             {
                 IsActive = false;
                 _restarterCycleService.StopAsync().Forget(_logger, nameof(IInboundPortRestarterCycleService.StopAsync));
@@ -374,7 +401,7 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            LogInstalledBrowsersRefreshFailed(exception);
+            _logger.LogInstalledBrowsersRefreshFailed(exception);
         }
         finally
         {
@@ -382,9 +409,4 @@ public sealed partial class ViewModelRestartTask : ObservableObject, IDisposable
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserProfileDiscoveryFailed,
-        Level = LogLevel.Error,
-        Message = "Refreshing the list of installed browsers failed.")]
-    private partial void LogInstalledBrowsersRefreshFailed(Exception exception);
 }

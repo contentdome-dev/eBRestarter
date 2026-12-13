@@ -8,9 +8,15 @@ public static class ScheduleIntervalPolicy
     public const int DisabledIntervalDays = 0;
 
     // Must stay sorted ascending so ToSupported picks the smallest interval >= days.
-    private static ReadOnlySpan<int> ActiveIntervalDays => [1, 3, 7, 14];
+    private static ReadOnlySpan<int> ActiveIntervalDays
+    {
+        get { return [1, 3, 7, 14]; }
+    }
 
-    private static int LongestIntervalDays => ActiveIntervalDays[^1];
+    private static int LongestIntervalDays
+    {
+        get { return ActiveIntervalDays[^1]; }
+    }
 
     public static bool IsSupported(int days)
     {

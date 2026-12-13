@@ -11,11 +11,11 @@ public sealed partial class P_Options : Page
         InitializeComponent();
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs navigationEventArgs)
     {
-        base.OnNavigatedTo(e);
+        base.OnNavigatedTo(navigationEventArgs);
 
-        if (NavigationParameterHelper.TryGetIndex(e.Parameter, out int index))
+        if (NavigationParameterHelper.TryGetIndex(navigationEventArgs.Parameter, out int index))
         {
             UcOptions.SelectSection(index);
         }

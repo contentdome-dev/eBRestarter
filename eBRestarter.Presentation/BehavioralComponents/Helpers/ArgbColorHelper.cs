@@ -15,6 +15,7 @@ public static class ArgbColorHelper
     public static (byte Alpha, byte Red, byte Green, byte Blue) ToComponents(uint argb)
     {
         Span<byte> components = stackalloc byte[sizeof(uint)];
+
         BinaryPrimitives.WriteUInt32BigEndian(components, argb);
 
         return (components[0], components[1], components[2], components[3]);

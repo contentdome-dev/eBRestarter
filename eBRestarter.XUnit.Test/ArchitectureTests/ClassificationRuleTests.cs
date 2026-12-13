@@ -237,13 +237,15 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void ObjectArchetypes_ShouldNotDependOnBehavior()
     {
-        Type[] archetypes = [.. new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
+        Type[] archetypes = new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
             .SelectMany(OwnTypes)
-            .Where(type => type.Namespace!.Contains(".ObjectArchetypes", StringComparison.Ordinal))];
+            .Where(type => type.Namespace!.Contains(".ObjectArchetypes", StringComparison.Ordinal))
+            .ToArray();
 
-        Type[] behavior = [.. new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
+        Type[] behavior = new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
             .SelectMany(OwnTypes)
-            .Where(type => BehaviorNamespace().IsMatch(type.Namespace!))];
+            .Where(type => BehaviorNamespace().IsMatch(type.Namespace!))
+            .ToArray();
 
         archetypes.ShouldNotBeEmpty();
 

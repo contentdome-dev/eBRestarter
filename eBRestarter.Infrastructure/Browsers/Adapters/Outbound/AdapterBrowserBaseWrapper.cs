@@ -5,9 +5,10 @@ using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Outbound;
 using eBRestarter.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
@@ -16,8 +17,7 @@ namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 /// <see cref="IOutboundPortOsAppPathProvider.RetrieveBrowserProfilesPath"/>; closing, the running check and the cache
 /// cleanup only ever affect that profile.
 /// </summary>
-public abstract partial class AdapterBrowserBaseWrapper
-    : IOutboundPortBrowser
+public abstract partial class AdapterBrowserBaseWrapper : IOutboundPortBrowser
 {
     private const string CurrentVersionValueName = "CurrentVersion";
     private const string DefaultVersion = "Unknown";
@@ -41,21 +41,32 @@ public abstract partial class AdapterBrowserBaseWrapper
         IOutboundPortFileSystem fileSystemPort,
         IBrowserProcessService processService,
         IOutboundPortOsAppPathProvider storagePaths,
-        ILogger logger)
+        ILogger logger,
+        BrowserDescriptor descriptor)
     {
+        ArgumentNullException.ThrowIfNull(descriptor);
+
         _processControlPort = processControlPort;
         _settingsPort = settingsPort;
         _fileSystemPort = fileSystemPort;
         _processService = processService;
         _storagePaths = storagePaths;
         _logger = logger;
+
+        Type = descriptor.Type;
+        DisplayName = descriptor.DisplayName;
+        DownloadUrl = descriptor.DownloadUrl;
+        ExtensionInstallUrl = descriptor.ExtensionInstallUrl;
+        IconPath = descriptor.IconPath;
+        ProcessName = descriptor.ProcessName;
+        RegistryKeyVersion = descriptor.RegistryKeyVersion;
     }
 
     public bool IsInstalled
     {
         get
         {
-            return ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
+            return RetrieveExecutablePaths().Any(path => _fileSystemPort.FileExists(path));
         }
     }
 
@@ -75,29 +86,33 @@ public abstract partial class AdapterBrowserBaseWrapper
         get
         {
             object? rawVersionValue = _settingsPort.GetUserValue(RegistryKeyVersion, VersionValueName)
-                                  ?? _settingsPort.GetUserValue(RegistryKeyVersion, CurrentVersionValueName);
+                                   ?? _settingsPort.GetUserValue(RegistryKeyVersion, CurrentVersionValueName);
 
             return CleanVersionString(rawVersionValue?.ToString());
         }
     }
 
-    public abstract string DisplayName { get; }
-    public abstract string DownloadUrl { get; }
-    public abstract string ExtensionInstallUrl { get; }
-    public abstract string IconPath { get; }
-    protected abstract string ProcessName { get; }
-    protected abstract string RegistryKeyVersion { get; }
+    public string DisplayName { get; }
+    public string DownloadUrl { get; }
+    public string ExtensionInstallUrl { get; }
+    public string IconPath { get; }
+    protected string ProcessName { get; }
+    protected string RegistryKeyVersion { get; }
 
-    public abstract BrowserType Type { get; }
-
-    protected abstract List<string> ExecutablePaths { get; }
+    public BrowserType Type { get; }
 
     /// <summary>
     /// Directory of the dedicated eBRestarter profile of this browser.
     /// </summary>
-    protected string ProfileDirectory => _fileSystemPort.CombinePaths(_storagePaths.RetrieveBrowserProfilesPath(), Type.ToString());
+    protected string ProfileDirectory
+    {
+        get { return _fileSystemPort.CombinePaths(_storagePaths.RetrieveBrowserProfilesPath(), Type.ToString()); }
+    }
 
-    private string ProcessExecutableName => ProcessName + ExecutableExtension;
+    private string ProcessExecutableName
+    {
+        get { return ProcessName + ExecutableExtension; }
+    }
 
     public async Task CloseAsync(CancellationToken cancellationToken = default)
     {
@@ -120,9 +135,9 @@ public abstract partial class AdapterBrowserBaseWrapper
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
 
-        if (!TryRetrieveExecutablePath(out string? exePath))
+        if (TryRetrieveExecutablePath(out string? exePath) is false)
         {
-            LogBrowserExecutableMissing(_logger, Type);
+            _logger.LogBrowserExecutableMissing(Type);
 
             return false;
         }
@@ -132,12 +147,12 @@ public abstract partial class AdapterBrowserBaseWrapper
             if (_logger.IsEnabled(LogLevel.Debug))
             {
                 string maskedUrl = LogRedaction.MaskUrlUserSegment(url);
-                LogStartingBrowser(_logger, Type, maskedUrl);
+                _logger.LogStartingBrowser(Type, maskedUrl);
             }
 
             string profileDirectory = ProfileDirectory;
 
-            if (!_fileSystemPort.DirectoryExists(profileDirectory))
+            if (_fileSystemPort.DirectoryExists(profileDirectory) is false)
             {
                 _fileSystemPort.CreateDirectory(profileDirectory);
             }
@@ -147,7 +162,7 @@ public abstract partial class AdapterBrowserBaseWrapper
         }
         catch (Exception exception)
         {
-            LogBrowserStartFailed(_logger, exception, Type);
+            _logger.LogBrowserStartFailed(exception, Type);
 
             return false;
         }
@@ -157,6 +172,8 @@ public abstract partial class AdapterBrowserBaseWrapper
     /// Command line that opens <paramref name="quotedUrl"/> in the profile <paramref name="profileDirectory"/>.
     /// </summary>
     protected abstract string BuildStartArguments(string profileDirectory, string quotedUrl);
+
+    protected abstract List<string> RetrieveExecutablePaths();
 
     protected void AddPathFromUninstallKey(
         List<string> paths,
@@ -188,14 +205,14 @@ public abstract partial class AdapterBrowserBaseWrapper
         return _settingsPort.GetUserValue(subKey, valueName);
     }
 
-    protected virtual string CleanVersionString(string? raw)
+    protected virtual string CleanVersionString(string? rawVersion)
     {
-        if (string.IsNullOrWhiteSpace(raw))
+        if (string.IsNullOrWhiteSpace(rawVersion))
         {
             return DefaultVersion;
         }
 
-        string cleanRaw = raw.Trim();
+        string cleanRaw = rawVersion.Trim();
 
         try
         {
@@ -208,45 +225,21 @@ public abstract partial class AdapterBrowserBaseWrapper
         }
         catch (RegexMatchTimeoutException exception)
         {
-            LogBrowserVersionParsingTimedOut(_logger, exception, Type);
+            _logger.LogBrowserVersionParsingTimedOut(exception, Type);
 
             return DefaultVersion;
         }
 
-        return raw;
+        return rawVersion;
     }
 
     protected bool TryRetrieveExecutablePath([NotNullWhen(true)] out string? executablePath)
     {
-        executablePath = ExecutablePaths.FirstOrDefault(path => _fileSystemPort.FileExists(path));
+        executablePath = RetrieveExecutablePaths().FirstOrDefault(path => _fileSystemPort.FileExists(path));
 
         return executablePath is not null;
     }
 
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserExecutableNotFound,
-        Level = LogLevel.Warning,
-        Message = "{BrowserType} was not started because no installed executable could be located.")]
-    private static partial void LogBrowserExecutableMissing(ILogger logger, BrowserType browserType);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserStarting,
-        Level = LogLevel.Debug,
-        Message = "Starting {BrowserType} with URL {Url}...")]
-    private static partial void LogStartingBrowser(ILogger logger, BrowserType browserType, string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserStartFailed,
-        Level = LogLevel.Error,
-        Message = "Error while starting {BrowserType}")]
-    private static partial void LogBrowserStartFailed(ILogger logger, Exception exception, BrowserType browserType);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserVersionParsingTimedOut,
-        Level = LogLevel.Warning,
-        Message = "Regex matching timed out while evaluating browser version for {BrowserType}. Falling back to default version.")]
-    private static partial void LogBrowserVersionParsingTimedOut(ILogger logger, Exception exception, BrowserType browserType);
 
     // RegexOptions.NonBacktracking is omitted because [GeneratedRegex] cannot source-generate it (SYSLIB1044),
     // and this single anchored character class cannot backtrack.

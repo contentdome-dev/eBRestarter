@@ -71,7 +71,7 @@ public sealed partial class EBRestarter : Window
 
     private void AppTitleBar_BackRequested(TitleBar sender, object eventArgs)
     {
-        if (!NavigationFrame.CanGoBack)
+        if (NavigationFrame.CanGoBack is false)
         {
             return;
         }
@@ -91,7 +91,7 @@ public sealed partial class EBRestarter : Window
 
         NavView.SelectedItem = NavView.MenuItems
             .OfType<NavigationViewItem>()
-            .FirstOrDefault(item => item.Tag is string tag && string.Equals(tag, pageTag, StringComparison.Ordinal));
+            .FirstOrDefault(navigationItem => navigationItem.Tag is string tag && string.Equals(tag, pageTag, StringComparison.Ordinal));
     }
 
     private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs eventArgs)

@@ -1,7 +1,14 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Kernel.Sketches;
@@ -9,15 +16,8 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
-using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Application.Api.Ports.Inbound;
-using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Application.Settings.Ports.Inbound;
-using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
-using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
-using eBRestarter.Domain.ValueObjects;
+using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -109,6 +109,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         _apiCredentials = CredentialsOf(_settingsStore.Current.Settings);
 
         DateTime now = Now;
+
         _lastRefreshDate = now.Date;
         _nextRefreshDue = NextRefreshAfter(now);
         CurrentDay = _localization.RetrieveString(KeyGeneralToday);
@@ -129,6 +130,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         ];
 
         _chartValues = [];
+
         for (int index = 0; index < InitialHourlyChartSlotCount; index++)
         {
             _chartValues.Add(new ObservableValue(0));
@@ -150,7 +152,9 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         _settingsStore.Changed += OnSettingsChanged;
 
         _timer = _uiDispatcher.CreateTimer(TimerTickInterval);
+
         _timer.Tick += OnTimerTick;
+
         _timer.Start();
 
         Task.Run(LoadDataAsync);
@@ -160,7 +164,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     {
         get
         {
-            if (!_isApiConfigured && !UseScreenshotFakeData)
+            if (_isApiConfigured is false && UseScreenshotFakeData is false)
             {
                 return _localization.RetrieveString(KeyApiIsNotEnabled);
             }
@@ -207,11 +211,17 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     public bool UseScreenshotFakeData { get; set; }
 
-    public IEnumerable<ICartesianAxis> XAxes => _xAxesByPivotIndex[Math.Clamp(SelectedPivotIndex, 0, _xAxesByPivotIndex.Length - 1)];
+    public IEnumerable<ICartesianAxis> XAxes
+    {
+        get { return _xAxesByPivotIndex[Math.Clamp(SelectedPivotIndex, 0, _xAxesByPivotIndex.Length - 1)]; }
+    }
 
     public IEnumerable<ICartesianAxis> YAxes { get; }
 
-    private DateTime Now => _timeProvider.GetLocalNow().DateTime;
+    private DateTime Now
+    {
+        get { return _timeProvider.GetLocalNow().DateTime; }
+    }
 
     public void Dispose()
     {
@@ -239,6 +249,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         foreach (Axis axis in YAxes.OfType<Axis>())
         {
             axis.SeparatorsPaint = new SolidColorPaint(new SKColor(palette.SeparatorColor)) { StrokeThickness = 1 };
+
             ApplyAxisLabelColor(axis, palette.LabelColor);
         }
 
@@ -256,12 +267,21 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     {
         foreach (Axis axis in GetAllXAxes())
         {
-            int columnCount = axis.Labels?.Count ?? InitialHourlyChartSlotCount;
-            int longestLabel = axis.Labels?.Max(label => label.Length) ?? HourLabelLength;
+            int columnCount = InitialHourlyChartSlotCount;
+            int longestLabel = HourLabelLength;
+
+            if (axis.Labels is not null && axis.Labels.Count > 0)
+            {
+                columnCount = axis.Labels.Count;
+                longestLabel = FindLongestLabelLength(axis.Labels);
+            }
+
             double columnWidth = (chartWidth - YAxisAreaWidth) / columnCount;
+
             double fittingTextSize = (columnWidth - XAxisLabelGap) / (longestLabel * XAxisCharacterWidth);
 
             axis.ForceStepToMin = fittingTextSize >= XAxisMinimumTextSize;
+
             if (axis.ForceStepToMin)
             {
                 axis.TextSize = Math.Min(fittingTextSize, AxisTextSize);
@@ -281,7 +301,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void OnSettingsChanged(object? sender, AppConfig config)
     {
-        if (!_disposed)
+        if (_disposed is false)
         {
             // Read the latest settings on the UI thread: the snapshot of this event may already be outdated.
             _uiDispatcher.TryEnqueue(ApplyCredentialChange);
@@ -291,6 +311,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private void ApplyCredentialChange()
     {
         GeneralSettings settings = _settingsStore.Current.Settings;
+
         (string Username, string ApiKey) credentials = CredentialsOf(settings);
 
         // Also another account with valid credentials counts as a change: its points have to be loaded.
@@ -314,7 +335,10 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         ClockNextEarningsRefresh = string.Empty;
     }
 
-    private static (string Username, string ApiKey) CredentialsOf(GeneralSettings settings) => (settings.ApiUsername, settings.ApiKey);
+    private static (string Username, string ApiKey) CredentialsOf(GeneralSettings settings)
+    {
+        return (settings.ApiUsername, settings.ApiKey);
+    }
 
     private void ClearEarnings()
     {
@@ -336,8 +360,10 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private double[] GenerateFakeEarningsData()
     {
-        Random rnd = new(SelectedPivotIndex);
+        Random random = new(SelectedPivotIndex);
+
         DateTime now = Now;
+
         int count = SelectedPivotIndex switch
         {
             0 => 24,
@@ -347,13 +373,14 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         };
 
         double[] earningsValuesForPivot = new double[count];
-        for (int i = 0; i < count; i++)
+
+        for (int index = 0; index < count; index++)
         {
-            earningsValuesForPivot[i] = SelectedPivotIndex switch
+            earningsValuesForPivot[index] = SelectedPivotIndex switch
             {
-                0 => rnd.Next(500, 801),
-                1 => rnd.Next(12000, 17001),
-                2 => rnd.Next(500000, 650001),
+                0 => random.Next(500, 801),
+                1 => random.Next(12000, 17001),
+                2 => random.Next(500000, 650001),
                 _ => 0
             };
         }
@@ -375,13 +402,16 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     private ICartesianAxis[][] BuildXAxesForAllPivots()
     {
         string[] dayOfMonthLabels = new string[DaysPerMonthLabelCount];
+
         for (int day = 1; day <= DaysPerMonthLabelCount; day++)
         {
             dayOfMonthLabels[day - 1] = day.ToString(CultureInfo.InvariantCulture);
         }
 
         string monthsString = _localization.RetrieveString(KeyChartMonthsShort);
+
         string[] monthLabels;
+
         if (string.IsNullOrEmpty(monthsString))
         {
             monthLabels = CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedMonthNames[..12];
@@ -426,35 +456,39 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             IpInfoData? ipInfo = null;
             EarningsData? earnings = null;
 
-            if (!UseScreenshotFakeData)
+            if (UseScreenshotFakeData is false)
             {
                 Task<EarningsData?> earningsTask = _accountService.RetrieveEarningsAsync();
+
                 Task<IpInfoData?> ipInfoTask = _accountService.RetrieveIpInfoAsync();
+
                 await Task.WhenAll(earningsTask, ipInfoTask).ConfigureAwait(false);
+
                 earnings = await earningsTask.ConfigureAwait(false);
+
                 ipInfo = await ipInfoTask.ConfigureAwait(false);
             }
 
             // The cached earnings are only read and written on the UI thread.
             _uiDispatcher.TryEnqueue(() => ApplyLoadedData(ipInfo, earnings));
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogEarningsRefreshFailed(ex);
+            _logger.LogEarningsRefreshFailed(exception);
         }
     }
 
     private void ApplyLoadedData(IpInfoData? ipInfo, EarningsData? earnings)
     {
         // A failed retrieval keeps the last values; the line with the next refresh says that it failed.
-        bool retrievalFailed = !UseScreenshotFakeData && earnings is null;
+        bool retrievalFailed = UseScreenshotFakeData is false && earnings is null;
 
-        if (!UseScreenshotFakeData && earnings is not null)
+        if (UseScreenshotFakeData is false && earnings is not null)
         {
             _cachedEarnings = earnings;
         }
 
-        if (ipInfo != null)
+        if (ipInfo is not null)
         {
             IpAddress = ipInfo.IpAddress;
             Host = ipInfo.Hostname;
@@ -467,21 +501,26 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 16450);
             EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 425800);
             EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, 5120000);
+
             UpdateChartData();
         }
-        else if (_cachedEarnings != null)
+        else if (_cachedEarnings is not null)
         {
             EarningsThisDaySum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.TodaySum);
             EarningsThisMonthSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.MonthlySum);
             EarningsThisYearSum = string.Format(CultureInfo.CurrentCulture, EarningsNumberFormat, _cachedEarnings.YearlySum);
+
             UpdateChartData();
         }
 
         DateTime now = Now;
+
         CurrentMonth = now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture);
+
         CurrentYear = now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture);
 
         string nextRefreshKey = KeyGeneralNextRefresh;
+
         if (retrievalFailed)
         {
             nextRefreshKey = KeyEarningsLoadFailed;
@@ -492,6 +531,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         if (_isApiConfigured)
         {
             string nextRefreshTime = NextRefreshAfter(now).ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture);
+
             ClockNextEarningsRefresh = string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, nextRefreshTime);
         }
         else
@@ -517,6 +557,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
         // Compared with the due time instead of one exact second: a busy or minimized window can skip timer ticks.
         DateTime now = Now;
+
         if (now < _nextRefreshDue)
         {
             return;
@@ -526,10 +567,12 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         {
             // Yesterday's hourly values must not stand under today's title until the new values arrive.
             ResetChart();
+
             _cachedEarnings = null;
         }
 
         _lastRefreshDate = now.Date;
+
         _nextRefreshDue = NextRefreshAfter(now);
 
         Task.Run(LoadDataAsync);
@@ -557,7 +600,9 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
         for (int index = 0; index < earningsValuesForPivot.Length; index++)
         {
+            // LiveCharts stores chart points as nullable double?; treat an unset point as 0.0 when checking for changes.
             double currentValue = _chartValues[index].Value ?? 0.0;
+
             if (Math.Abs(currentValue - earningsValuesForPivot[index]) > ChartValueChangeEpsilon)
             {
                 _chartValues[index].Value = earningsValuesForPivot[index];
@@ -567,12 +612,13 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void UpdateChartData()
     {
-        if (_cachedEarnings == null && !UseScreenshotFakeData)
+        if (_cachedEarnings is null && UseScreenshotFakeData is false)
         {
             return;
         }
 
         double[] earningsValuesForPivot;
+
         if (UseScreenshotFakeData)
         {
             earningsValuesForPivot = GenerateFakeEarningsData();
@@ -602,9 +648,18 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Api.EarningsRetrievalFailed,
-        Level = LogLevel.Error,
-        Message = "Refreshing the earnings overview failed.")]
-    private partial void LogEarningsRefreshFailed(Exception exception);
+    private static int FindLongestLabelLength(IEnumerable<string> labels)
+    {
+        int longestLength = 0;
+
+        foreach (string label in labels)
+        {
+            if (label.Length > longestLength)
+            {
+                longestLength = label.Length;
+            }
+        }
+
+        return longestLength;
+    }
 }

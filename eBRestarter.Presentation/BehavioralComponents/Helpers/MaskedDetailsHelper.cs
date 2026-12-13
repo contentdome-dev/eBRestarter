@@ -12,13 +12,19 @@ public static class MaskedDetailsHelper
     /// <summary>
     /// The toggle button offers the action that is possible: show while hidden, hide while visible.
     /// </summary>
-    public static string ToggleLabel(bool areDetailsVisible, string showText, string hideText) => areDetailsVisible ? hideText : showText;
+    public static string ToggleLabel(bool areDetailsVisible, string showText, string hideText)
+    {
+        return areDetailsVisible ? hideText : showText;
+    }
 
-    public static string ToggleGlyph(bool areDetailsVisible) => areDetailsVisible ? HideGlyph : ShowGlyph;
+    public static string ToggleGlyph(bool areDetailsVisible)
+    {
+        return areDetailsVisible ? HideGlyph : ShowGlyph;
+    }
 
     public static string MaskUnless(string? value, bool isVisible)
     {
-        if (!isVisible)
+        if (isVisible is false)
         {
             return HiddenValueMask;
         }

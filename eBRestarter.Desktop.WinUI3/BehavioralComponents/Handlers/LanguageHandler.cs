@@ -5,5 +5,8 @@ namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 
 public sealed class LanguageHandler : ILanguageHandler
 {
-    public string CurrentLanguageCode => ApplicationLanguages.PrimaryLanguageOverride;
+    public string CurrentLanguageCode
+    {
+        get { return ApplicationLanguages.PrimaryLanguageOverride; }
+    }
 }

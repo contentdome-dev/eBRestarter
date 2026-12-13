@@ -1,14 +1,14 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Models;
 
-namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
-public abstract partial class AdapterChromiumBrowserBaseWrapper
-    : AdapterBrowserBaseWrapper
+public abstract class AdapterChromiumBrowserBaseWrapper : AdapterBrowserBaseWrapper
 {
     private const string AppPathsRegistryKeyPattern = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{0}";
     private const string CacheDataSubPath = "Cache_Data";
@@ -37,61 +37,32 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper
         IOutboundPortFileSystem fileSystemPort,
         IBrowserProcessService processService,
         IOutboundPortOsAppPathProvider storagePaths,
-        ILogger logger)
+        ILogger logger,
+        ChromiumBrowserDescriptor descriptor)
         : base(
             processControlPort,
             settingsPort,
             fileSystemPort,
             processService,
             storagePaths,
-            logger)
+            logger,
+            descriptor)
     {
+        ArgumentNullException.ThrowIfNull(descriptor);
+
+        BrowserRegistryName = descriptor.BrowserRegistryName;
+        ExeFileName = descriptor.ExeFileName;
+        ExtensionId = descriptor.ExtensionId;
+        ProgramFilesSubPath = descriptor.ProgramFilesSubPath;
+        UninstallSubKey = descriptor.UninstallSubKey;
     }
 
 
-    protected abstract string BrowserRegistryName { get; }
-    protected abstract string ExeFileName { get; }
-    protected abstract string ExtensionId { get; }
-    protected abstract string ProgramFilesSubPath { get; }
-    protected abstract string UninstallSubKey { get; }
-
-    protected override List<string> ExecutablePaths
-    {
-        get
-        {
-            List<string> paths = [];
-
-            string appPathKey = string.Format(CultureInfo.InvariantCulture, AppPathsRegistryKeyPattern, ExeFileName);
-            string? appPath = _settingsPort.GetSystemValue(appPathKey, string.Empty)?.ToString();
-
-            if (!string.IsNullOrEmpty(appPath))
-            {
-                paths.Add(appPath);
-            }
-
-            string clientKey = string.Format(CultureInfo.InvariantCulture, StartMenuInternetRegistryKeyPattern, BrowserRegistryName);
-            string? clientPath = _settingsPort.GetSystemValue(clientKey, string.Empty)?.ToString();
-
-            if (!string.IsNullOrEmpty(clientPath))
-            {
-                paths.Add(clientPath.Replace("\"", string.Empty, StringComparison.Ordinal).Trim());
-            }
-
-            AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, MachineUninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, true);
-            AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, Wow64UninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, true);
-            AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, UserUninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, false);
-
-            string pathPart = _fileSystemPort.CombinePaths(ProgramFilesSubPath, ExeFileName);
-
-            paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesEnvVar), pathPart));
-            paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesX86EnvVar), pathPart));
-            paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(LocalAppDataEnvVar), pathPart));
-
-            return [.. paths.Distinct(StringComparer.OrdinalIgnoreCase)];
-        }
-    }
-
-
+    protected string BrowserRegistryName { get; }
+    protected string ExeFileName { get; }
+    protected string ExtensionId { get; }
+    protected string ProgramFilesSubPath { get; }
+    protected string UninstallSubKey { get; }
 
     public override bool IsExtensionInstalled(string? extensionId = null)
     {
@@ -131,12 +102,13 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper
 
         try
         {
-            string[] dirs = _fileSystemPort.GetDirectories(userDataRoot, ProfileFolderSearchPattern);
-            allProfileFolders.AddRange(dirs);
+            string[] profileDirectories = _fileSystemPort.GetDirectories(userDataRoot, ProfileFolderSearchPattern);
+
+            allProfileFolders.AddRange(profileDirectories);
         }
         catch (Exception exception)
         {
-            LogBrowserProfileDiscoveryFailed(_logger, exception, userDataRoot);
+            _logger.LogBrowserProfileDiscoveryFailed(exception, userDataRoot);
         }
 
         foreach (string profilePath in allProfileFolders)
@@ -162,12 +134,43 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper
     /// <c>--user-data-dir</c> starts a separate browser instance with its own profile, independent of the
     /// windows the user has open with the default profile.
     /// </summary>
-    protected override string BuildStartArguments(string profileDirectory, string quotedUrl) =>
-        $"--user-data-dir=\"{profileDirectory}\" --no-first-run --no-default-browser-check {quotedUrl}";
+    protected override string BuildStartArguments(string profileDirectory, string quotedUrl)
+    {
+        return $"--user-data-dir=\"{profileDirectory}\" --no-first-run --no-default-browser-check {quotedUrl}";
+    }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserProfileDiscoveryFailed,
-        Level = LogLevel.Debug,
-        Message = "Could not retrieve additional profile folders for Chromium user data path {UserDataRoot}")]
-    private static partial void LogBrowserProfileDiscoveryFailed(ILogger logger, Exception exception, string userDataRoot);
+    protected override List<string> RetrieveExecutablePaths()
+    {
+        List<string> paths = [];
+
+        string appPathKey = string.Format(CultureInfo.InvariantCulture, AppPathsRegistryKeyPattern, ExeFileName);
+
+        string? appPath = _settingsPort.GetSystemValue(appPathKey, string.Empty)?.ToString();
+
+        if (string.IsNullOrEmpty(appPath) is false)
+        {
+            paths.Add(appPath);
+        }
+
+        string clientKey = string.Format(CultureInfo.InvariantCulture, StartMenuInternetRegistryKeyPattern, BrowserRegistryName);
+
+        string? clientPath = _settingsPort.GetSystemValue(clientKey, string.Empty)?.ToString();
+
+        if (string.IsNullOrEmpty(clientPath) is false)
+        {
+            paths.Add(clientPath.Replace("\"", string.Empty, StringComparison.Ordinal).Trim());
+        }
+
+        AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, MachineUninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, true);
+        AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, Wow64UninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, true);
+        AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, UserUninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, false);
+
+        string pathPart = _fileSystemPort.CombinePaths(ProgramFilesSubPath, ExeFileName);
+
+        paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesEnvVar), pathPart));
+        paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesX86EnvVar), pathPart));
+        paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(LocalAppDataEnvVar), pathPart));
+
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 }

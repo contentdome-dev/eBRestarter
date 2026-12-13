@@ -9,8 +9,15 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 
 public sealed partial class AutoLogonDialog : ContentDialog, IAutoLogonDialogInput
 {
-    public bool DisablePasswordlessMode => CbDisablePasswordless.IsChecked ?? false;
-    public bool RestorePasswordlessMode => CbRestorePasswordless.IsChecked ?? false;
+    public bool DisablePasswordlessMode
+    {
+        get { return CbDisablePasswordless.IsChecked ?? false; }
+    }
+
+    public bool RestorePasswordlessMode
+    {
+        get { return CbRestorePasswordless.IsChecked ?? false; }
+    }
 
 
     public AutoLogonDialog()

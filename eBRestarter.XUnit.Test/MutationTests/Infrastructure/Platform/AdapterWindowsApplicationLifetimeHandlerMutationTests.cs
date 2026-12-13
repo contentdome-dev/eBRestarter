@@ -5,7 +5,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
-using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Platform;
 

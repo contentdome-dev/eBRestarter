@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Application.Api.Ports.Inbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 
@@ -57,7 +57,12 @@ public sealed partial class ViewModelActivateApi : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     public partial string Username { get; set; } = string.Empty;
 
-    private bool CanSubmit => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(ApiKey) && !IsBusy;
+    private bool CanSubmit
+    {
+        get { return    string.IsNullOrWhiteSpace(Username) is false &&
+                        string.IsNullOrWhiteSpace(ApiKey) is false &&
+                        IsBusy is false; }
+    }
 
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task SubmitAsync()
@@ -74,9 +79,11 @@ public sealed partial class ViewModelActivateApi : ObservableObject
                 case ApiCredentialsCheck.Valid:
                     ShowStatus(KeySuccess, HexColorSuccess);
                     break;
+
                 case ApiCredentialsCheck.InvalidCredentials:
                     ShowStatus(KeyInvalidCredentials, HexColorError);
                     break;
+
                 default:
                     ShowStatus(KeyConnectionFailed, HexColorError);
                     break;
@@ -84,7 +91,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            LogApiCredentialsSaveFailed(exception);
+            _logger.LogApiCredentialsSaveFailed(exception);
             ShowStatus(KeySaveError, HexColorError);
         }
         finally
@@ -99,9 +106,4 @@ public sealed partial class ViewModelActivateApi : ObservableObject
         StatusColor = color;
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Configuration.ApiKeyEncryptionFailed,
-        Level = LogLevel.Error,
-        Message = "Saving the API credentials failed; the configuration was not written.")]
-    private partial void LogApiCredentialsSaveFailed(Exception exception);
 }

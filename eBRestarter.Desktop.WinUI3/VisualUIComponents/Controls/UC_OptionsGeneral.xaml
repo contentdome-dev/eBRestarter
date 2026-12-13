@@ -73,8 +73,8 @@
                             x:Uid="Options_RestartTimeSlider"
                             Width="220"
                             VerticalAlignment="Center"
-                            Maximum="{x:Bind ViewModel.ComputerRestartClockTimeMax, Mode=OneTime}"
-                            Minimum="{x:Bind ViewModel.ComputerRestartClockTimeMin, Mode=OneTime}"
+                            Maximum="{x:Bind VM:ViewModelOptionsGeneral.ComputerRestartClockTimeMax}"
+                            Minimum="{x:Bind VM:ViewModelOptionsGeneral.ComputerRestartClockTimeMin}"
                             SnapsTo="StepValues"
                             StepFrequency="1"
                             Value="{x:Bind ViewModel.ComputerRestartClockTime, Mode=TwoWay}" />

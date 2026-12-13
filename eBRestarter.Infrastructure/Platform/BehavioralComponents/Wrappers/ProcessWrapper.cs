@@ -1,4 +1,4 @@
-using System;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 using System.Diagnostics;
 
 namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
@@ -6,17 +6,27 @@ namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 public sealed class ProcessWrapper : IProcessWrapper
 {
 
-    public IProcess[] GetProcesses() => Wrap(Process.GetProcesses());
-
-    public IProcess[] GetProcessesByName(string processName) => Wrap(Process.GetProcessesByName(processName));
-
-    public IProcess GetProcessById(int processId) => new ProcessInstanceWrapper(Process.GetProcessById(processId));
-
-    public IProcess? Start(ProcessStartInfo info)
+    public IProcess[] GetProcesses()
     {
-        ArgumentNullException.ThrowIfNull(info);
+        return Wrap(Process.GetProcesses());
+    }
 
-        Process? process = Process.Start(info);
+    public IProcess[] GetProcessesByName(string processName)
+    {
+        return Wrap(Process.GetProcessesByName(processName));
+    }
+
+    public IProcess GetProcessById(int processId)
+    {
+        return new ProcessInstanceWrapper(Process.GetProcessById(processId));
+    }
+
+    public IProcess? Start(ProcessStartInfo processStartInfo)
+    {
+        ArgumentNullException.ThrowIfNull(processStartInfo);
+
+        Process? process = Process.Start(processStartInfo);
+
         if (process is null)
         {
             return null;

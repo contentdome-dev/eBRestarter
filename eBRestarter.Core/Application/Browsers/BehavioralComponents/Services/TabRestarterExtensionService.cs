@@ -41,7 +41,10 @@ public sealed class TabRestarterExtensionService : IInboundPortTabRestarterExten
         _deployment.EnsureExtensionIsDeployed();
     }
 
-    public TabRestarterSettings? LoadSettings() => _configRepository.Load();
+    public TabRestarterSettings? LoadSettings()
+    {
+        return _configRepository.Load();
+    }
 
     public TabRestarterSettings SaveSettings(TabRestarterLanguage language, TimeSpan waitTime)
     {
@@ -59,7 +62,7 @@ public sealed class TabRestarterExtensionService : IInboundPortTabRestarterExten
     {
         string folder = _pathProvider.RetrieveExtensionFolderPath();
 
-        if (!_fileSystem.DirectoryExists(folder))
+        if (_fileSystem.DirectoryExists(folder) is false)
         {
             _fileSystem.CreateDirectory(folder);
         }

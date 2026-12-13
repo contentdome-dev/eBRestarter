@@ -31,8 +31,11 @@ public static class AppThemeHelper
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeName);
 
-        return string.Equals(themeName, nameof(AppTheme.Dark), StringComparison.OrdinalIgnoreCase)
-            ? AppTheme.Dark
-            : AppTheme.Light;
+        if (string.Equals(themeName, nameof(AppTheme.Dark), StringComparison.OrdinalIgnoreCase))
+        {
+            return AppTheme.Dark;
+        }
+
+        return AppTheme.Light;
     }
 }

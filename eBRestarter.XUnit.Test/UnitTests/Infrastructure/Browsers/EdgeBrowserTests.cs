@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 

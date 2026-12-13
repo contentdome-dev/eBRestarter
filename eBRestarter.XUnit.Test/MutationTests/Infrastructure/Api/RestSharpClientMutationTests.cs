@@ -27,20 +27,20 @@ public sealed class RestSharpClientMutationTests
 
     private readonly IHttpClientFactory _httpClientFactory = Substitute.For<IHttpClientFactory>();
 
-    public static TheoryData<Exception, ResponseCode, string> FactoryFailures => new()
+    public static TheoryData<Exception, ApiErrorKind, HttpStatusCode?, string> FactoryFailures => new()
     {
-        { new TimeoutException(), ResponseCode.HTTPTimeout, TimeoutErrorMessage },
-        { new TaskCanceledException(), ResponseCode.HTTPTimeout, TimeoutErrorMessage },
-        { new TimeoutRejectedException(), ResponseCode.HTTPTimeout, TimeoutErrorMessage },
-        { new AggregateException(new TimeoutException()), ResponseCode.HTTPTimeout, TimeoutErrorMessage },
-        { new AggregateException(new TimeoutException(), new TimeoutException()), ResponseCode.GeneralExceptionError, GeneralErrorMessage },
-        { new BrokenCircuitException(), ResponseCode.NoConnectionToServer, GeneralErrorMessage },
-        { new HttpRequestException("Too many", null, HttpStatusCode.TooManyRequests), ResponseCode.HttpRE429, GeneralErrorMessage },
-        { new HttpRequestException("Response status code 429"), ResponseCode.HttpRE429, GeneralErrorMessage },
-        { new HttpRequestException("Denied", null, HttpStatusCode.Unauthorized), ResponseCode.HttpRE401, GeneralErrorMessage },
-        { new HttpRequestException("Response status code 401"), ResponseCode.HttpRE401, GeneralErrorMessage },
-        { new HttpRequestException("Gateway", null, HttpStatusCode.BadGateway), ResponseCode.GeneralExceptionError, GeneralErrorMessage },
-        { new InvalidOperationException("broken"), ResponseCode.GeneralExceptionError, GeneralErrorMessage },
+        { new TimeoutException(), ApiErrorKind.Timeout, null, TimeoutErrorMessage },
+        { new TaskCanceledException(), ApiErrorKind.Timeout, null, TimeoutErrorMessage },
+        { new TimeoutRejectedException(), ApiErrorKind.Timeout, null, TimeoutErrorMessage },
+        { new AggregateException(new TimeoutException()), ApiErrorKind.Timeout, null, TimeoutErrorMessage },
+        { new AggregateException(new TimeoutException(), new TimeoutException()), ApiErrorKind.UnexpectedError, null, GeneralErrorMessage },
+        { new BrokenCircuitException(), ApiErrorKind.ConnectionFailed, null, GeneralErrorMessage },
+        { new HttpRequestException("Too many", null, HttpStatusCode.TooManyRequests), ApiErrorKind.RateLimited, HttpStatusCode.TooManyRequests, GeneralErrorMessage },
+        { new HttpRequestException("Response status code 429"), ApiErrorKind.RateLimited, HttpStatusCode.TooManyRequests, GeneralErrorMessage },
+        { new HttpRequestException("Denied", null, HttpStatusCode.Unauthorized), ApiErrorKind.HttpError, HttpStatusCode.Unauthorized, GeneralErrorMessage },
+        { new HttpRequestException("Response status code 401"), ApiErrorKind.HttpError, HttpStatusCode.Unauthorized, GeneralErrorMessage },
+        { new HttpRequestException("Gateway", null, HttpStatusCode.BadGateway), ApiErrorKind.HttpError, HttpStatusCode.BadGateway, GeneralErrorMessage },
+        { new InvalidOperationException("broken"), ApiErrorKind.UnexpectedError, null, GeneralErrorMessage },
     };
 
     [Fact]
@@ -67,13 +67,14 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = sut.ExecuteGet(new ApiRequest { Url = "http://invalid uri with spaces:unreachable", TimeoutSeconds = 1 });
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.GeneralExceptionError);
+        result.ErrorKind.ShouldBe(ApiErrorKind.UnexpectedError);
+        result.HttpStatusCode.ShouldBeNull();
         result.ErrorMessage.ShouldBe(GeneralErrorMessage);
     }
 
     [Theory]
     [MemberData(nameof(FactoryFailures))]
-    public async Task ExecuteGetAsync_ShouldMapAnExceptionToAStatusCode(Exception failure, ResponseCode expectedCode, string expectedMessage)
+    public async Task ExecuteGetAsync_ShouldMapAnExceptionToAStatusCode(Exception failure, ApiErrorKind expectedErrorKind, HttpStatusCode? expectedHttpStatusCode, string expectedMessage)
     {
         _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => throw failure);
         using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
@@ -81,7 +82,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(expectedCode);
+        result.ErrorKind.ShouldBe(expectedErrorKind);
+        result.HttpStatusCode.ShouldBe(expectedHttpStatusCode);
         result.ErrorMessage.ShouldBe(expectedMessage);
     }
 
@@ -94,15 +96,16 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = sut.ExecuteGet(Request());
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.HttpRE429);
+        result.ErrorKind.ShouldBe(ApiErrorKind.RateLimited);
+        result.HttpStatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
 
     [Theory]
-    [InlineData("10", ResponseCode.RequestLimit)]
-    [InlineData("0", ResponseCode.RequestLimit)]
-    [InlineData("11", ResponseCode.Success)]
-    [InlineData("many", ResponseCode.Success)]
-    public async Task ExecuteGetAsync_ShouldWarnAboutTheRateLimit_WhenTenOrFewerRequestsRemain(string remaining, ResponseCode expectedCode)
+    [InlineData("10", true)]
+    [InlineData("0", true)]
+    [InlineData("11", false)]
+    [InlineData("many", false)]
+    public async Task ExecuteGetAsync_ShouldWarnAboutTheRateLimit_WhenTenOrFewerRequestsRemain(string remaining, bool expectedWarning)
     {
         UseHandler(new RecordingHttpMessageHandler(_ =>
         {
@@ -115,7 +118,9 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        result.StatusCode.ShouldBe(expectedCode);
+        result.HttpStatusCode.ShouldBe(HttpStatusCode.OK);
+        result.ErrorKind.ShouldBe(ApiErrorKind.None);
+        result.IsRateLimitWarning.ShouldBe(expectedWarning);
         result.Content.ShouldBe("ok");
     }
 
@@ -201,7 +206,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.Error);
+        result.ErrorKind.ShouldBe(ApiErrorKind.PayloadTooLarge);
+        result.HttpStatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -217,7 +223,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.InternalServerError);
+        result.ErrorKind.ShouldBe(ApiErrorKind.HttpError);
+        result.HttpStatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         result.ErrorMessage.ShouldBe("Custom Reason");
     }
 
@@ -230,18 +237,19 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.NoConnectionToServer);
+        result.ErrorKind.ShouldBe(ApiErrorKind.ConnectionFailed);
+        result.HttpStatusCode.ShouldBeNull();
         result.ErrorMessage.ShouldBe("connection refused");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, ResponseCode.HttpRE401)]
-    [InlineData(HttpStatusCode.TooManyRequests, ResponseCode.HttpRE429)]
-    [InlineData(HttpStatusCode.RequestTimeout, ResponseCode.HTTPTimeout)]
-    [InlineData(HttpStatusCode.GatewayTimeout, ResponseCode.HTTPTimeout)]
-    [InlineData(HttpStatusCode.NotFound, ResponseCode.NotFound)]
-    [InlineData(HttpStatusCode.Forbidden, ResponseCode.NoConnectionToServer)]
-    public async Task ExecuteGetAsync_ShouldMapTheHttpStatusOfAFailedResponse(HttpStatusCode statusCode, ResponseCode expectedCode)
+    [InlineData(HttpStatusCode.Unauthorized, ApiErrorKind.HttpError)]
+    [InlineData(HttpStatusCode.TooManyRequests, ApiErrorKind.RateLimited)]
+    [InlineData(HttpStatusCode.RequestTimeout, ApiErrorKind.Timeout)]
+    [InlineData(HttpStatusCode.GatewayTimeout, ApiErrorKind.Timeout)]
+    [InlineData(HttpStatusCode.NotFound, ApiErrorKind.HttpError)]
+    [InlineData(HttpStatusCode.Forbidden, ApiErrorKind.HttpError)]
+    public async Task ExecuteGetAsync_ShouldMapTheHttpStatusOfAFailedResponse(HttpStatusCode statusCode, ApiErrorKind expectedErrorKind)
     {
         UseHandler(RecordingHttpMessageHandler.Returning(statusCode, "failure"));
         using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
@@ -249,7 +257,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(expectedCode);
+        result.HttpStatusCode.ShouldBe(statusCode);
+        result.ErrorKind.ShouldBe(expectedErrorKind);
     }
 
     [Fact]
@@ -277,7 +286,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = sut.ExecuteGet(Request());
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.RequestLimit);
+        result.ErrorKind.ShouldBe(ApiErrorKind.RateLimited);
+        result.HttpStatusCode.ShouldBeNull();
         result.ErrorMessage.ShouldBe(RateLimitErrorMessage);
         handler.Requests.ShouldBeEmpty();
     }
@@ -294,7 +304,8 @@ public sealed class RestSharpClientMutationTests
         ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
-        result.StatusCode.ShouldBe(ResponseCode.RequestLimit);
+        result.ErrorKind.ShouldBe(ApiErrorKind.RateLimited);
+        result.HttpStatusCode.ShouldBeNull();
         result.ErrorMessage.ShouldBe(RateLimitErrorMessage);
         handler.Requests.ShouldBeEmpty();
     }

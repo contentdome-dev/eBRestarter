@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Shouldly;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Platform;
 
@@ -41,7 +42,7 @@ public sealed class ProcessWrapperMutationTests : IDisposable
     [Fact]
     public void Start_ShouldThrowArgumentNullException_WhenTheStartInfoIsMissing()
     {
-        Should.Throw<ArgumentNullException>(() => _sut.Start(null!)).ParamName.ShouldBe("info");
+        Should.Throw<ArgumentNullException>(() => _sut.Start(null!)).ParamName.ShouldBe("processStartInfo");
     }
 
     [Fact]

@@ -122,8 +122,8 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         ViewModelOptionsExtension sut = Create();
 
-        sut.ExtensionWaitTimeMinutesMin.ShouldBe(TabRestarterSettings.MinimumWaitMinutes);
-        sut.ExtensionWaitTimeMinutesMax.ShouldBe(TabRestarterSettings.MaximumWaitMinutes);
+        ViewModelOptionsExtension.ExtensionWaitTimeMinutesMin.ShouldBe(TabRestarterSettings.MinimumWaitMinutes);
+        ViewModelOptionsExtension.ExtensionWaitTimeMinutesMax.ShouldBe(TabRestarterSettings.MaximumWaitMinutes);
     }
 
     [Theory]

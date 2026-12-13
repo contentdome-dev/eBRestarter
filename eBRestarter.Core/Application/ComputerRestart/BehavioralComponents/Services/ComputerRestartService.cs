@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.ComputerRestart.BehavioralComponents.Extensions;
 using eBRestarter.Application.ComputerRestart.Ports.Inbound;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
@@ -9,7 +9,7 @@ using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.Application.ComputerRestart.BehavioralComponents.Services;
 
-public sealed partial class ComputerRestartService : IInboundPortComputerRestartService, IDisposable
+public sealed class ComputerRestartService : IInboundPortComputerRestartService, IDisposable
 {
     private const int ApplicationExitSuccessCode = 0;
     private const int MissedSlotToleranceMinutes = 5;
@@ -26,7 +26,7 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
     private bool _disposed;
 
     private Task? _backgroundTask;
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _cancellationTokenSource;
     private readonly Lock _syncLock = new();
     private PeriodicTimer? _timer;
 
@@ -55,13 +55,13 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
             }
 
 
-            LogSchedulerStarted(_logger);
+            _logger.LogSchedulerStarted();
 
-            _cts = new CancellationTokenSource();
+            _cancellationTokenSource = new CancellationTokenSource();
             _timer = new PeriodicTimer(SchedulerTimerInterval, _timeProvider);
 
             PeriodicTimer timer = _timer;
-            CancellationToken token = _cts.Token;
+            CancellationToken token = _cancellationTokenSource.Token;
 
             _backgroundTask = Task.Run(() => LoopAsync(timer, token));
         }
@@ -69,7 +69,7 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
 
     public async Task StopSchedulerAsync()
     {
-        CancellationTokenSource? cts;
+        CancellationTokenSource? cancellationTokenSource;
         Task? backgroundTask;
         PeriodicTimer? timer;
 
@@ -81,20 +81,20 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
             }
 
 
-            cts = _cts;
+            cancellationTokenSource = _cancellationTokenSource;
             backgroundTask = _backgroundTask;
             timer = _timer;
 
-            _cts = null;
+            _cancellationTokenSource = null;
             _backgroundTask = null;
             _timer = null;
         }
 
-        CancellationToken cancellationToken = cts?.Token ?? CancellationToken.None;
+        CancellationToken cancellationToken = cancellationTokenSource?.Token ?? CancellationToken.None;
 
-        if (cts is not null)
+        if (cancellationTokenSource is not null)
         {
-            await cts.CancelAsync().ConfigureAwait(false);
+            await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
         }
 
         timer?.Dispose();
@@ -107,19 +107,19 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                LogSchedulerTaskCancelled(_logger);
+                _logger.LogSchedulerTaskCancelled();
             }
             finally
             {
-                cts?.Dispose();
+                cancellationTokenSource?.Dispose();
             }
         }
         else
         {
-            cts?.Dispose();
+            cancellationTokenSource?.Dispose();
         }
 
-        LogSchedulerStopped(_logger);
+        _logger.LogSchedulerStopped();
     }
 
     public void Dispose()
@@ -131,8 +131,8 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
 
             _disposed = true;
 
-            _cts?.Cancel();
-            _cts?.Dispose();
+            _cancellationTokenSource?.Cancel();
+            _cancellationTokenSource?.Dispose();
             _timer?.Dispose();
         }
     }
@@ -149,11 +149,11 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            LogSchedulerLoopCancelled(_logger);
+            _logger.LogSchedulerLoopCancelled();
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogSchedulerLoopFaulted(_logger, ex);
+            _logger.LogSchedulerLoopFaulted(exception);
         }
     }
 
@@ -166,18 +166,18 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
 
             _consecutiveFailedChecks = 0;
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
             _consecutiveFailedChecks++;
 
             // The same failure at every tick would flood the log, so only the first one of a series is an error.
             if (_consecutiveFailedChecks == 1)
             {
-                LogRestartCheckFailed(_logger, ex);
+                _logger.LogRestartCheckFailed(exception);
             }
             else if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogRestartCheckFailedAgain(_logger, _consecutiveFailedChecks, ex.Message);
+                _logger.LogRestartCheckFailedAgain(_consecutiveFailedChecks, exception.Message);
             }
         }
     }
@@ -186,7 +186,7 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
     {
         ComputerRestartSettings schedule = _settingsStore.Current.Computer;
 
-        if (schedule.NextRestartDate is null || !schedule.IsEnabled)
+        if (schedule.NextRestartDate is null || schedule.IsEnabled is false)
         {
             return;
         }
@@ -203,7 +203,7 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
 
         if (now > targetDateTime.AddMinutes(MissedSlotToleranceMinutes))
         {
-            LogRestartSlotMissed(_logger, targetDateTime);
+            _logger.LogRestartSlotMissed(targetDateTime);
 
             DateTime targetDay = today;
 
@@ -229,7 +229,7 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
         catch (SettingsNotSavedException exception)
         {
             // After the restart the old date would be read again and, within the tolerance, restart the computer once more.
-            LogNextRestartDateSaveFailed(_logger, exception);
+            _logger.LogNextRestartDateSaveFailed(exception);
 
             return;
         }
@@ -245,112 +245,28 @@ public sealed partial class ComputerRestartService : IInboundPortComputerRestart
     [ExceptionBoundary(ExceptionBoundaryKind.BackgroundLoop, Justification = "Terminal boundary for the computer shutdown and hardware reboot sequence.")]
     private async Task ExecuteRestartSequenceAsync()
     {
-        LogRestartSequenceInitiated(_logger);
+        _logger.LogRestartSequenceInitiated();
 
         try
         {
-            LogClosingApplications(_logger);
+            _logger.LogClosingApplications();
 
             await _processService.CloseAllOpenProgramsAsync(ProcessCloseTimeoutMilliseconds).ConfigureAwait(false);
 
-            LogDispatchingReboot(_logger);
+            _logger.LogDispatchingReboot();
 
-            if (!_processService.ShutdownComputer())
+            if (_processService.ShutdownComputer() is false)
             {
-                LogRebootNotAccepted(_logger);
+                _logger.LogRebootNotAccepted();
 
                 return;
             }
 
             _applicationLifetime.ExitApplication(ApplicationExitSuccessCode);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogRestartSequenceFatalFault(_logger, ex);
+            _logger.LogRestartSequenceFatalFault(exception);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerStarted,
-        Level = LogLevel.Information,
-        Message = "Computer Restart Scheduler started.")]
-    private static partial void LogSchedulerStarted(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerTaskCancelled,
-        Level = LogLevel.Debug,
-        Message = "Restart scheduler background task was cancelled during shutdown.")]
-    private static partial void LogSchedulerTaskCancelled(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerStopped,
-        Level = LogLevel.Information,
-        Message = "Computer Restart Scheduler stopped.")]
-    private static partial void LogSchedulerStopped(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerLoopCancelled,
-        Level = LogLevel.Debug,
-        Message = "Restart scheduler loop was requested to terminate.")]
-    private static partial void LogSchedulerLoopCancelled(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
-        Level = LogLevel.Error,
-        Message = "An unhandled fault occurred within the restart scheduler loop runtime.")]
-    private static partial void LogSchedulerLoopFaulted(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartCheckFailed,
-        Level = LogLevel.Error,
-        Message = "Checking the computer restart schedule failed; the scheduler checks again at the next tick.")]
-    private static partial void LogRestartCheckFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartCheckFailedRepeated,
-        Level = LogLevel.Debug,
-        Message = "Checking the computer restart schedule failed again ({FailedChecks} times in a row): {Reason}")]
-    private static partial void LogRestartCheckFailedAgain(ILogger logger, int failedChecks, string reason);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSlotMissed,
-        Level = LogLevel.Warning,
-        Message = "Missed the targeted automated computer restart slot scheduled at {Target}. Recalculating new target execution window...")]
-    private static partial void LogRestartSlotMissed(ILogger logger, DateTime target);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartNextDateSaveFailed,
-        Level = LogLevel.Error,
-        Message = "The date of the next computer restart could not be saved; this restart is skipped so that the computer does not restart again right after it.")]
-    private static partial void LogNextRestartDateSaveFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSequenceInitiated,
-        Level = LogLevel.Warning,
-        Message = "Initiating automated computer system hardware restart sequence...")]
-    private static partial void LogRestartSequenceInitiated(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartClosingApplications,
-        Level = LogLevel.Information,
-        Message = "Requesting graceful closure across all active desktop applications windows...")]
-    private static partial void LogClosingApplications(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartDispatchingReboot,
-        Level = LogLevel.Information,
-        Message = "Dispatching system level hardware reboot instruction sets...")]
-    private static partial void LogDispatchingReboot(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartRebootNotAccepted,
-        Level = LogLevel.Error,
-        Message = "Windows did not accept the restart; eBRestarter keeps running.")]
-    private static partial void LogRebootNotAccepted(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSequenceFailed,
-        Level = LogLevel.Critical,
-        Message = "A fatal fault aborted the smooth processing execution tracking tasks during the machine reboot phase sequence.")]
-    private static partial void LogRestartSequenceFatalFault(ILogger logger, Exception exception);
 }

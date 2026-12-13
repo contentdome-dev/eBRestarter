@@ -1,24 +1,16 @@
-using System;
-using System.Diagnostics;
-using System.IO;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Browsers.UseCases;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -68,7 +60,10 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     }
 
 
-    public BrowserType BrowserType => _browserInfo.Type;
+    public BrowserType BrowserType
+    {
+        get { return _browserInfo.Type; }
+    }
 
     [ObservableProperty]
     public partial string BrowserVersionText { get; set; }
@@ -79,11 +74,20 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     [ObservableProperty]
     public partial string DownloadSizeText { get; set; }
 
-    public string HeaderImageBrowser => _browserInfo.IconPath;
+    public string HeaderImageBrowser
+    {
+        get { return _browserInfo.IconPath; }
+    }
 
-    public string HeaderTitleBrowser => _browserInfo.Name;
+    public string HeaderTitleBrowser
+    {
+        get { return _browserInfo.Name; }
+    }
 
-    public bool IsChooseButtonVisible => _browserInfo.IsInstalled && !IsSelected;
+    public bool IsChooseButtonVisible
+    {
+        get { return _browserInfo.IsInstalled is true && IsSelected is false; }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDownloading))]
@@ -91,18 +95,33 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDownloadProgressVisible))]
     public partial bool IsDownloadActive { get; set; }
 
-    public bool IsDownloadOfferVisible => !_browserInfo.IsInstalled && !IsDownloadActive;
+    public bool IsDownloadOfferVisible
+    {
+        get { return _browserInfo.IsInstalled is false && IsDownloadActive is false; }
+    }
 
-    public bool IsDownloadProgressVisible => !_browserInfo.IsInstalled && IsDownloadActive;
+    public bool IsDownloadProgressVisible
+    {
+        get { return _browserInfo.IsInstalled is false && IsDownloadActive is true; }
+    }
 
-    public bool IsDownloading => IsDownloadActive;
+    public bool IsDownloading
+    {
+        get { return IsDownloadActive; }
+    }
 
     /// <summary>
     /// The restarter starts this browser: it is installed and chosen in the settings.
     /// </summary>
-    public bool IsInUse => _browserInfo.IsInstalled && IsSelected;
+    public bool IsInUse
+    {
+        get { return _browserInfo.IsInstalled is true && IsSelected is true; }
+    }
 
-    public bool IsNotInstalled => !_browserInfo.IsInstalled;
+    public bool IsNotInstalled
+    {
+        get { return _browserInfo.IsInstalled is false; }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsChooseButtonVisible))]
@@ -118,7 +137,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
             _localizationService.RetrieveString(KeyInstallDialogTitle),
             _localizationService.RetrieveString(KeyInstallDialogQuestion));
 
-        if (!installNow)
+        if (installNow is false)
         {
             return;
         }
@@ -149,7 +168,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            LogBrowserInstallerActivity(LogLevel.Error, exception, "The installer could not be run", _browserInfo.Name);
+            _logger.LogBrowserInstallerActivity(LogLevel.Error, exception, "The installer could not be run", _browserInfo.Name);
 
             return false;
         }
@@ -184,7 +203,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
 
     private void RefreshBrowserVersionText()
     {
-        if (_browserInfo.IsInstalled && !IsDownloading)
+        if (_browserInfo.IsInstalled && IsDownloading is false)
         {
             string versionDisplayPrefix = _localizationService.RetrieveString(KeyBrowserVersionPrefix);
             BrowserVersionText = $"{versionDisplayPrefix} {_browserInfo.Version}";
@@ -213,7 +232,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(_browserInfo.DownloadUrl))
         {
-            LogDownloadUrlMissing(_browserInfo.Name);
+            _logger.LogDownloadUrlMissing(_browserInfo.Name);
 
             return;
         }
@@ -246,14 +265,15 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         {
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogBrowserInstallerActivity(LogLevel.Debug, null, "Download was cancelled by the user; cleaning up the partial file", _browserInfo.Name);
+                _logger.LogBrowserInstallerActivity(LogLevel.Debug, null, "Download was cancelled by the user; cleaning up the partial file", _browserInfo.Name);
             }
 
             _downloadBrowserUseCase.CleanupPartialDownload(_browserInfo.Name);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogBrowserInstallerActivity(LogLevel.Error, ex, "Downloading or installing failed", _browserInfo.Name);
+            _logger.LogBrowserInstallerActivity(LogLevel.Error, exception, "Downloading or installing failed", _browserInfo.Name);
+
             _downloadBrowserUseCase.CleanupPartialDownload(_browserInfo.Name);
         }
         finally
@@ -294,14 +314,4 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         NotifyBrowserInstallSnapshotChanged();
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Update.BrowserInstallerCleanupFailed,
-        Message = "{Details} for {BrowserName}.")]
-    private partial void LogBrowserInstallerActivity(LogLevel level, Exception? exception, string details, string browserName);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateDownloadUrlMissing,
-        Level = LogLevel.Warning,
-        Message = "No download URL is configured for {BrowserName}; the download was not started.")]
-    private partial void LogDownloadUrlMissing(string browserName);
 }

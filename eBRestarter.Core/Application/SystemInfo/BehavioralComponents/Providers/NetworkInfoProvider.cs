@@ -15,7 +15,10 @@ public sealed class NetworkInfoProvider : IInboundPortNetworkInfoProvider
     }
 
 
-    public bool IsNetworkAvailable() => _networkProvider.CheckIsNetworkAvailable();
+    public bool IsNetworkAvailable()
+    {
+        return _networkProvider.CheckIsNetworkAvailable();
+    }
 
     public IEnumerable<NetworkStats> RetrieveActiveInterfaces()
     {

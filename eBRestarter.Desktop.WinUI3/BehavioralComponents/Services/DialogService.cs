@@ -36,7 +36,10 @@ public sealed class DialogService : IDialogService
         _localization = localization;
     }
 
-    private XamlRoot XamlRoot => _mainWindowProvider.MainWindow.Content.XamlRoot;
+    private XamlRoot XamlRoot
+    {
+        get { return _mainWindowProvider.MainWindow.Content.XamlRoot; }
+    }
     private ElementTheme CurrentTheme
     {
         get
@@ -112,17 +115,35 @@ public sealed class DialogService : IDialogService
         return await ShowWhenPossibleAsync(dialog) == ContentDialogResult.Primary;
     }
 
-    public Task ShowAboutDialogAsync() => ShowDialogInternalAsync<AboutDialog>();
+    public async Task ShowAboutDialogAsync()
+    {
+        await ShowDialogInternalAsync<AboutDialog>();
+    }
 
-    public Task ShowInstallAddOnDialogAsync() => ShowDialogInternalAsync<InstallAddOnDialog>();
+    public async Task ShowInstallAddOnDialogAsync()
+    {
+        await ShowDialogInternalAsync<InstallAddOnDialog>();
+    }
 
-    public Task ShowInstallAddOnInfoDialogAsync() => ShowDialogInternalAsync<InstallAddOnInfoDialog>();
+    public async Task ShowInstallAddOnInfoDialogAsync()
+    {
+        await ShowDialogInternalAsync<InstallAddOnInfoDialog>();
+    }
 
-    public Task ShowActivateApiDialogAsync() => ShowDialogInternalAsync<ActivateApiDialog>();
+    public async Task ShowActivateApiDialogAsync()
+    {
+        await ShowDialogInternalAsync<ActivateApiDialog>();
+    }
 
-    public Task ShowTurnOffEdgeStartupBoostDialogAsync() => ShowDialogInternalAsync<TurnOffEdgeStartupBoostDialog>();
+    public async Task ShowTurnOffEdgeStartupBoostDialogAsync()
+    {
+        await ShowDialogInternalAsync<TurnOffEdgeStartupBoostDialog>();
+    }
 
-    public Task ShowDeleteBrowserContentDialogAsync() => ShowDialogInternalAsync<DeleteBrowserContentDialog>();
+    public async Task ShowDeleteBrowserContentDialogAsync()
+    {
+        await ShowDialogInternalAsync<DeleteBrowserContentDialog>();
+    }
 
     public async Task<AutoLogonDialogResult?> ShowAutoLogonDialogAsync(
         string defaultUser,

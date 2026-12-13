@@ -7,9 +7,28 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters;
 /// </summary>
 public static class BindingFunctions
 {
-    public static Visibility CollapsedWhen(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+    public static Visibility CollapsedWhen(bool value)
+    {
+        if (value)
+        {
+            return Visibility.Collapsed;
+        }
 
-    public static Visibility CollapsedWhenEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+        return Visibility.Visible;
+    }
 
-    public static bool Not(bool value) => !value;
+    public static Visibility CollapsedWhenEmpty(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Visibility.Collapsed;
+        }
+
+        return Visibility.Visible;
+    }
+
+    public static bool Not(bool value)
+    {
+        return value is false;
+    }
 }

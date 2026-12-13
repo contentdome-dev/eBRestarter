@@ -12,9 +12,33 @@ public static class RestartTaskDisplayHelper
     /// <summary>
     /// A stopped agent shows a dimmed countdown, so the zero does not read as an imminent restart.
     /// </summary>
-    public static double CountdownOpacity(bool isActive) => isActive ? 1 : InactiveCountdownOpacity;
+    public static double CountdownOpacity(bool isActive)
+    {
+        if (isActive)
+        {
+            return 1;
+        }
 
-    public static string StartStopGlyph(bool isActive) => isActive ? StopGlyph : StartGlyph;
+        return InactiveCountdownOpacity;
+    }
 
-    public static string StartStopLabel(bool isActive, string startText, string stopText) => isActive ? stopText : startText;
+    public static string StartStopGlyph(bool isActive)
+    {
+        if (isActive)
+        {
+            return StopGlyph;
+        }
+
+        return StartGlyph;
+    }
+
+    public static string StartStopLabel(bool isActive, string startText, string stopText)
+    {
+        if (isActive)
+        {
+            return stopText;
+        }
+
+        return startText;
+    }
 }

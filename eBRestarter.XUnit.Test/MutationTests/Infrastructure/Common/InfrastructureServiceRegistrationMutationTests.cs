@@ -35,6 +35,10 @@ using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 using eBRestarter.Infrastructure.Update.Adapters.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Gecko;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Factory;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Common;
 

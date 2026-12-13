@@ -21,13 +21,16 @@ public sealed class NavigationService : INavigationHost
         _frame = new WinUIFrameWrapper(frame);
     }
 
-    public bool NavigateTo(string key, object? parameter = null) => NavigateTo(key, parameter, null);
+    public bool NavigateTo(string key, object? parameter = null)
+    {
+        return NavigateTo(key, parameter, null);
+    }
 
     public bool NavigateTo(string key, object? parameter, NavigationTransitionInfo? transitionInfo)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (_frame is null || !_routes.TryResolveTarget(key, _frame.Content?.GetType(), out Type? pageType))
+        if (_frame is null || _routes.TryResolveTarget(key, _frame.Content?.GetType(), out Type? pageType) is false)
         {
             return false;
         }
@@ -40,5 +43,8 @@ public sealed class NavigationService : INavigationHost
         _routes.RegisterRoute(key, pageType);
     }
 
-    public string? FindRouteKey(Type pageType) => _routes.FindKey(pageType);
+    public string? FindRouteKey(Type pageType)
+    {
+        return _routes.FindKey(pageType);
+    }
 }

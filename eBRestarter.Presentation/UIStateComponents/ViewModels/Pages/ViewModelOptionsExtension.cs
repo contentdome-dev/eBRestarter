@@ -1,18 +1,16 @@
-using System.Collections.ObjectModel;
-using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -53,7 +51,8 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
         _logger = logger;
         _timeProvider = timeProvider;
 
-        ExtensionLanguages = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
+        ExtensionLanguages = uiOptionsProvider.GetAvailableLanguages().ToList().AsReadOnly();
+
         if (ExtensionLanguages.Count == 0)
         {
             throw new InvalidOperationException("Requires at least one language entry.");
@@ -62,13 +61,20 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
         SelectedExtensionLanguage = ExtensionLanguages[0];
 
         _extensionService.EnsureDeployed();
+
         ApplySettings(_extensionService.LoadSettings());
     }
 
     public ReadOnlyCollection<LanguageOption> ExtensionLanguages { get; }
-    public int ExtensionWaitTimeMinutesMax => TabRestarterSettings.MaximumWaitMinutes;
+    public static int ExtensionWaitTimeMinutesMax
+    {
+        get { return TabRestarterSettings.MaximumWaitMinutes; }
+    }
 
-    public int ExtensionWaitTimeMinutesMin => TabRestarterSettings.MinimumWaitMinutes;
+    public static int ExtensionWaitTimeMinutesMin
+    {
+        get { return TabRestarterSettings.MinimumWaitMinutes; }
+    }
 
     [ObservableProperty] public partial string ExtensionSaveStatus { get; set; } = string.Empty;
     [ObservableProperty] public partial string ExtensionUrl { get; set; } = string.Empty;
@@ -91,7 +97,7 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
             validValue = Math.Clamp(newValue, ExtensionWaitTimeMinutesMin, ExtensionWaitTimeMinutesMax);
         }
 
-        if (!validValue.Equals(newValue))
+        if (validValue.Equals(newValue) is false)
         {
             ExtensionWaitTimeMinutes = validValue;
         }
@@ -107,7 +113,7 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
         }
         catch (Exception exception)
         {
-            LogOpenExtensionFolderFailed(exception);
+            _logger.LogOpenExtensionFolderFailed(exception);
 
             await _dialogService.ShowMessageAsync(
                 _localization.RetrieveString(ExtensionFolderOpenErrorTitleKey),
@@ -122,7 +128,15 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
     {
         try
         {
-            TabRestarterLanguage language = SelectedExtensionLanguage?.Index == EnglishLanguageIndex ? TabRestarterLanguage.English : TabRestarterLanguage.German;
+            TabRestarterLanguage language;
+            if (SelectedExtensionLanguage?.Index == EnglishLanguageIndex)
+            {
+                language = TabRestarterLanguage.English;
+            }
+            else
+            {
+                language = TabRestarterLanguage.German;
+            }
             TabRestarterSettings settings = _extensionService.SaveSettings(language, TimeSpan.FromMinutes(ExtensionWaitTimeMinutes));
 
             ExtensionUrl = settings.TargetUrl;
@@ -133,7 +147,7 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
         }
         catch (Exception exception)
         {
-            LogExtensionConfigWriteFailed(exception);
+            _logger.LogExtensionConfigWriteFailed(exception);
 
             await _dialogService.ShowMessageAsync(
                 _localization.RetrieveString(GeneralErrorKey),
@@ -163,23 +177,23 @@ public sealed partial class ViewModelOptionsExtension : ObservableObject
         ExtensionUrl = settings.TargetUrl;
         ExtensionWaitTimeMinutes = settings.WaitTime.TotalMinutes;
 
-        int languageIndex = settings.Language == TabRestarterLanguage.English ? EnglishLanguageIndex : GermanLanguageIndex;
+        int languageIndex;
+
+        if (settings.Language == TabRestarterLanguage.English)
+        {
+            languageIndex = EnglishLanguageIndex;
+        }
+        else
+        {
+            languageIndex = GermanLanguageIndex;
+        }
+
         LanguageOption? matchingLanguage = ExtensionLanguages.FirstOrDefault(option => option.Index == languageIndex);
+
         if (matchingLanguage is not null)
         {
             SelectedExtensionLanguage = matchingLanguage;
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.ViewModelOperationFailed,
-        Level = LogLevel.Error,
-        Message = "Opening the browser extension folder failed.")]
-    private partial void LogOpenExtensionFolderFailed(Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.ExtensionConfigWriteFailed,
-        Level = LogLevel.Error,
-        Message = "Writing the browser extension configuration failed.")]
-    private partial void LogExtensionConfigWriteFailed(Exception exception);
 }

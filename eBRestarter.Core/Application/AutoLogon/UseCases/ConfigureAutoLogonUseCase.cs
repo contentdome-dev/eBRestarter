@@ -1,15 +1,15 @@
 using Microsoft.Extensions.Logging;
+using eBRestarter.Application.AutoLogon.BehavioralComponents.Extensions;
 using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Common.Ports.Outbound;
 using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.Application.AutoLogon.UseCases;
 
-public sealed partial class ConfigureAutoLogonUseCase
+public sealed class ConfigureAutoLogonUseCase
 {
     private const string ErrorMessageAdminRequired = "Administrator rights required to change AutoLogon.";
     private const string ErrorMessageCredentialsMissing = "Credentials missing.";
@@ -56,7 +56,7 @@ public sealed partial class ConfigureAutoLogonUseCase
 
         ValidationResult validationResult = _validator.Validate(request);
 
-        if (!validationResult.IsValid)
+        if (validationResult.IsValid is false)
         {
             return new AutoLogonValidationError(ErrorMessageValidationFailed);
         }
@@ -64,7 +64,7 @@ public sealed partial class ConfigureAutoLogonUseCase
         try
         {
             // Both actions write to HKEY_LOCAL_MACHINE.
-            if (!_systemInfoPort.IsUserAdministrator())
+            if (_systemInfoPort.IsUserAdministrator() is false)
             {
                 return new AutoLogonAdminRequired(ErrorMessageAdminRequired);
             }
@@ -78,13 +78,13 @@ public sealed partial class ConfigureAutoLogonUseCase
         }
         catch (DomainControllerUnreachableException exception)
         {
-            LogDomainControllerUnreachable(_logger, exception);
+            _logger.LogDomainControllerUnreachable(exception);
 
             return new AutoLogonDomainError(ErrorMessageDomainError);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogConfigurationUnexpectedError(_logger, ex);
+            _logger.LogConfigurationUnexpectedError(exception);
 
             return new AutoLogonUnexpectedError(ErrorMessageUnexpected);
         }
@@ -104,7 +104,7 @@ public sealed partial class ConfigureAutoLogonUseCase
 
     private ConfigureAutoLogonResult HandleActivation(ConfigureAutoLogonRequest request)
     {
-        if (!request.DisablePasswordlessMode && _autoLogonPort.IsPasswordlessAuthEnabled())
+        if (request.DisablePasswordlessMode is false && _autoLogonPort.IsPasswordlessAuthEnabled())
         {
             return new AutoLogonWindowsHelloBlockActive();
         }
@@ -118,7 +118,7 @@ public sealed partial class ConfigureAutoLogonUseCase
 
         string domain = request.Domain ?? string.Empty;
 
-        if (!_credentialValidationPort.ValidateCredentials(request.Username, domain, request.Password))
+        if (_credentialValidationPort.ValidateCredentials(request.Username, domain, request.Password) is false)
         {
             return new AutoLogonValidationError(ErrorMessageInvalidCredentials);
         }
@@ -161,7 +161,7 @@ public sealed partial class ConfigureAutoLogonUseCase
 
     private void RestorePasswordlessMode(bool passwordlessWasDisabledByUs)
     {
-        if (!passwordlessWasDisabledByUs)
+        if (passwordlessWasDisabledByUs is false)
         {
             return;
         }
@@ -173,25 +173,7 @@ public sealed partial class ConfigureAutoLogonUseCase
         }
         catch (Exception rollbackException)
         {
-            LogPasswordlessRollbackFailed(_logger, rollbackException);
+            _logger.LogPasswordlessRollbackFailed(rollbackException);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.AutoLogonDomainControllerUnreachable,
-        Level = LogLevel.Error,
-        Message = "AutoLogon configuration failed while reaching the domain controller.")]
-    private static partial void LogDomainControllerUnreachable(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.AutoLogonConfigurationFailed,
-        Level = LogLevel.Error,
-        Message = "AutoLogon configuration failed with an unexpected error.")]
-    private static partial void LogConfigurationUnexpectedError(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.PasswordlessRollbackFailed,
-        Level = LogLevel.Error,
-        Message = "AutoLogon rollback failed; passwordless sign-in remains disabled on this machine.")]
-    private static partial void LogPasswordlessRollbackFailed(ILogger logger, Exception exception);
 }

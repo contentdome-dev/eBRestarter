@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Windows.ApplicationModel.Core;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
-public sealed partial class AppRestartService : IAppRestarter
+public sealed class AppRestartService : IAppRestarter
 {
     private readonly ILogger<AppRestartService> _logger;
 
@@ -20,12 +20,9 @@ public sealed partial class AppRestartService : IAppRestarter
         // On success Windows ends this process, so the call only returns when the restart was refused.
         AppRestartFailureReason reason = AppInstance.Restart(string.Empty);
 
-        LogRestartRefused(reason);
+        _logger.LogRestartRefused(reason);
 
         return false;
     }
 
-    [LoggerMessage(EventId = LogEventIds.UserInterface.AppRestartRefused, Level = LogLevel.Warning,
-        Message = "Windows refused to restart eBRestarter: {Reason}.")]
-    private partial void LogRestartRefused(AppRestartFailureReason reason);
 }

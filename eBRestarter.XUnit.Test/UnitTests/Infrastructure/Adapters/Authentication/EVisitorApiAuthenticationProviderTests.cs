@@ -1,3 +1,4 @@
+using System.Net;
 using NSubstitute;
 using Shouldly;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
             ApiResponse fakeSuccessResponse = new()
             {
                 IsSuccess = true,
-                StatusCode = ResponseCode.HttpRE200
+                HttpStatusCode = HttpStatusCode.OK
             };
 
             mockRestClient
@@ -49,7 +50,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
             ApiResponse fakeUnauthorizedResponse = new()
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.HttpRE401
+                HttpStatusCode = HttpStatusCode.Unauthorized
             };
 
             mockRestClient
@@ -73,7 +74,8 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
             ApiResponse fakeGeneralErrorResponse = new()
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.HttpRE500,
+                HttpStatusCode = HttpStatusCode.InternalServerError,
+                ErrorKind = ApiErrorKind.HttpError,
                 ErrorMessage = systemErrorMessage
             };
 

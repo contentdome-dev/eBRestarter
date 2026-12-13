@@ -1,16 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using System;
-using System.Threading.Tasks;
-
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 using eBRestarter.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
-using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -70,38 +67,40 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         ProcessorText = loadingPlaceholder;
         RamText = loadingPlaceholder;
 
-        _ = LoadDataAsync();
+        LoadDataAsync().Forget(_logger, nameof(LoadDataAsync));
     }
 
     [RelayCommand]
-    private Task CopyHardwareAsync()
+    private async Task CopyHardwareAsync()
     {
         string text = FormatLines(
             (InfocenterProcessorPrefixResourceKey, ProcessorText),
             (InfocenterGraphicsPrefixResourceKey, GraphicsText),
             (InfocenterRamPrefixResourceKey, RamText));
-        return CopyAsync(text);
+
+        await CopyAsync(text);
     }
 
     [RelayCommand]
-    private Task CopyWindowsAsync()
+    private async Task CopyWindowsAsync()
     {
         string text = FormatLines(
             (InfocenterEditionPrefixResourceKey, OsEditionText),
             (InfocenterVersionPrefixResourceKey, OsVersionText),
             (InfocenterBuildPrefixResourceKey, OsBuildText),
             (InfocenterBrowserPrefixResourceKey, BrowserText));
-        return CopyAsync(text);
+
+        await CopyAsync(text);
     }
 
-    private Task CopyAsync(string text)
+    private async Task CopyAsync(string text)
     {
         if (_clipboardService.TrySetText(text))
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return _dialogService.ShowMessageAsync(
+        await _dialogService.ShowMessageAsync(
             _localizationService.RetrieveString(ErrorTitleResourceKey),
             _localizationService.RetrieveString(CopyFailedResourceKey),
             DialogIcon.Error);
@@ -110,14 +109,17 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     [RelayCommand]
     public void OpenSupportWebsite(string? url)
     {
-        if (!string.IsNullOrWhiteSpace(url))
+        if (string.IsNullOrWhiteSpace(url) is false)
         {
             _urlLauncher.OpenUrl(url);
         }
     }
 
     [RelayCommand]
-    private Task ShowAboutInfoAsync() => _dialogService.ShowAboutDialogAsync();
+    private async Task ShowAboutInfoAsync()
+    {
+        await _dialogService.ShowAboutDialogAsync();
+    }
 
     /// <summary>
     /// One "Label: value" line per row, as pasted into a support request.
@@ -125,9 +127,11 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     private string FormatLines(params (string LabelKey, string Value)[] rows)
     {
         string[] lines = new string[rows.Length];
+
         for (int index = 0; index < rows.Length; index++)
         {
             string label = _localizationService.RetrieveString(rows[index].LabelKey);
+
             lines[index] = $"{label} {rows[index].Value}";
         }
 
@@ -151,9 +155,10 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         }
         catch (Exception exception)
         {
-            LogSystemInfoLoadFailed(exception);
+            _logger.LogSystemInfoLoadFailed(exception);
 
             string failureMessage = _localizationService.RetrieveString(InfocenterLoadFailedResourceKey);
+
             BrowserText = failureMessage;
             GraphicsText = failureMessage;
             OsBuildText = failureMessage;
@@ -164,9 +169,4 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.OperatingSystem.WmiQueryFailed,
-        Level = LogLevel.Error,
-        Message = "Loading hardware and operating system information failed.")]
-    private partial void LogSystemInfoLoadFailed(Exception exception);
 }

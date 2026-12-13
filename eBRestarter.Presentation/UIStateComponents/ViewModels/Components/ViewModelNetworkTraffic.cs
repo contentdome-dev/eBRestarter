@@ -1,24 +1,18 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Linq;
-using System.Threading.Tasks;
-
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Common.Attributes;
 using eBRestarter.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 using eBRestarter.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Models.DisplayModels;
+using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
-public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposable
+public sealed class ViewModelNetworkTraffic : ObservableObject, IDisposable
 {
     private const string NetworkCardDefaultForegroundHex = "#FFFFFF";
     private const string NetworkCardPrefixResourceKey = "Network_CardPrefix";
@@ -26,8 +20,9 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
     private const string NetworkOfflineForegroundHex = "#FF0000";
     private const string NetworkReceivedResourceKey = "Network_Received";
     private const string NetworkSentResourceKey = "Network_Sent";
-    private const double NetworkStatsPollIntervalMilliseconds = 1000;
     private const string OfflineDataPlaceholder = "-";
+
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     private readonly ILocalizationProvider _localizationService;
     private readonly ILogger<ViewModelNetworkTraffic> _logger;
@@ -53,7 +48,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
 
         _uiDispatcher = uiDispatcher;
 
-        _timer = _uiDispatcher.CreateTimer(TimeSpan.FromMilliseconds(NetworkStatsPollIntervalMilliseconds));
+        _timer = _uiDispatcher.CreateTimer(PollInterval);
         _timer.Tick += OnTimerTick;
         _timer.Start();
 
@@ -83,6 +78,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         }
 
         _timer.Start();
+
         Task.Run(PerformUpdate);
     }
 
@@ -98,7 +94,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
 
     private void ApplyDataToUi(bool isNetworkAvailable, IReadOnlyList<NetworkStats>? stats)
     {
-        if (!isNetworkAvailable || stats is null)
+        if (isNetworkAvailable is false || stats is null)
         {
             ShowOfflineState();
             return;
@@ -109,6 +105,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         string sentPrefix = _localizationService.RetrieveString(NetworkSentResourceKey);
 
         HashSet<string> activeAdapterNames = [with(StringComparer.Ordinal)];
+
         foreach (NetworkStats stat in stats)
         {
             activeAdapterNames.Add($"{adapterNamePrefix}: {stat.Name}");
@@ -165,12 +162,12 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
 
             if (isAvailable)
             {
-                currentStats = [.. _networkService.RetrieveActiveInterfaces()];
+                currentStats = _networkService.RetrieveActiveInterfaces().ToList();
             }
         }
         catch (Exception exception)
         {
-            LogNetworkStatsReadFailed(exception);
+            _logger.LogNetworkStatsReadFailed(exception);
 
             isAvailable = false;
         }
@@ -182,7 +179,7 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
     {
         for (int index = NetworkCards.Count - 1; index >= 0; index--)
         {
-            if (!activeAdapterNames.Contains(NetworkCards[index].AdapterName))
+            if (activeAdapterNames.Contains(NetworkCards[index].AdapterName) is false)
             {
                 NetworkCards.RemoveAt(index);
             }
@@ -214,9 +211,4 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         });
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.ViewModelOperationFailed,
-        Level = LogLevel.Debug,
-        Message = "Reading network interface statistics failed.")]
-    private partial void LogNetworkStatsReadFailed(Exception exception);
 }

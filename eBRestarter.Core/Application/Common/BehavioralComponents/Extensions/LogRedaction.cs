@@ -43,7 +43,7 @@ public static class LogRedaction
         {
             int end = index + folder.Length;
 
-            if (end == text.Length || !IsFolderNameCharacter(text[end]))
+            if (end == text.Length || IsFolderNameCharacter(text[end]) is false)
             {
                 if (builder is null)
                 {
@@ -66,7 +66,10 @@ public static class LogRedaction
         return builder.Append(text, copiedUpTo, text.Length - copiedUpTo).ToString();
     }
 
-    private static bool IsFolderNameCharacter(char character) => char.IsLetterOrDigit(character) || character is '.' or '-' or '_';
+    private static bool IsFolderNameCharacter(char character)
+    {
+        return char.IsLetterOrDigit(character) || character is '.' or '-' or '_';
+    }
 
     public static string MaskIdentifier(string? identifier)
     {
@@ -85,7 +88,7 @@ public static class LogRedaction
             return EmptyMarker;
         }
 
-        if (!Uri.TryCreate(url.Trim('"'), UriKind.Absolute, out Uri? parsedUrl))
+        if (Uri.TryCreate(url.Trim('"'), UriKind.Absolute, out Uri? parsedUrl) is false)
         {
             return RedactedSegmentMarker;
         }

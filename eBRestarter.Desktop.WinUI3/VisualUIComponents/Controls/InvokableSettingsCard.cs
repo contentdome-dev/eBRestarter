@@ -9,5 +9,8 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 /// </summary>
 public sealed partial class InvokableSettingsCard : SettingsCard
 {
-    protected override AutomationPeer OnCreateAutomationPeer() => new InvokableSettingsCardAutomationPeer(this);
+    protected override AutomationPeer OnCreateAutomationPeer()
+    {
+        return new InvokableSettingsCardAutomationPeer(this);
+    }
 }

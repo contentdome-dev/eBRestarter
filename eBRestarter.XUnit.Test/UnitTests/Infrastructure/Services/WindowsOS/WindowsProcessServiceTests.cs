@@ -10,8 +10,8 @@ using Xunit;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
-using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 {

@@ -8,8 +8,6 @@ public sealed class ApiRequest
 
     public string? Password { get; set; }
 
-    public Api.ObjectArchetypes.Enums.HttpMethod Method { get; set; }
-
     public int TimeoutSeconds { get; set; } = 60;
 }
 

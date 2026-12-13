@@ -1,17 +1,15 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Browsers.UseCases;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Domain.ValueObjects;
-using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -70,7 +68,10 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
     [NotifyPropertyChangedFor(nameof(HasBrowserInUse))]
     public partial string BrowserInUseName { get; set; } = string.Empty;
 
-    public bool HasBrowserInUse => !string.IsNullOrEmpty(BrowserInUseName);
+    public bool HasBrowserInUse
+    {
+        get { return string.IsNullOrEmpty(BrowserInUseName) is false; }
+    }
 
     public void Dispose()
     {
@@ -92,7 +93,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
 
         foreach (BrowserInfo browserInfo in freshBrowserInfos)
         {
-            ViewModelBrowserItem? existingItem = Browsers.FirstOrDefault(item => item.BrowserType == browserInfo.Type);
+            ViewModelBrowserItem? existingItem = Browsers.FirstOrDefault(browserItem => browserItem.BrowserType == browserInfo.Type);
 
             if (existingItem is not null)
             {
@@ -123,6 +124,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         }
 
         ViewModelBrowserItem? browserInUse = Browsers.FirstOrDefault(browser => browser.IsInUse);
+
         BrowserInUseName = browserInUse?.HeaderTitleBrowser ?? string.Empty;
     }
 
@@ -152,7 +154,7 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         }
         catch (Exception exception)
         {
-            LogLoadBrowsersFailed(exception);
+            _logger.LogLoadBrowsersFailed(exception);
         }
         finally
         {
@@ -160,9 +162,4 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserProfileDiscoveryFailed,
-        Level = LogLevel.Error,
-        Message = "Loading the installed browser list failed.")]
-    private partial void LogLoadBrowsersFailed(Exception exception);
 }

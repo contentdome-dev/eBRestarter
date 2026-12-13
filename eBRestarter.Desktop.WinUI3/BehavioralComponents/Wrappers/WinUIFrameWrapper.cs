@@ -15,9 +15,15 @@ public sealed class WinUIFrameWrapper : INavigationFrame
         _frame = frame;
     }
 
-    public bool CanGoBack => _frame.CanGoBack;
+    public bool CanGoBack
+    {
+        get { return _frame.CanGoBack; }
+    }
 
-    public object Content => _frame.Content;
+    public object Content
+    {
+        get { return _frame.Content; }
+    }
 
     public void GoBack()
     {

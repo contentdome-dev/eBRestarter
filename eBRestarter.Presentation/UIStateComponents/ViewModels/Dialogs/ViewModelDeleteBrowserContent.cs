@@ -1,18 +1,18 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.BehavioralComponents.Helpers;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
 using eBRestarter.Application.Cleanup.UseCases;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
-using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
@@ -112,7 +112,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     /// <returns><see langword="true"/> if the dialog may close.</returns>
     public bool TryAllowClosing()
     {
-        if (!IsBusy)
+        if (IsBusy is false)
         {
             return true;
         }
@@ -146,15 +146,21 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     [RelayCommand(CanExecute = nameof(CanClean))]
     private async Task StartCleaningAsync()
     {
-        if (!IsBusy)
+        if (IsBusy is false)
         {
             await ExecuteCleaningAsync(forceClose: false);
         }
     }
 
-    private bool CanCancel() => IsBusy;
+    private bool CanCancel()
+    {
+        return IsBusy;
+    }
 
-    private bool CanClean() => _isBrowserKnown && !IsBusy && (IsDeleteCookiesChecked || IsDeleteInternetCacheChecked);
+    private bool CanClean()
+    {
+        return _isBrowserKnown is true && IsBusy is false && (IsDeleteCookiesChecked is true || IsDeleteInternetCacheChecked is true);
+    }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI command boundary for browser cache cleanup execution.")]
     private async Task ExecuteCleaningAsync(bool forceClose)
@@ -180,18 +186,23 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
                 case DeleteBrowserContentSuccess { ItemsNotDeleted: > 0 } success:
                     StatusText = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyFinishedWithLeftovers), success.ItemsNotDeleted);
                     break;
+
                 case DeleteBrowserContentProcessConflict:
                     StatusText = _localization.RetrieveString(KeyBrowserRunning);
                     IsProcessConflict = true;
                     break;
+
                 case DeleteBrowserContentFailure failure:
+
                     string failureKey = KeyFailed;
+
                     if (failure.Reason == CleanupFailureReason.NothingToClean)
                     {
                         failureKey = KeyNoPaths;
                     }
 
                     StatusText = _localization.RetrieveString(failureKey);
+
                     break;
             }
         }
@@ -201,7 +212,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
         }
         catch (Exception exception)
         {
-            LogBrowserCleanupFailed(exception);
+            _logger.LogBrowserCleanupFailed(exception);
             StatusText = _localization.RetrieveString(KeyFailed);
         }
         finally
@@ -222,7 +233,15 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
             _ => KeyFinished,
         });
 
-        ProgressMaximum = progress.TotalSteps > 0 ? progress.TotalSteps : 1;
+        if (progress.TotalSteps > 0)
+        {
+            ProgressMaximum = progress.TotalSteps;
+        }
+        else
+        {
+            ProgressMaximum = 1;
+        }
+
         ProgressValue = progress.CompletedSteps;
 
         if (progress.TotalSteps > 0)
@@ -231,9 +250,4 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCacheFileDeletionFailed,
-        Level = LogLevel.Error,
-        Message = "Browser cleanup failed unexpectedly.")]
-    private partial void LogBrowserCleanupFailed(Exception exception);
 }

@@ -12,8 +12,7 @@ public sealed class AdapterWindowsAppVersionInfoProvider : IOutboundPortAppVersi
 
 
     [ActivatorUtilitiesConstructor]
-    public AdapterWindowsAppVersionInfoProvider()
-        : this(Assembly.GetEntryAssembly)
+    public AdapterWindowsAppVersionInfoProvider() : this(Assembly.GetEntryAssembly)
     {
     }
 
@@ -33,6 +32,7 @@ public sealed class AdapterWindowsAppVersionInfoProvider : IOutboundPortAppVersi
     public string RetrieveAppVersion()
     {
         Version? version = _entryAssemblySource()?.GetName().Version;
+
         if (version is null)
         {
             return FallbackVersion;

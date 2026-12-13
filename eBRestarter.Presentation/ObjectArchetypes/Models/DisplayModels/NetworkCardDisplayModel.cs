@@ -10,5 +10,8 @@ public sealed partial class NetworkCardDisplayModel : ObservableObject
     [ObservableProperty] public partial string ForegroundColor { get; set; } = "#000000";
 
 
-    public string Id => AdapterName;
+    public string Id
+    {
+        get { return AdapterName; }
+    }
 }

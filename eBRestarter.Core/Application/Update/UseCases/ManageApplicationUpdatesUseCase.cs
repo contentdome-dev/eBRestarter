@@ -18,7 +18,10 @@ public sealed class ManageApplicationUpdatesUseCase
         _appVersionProvider = appVersionProvider;
     }
 
-    public string CurrentVersion => _appVersionProvider.RetrieveAppVersion();
+    public string CurrentVersion
+    {
+        get { return _appVersionProvider.RetrieveAppVersion(); }
+    }
 
     public async Task<CheckUpdateResponse> CheckForUpdatesAsync()
     {
@@ -37,7 +40,7 @@ public sealed class ManageApplicationUpdatesUseCase
             return UpdateInstallOutcome.CheckFailed;
         }
 
-        if (!updateInfo.IsUpdateAvailable)
+        if (updateInfo.IsUpdateAvailable is false)
         {
             return UpdateInstallOutcome.NoUpdateAvailable;
         }

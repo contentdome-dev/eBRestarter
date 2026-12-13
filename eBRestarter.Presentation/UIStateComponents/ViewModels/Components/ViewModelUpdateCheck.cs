@@ -1,15 +1,15 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Application.Update.UseCases;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
-using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -81,9 +81,11 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
             else if (response.IsUpdateAvailable)
             {
                 IsUpdateAvailable = true;
+
                 UpdateMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyUpdateAvailable), response.LatestVersion);
 
                 string dialogMessage = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyUpdateAvailablePromptMessage), UpdateMessage);
+
                 bool userWantsUpdate = await _dialogService.ShowConfirmationAsync(_localization.RetrieveString(KeyUpdateAvailableTitle), dialogMessage);
 
                 if (userWantsUpdate)
@@ -98,7 +100,7 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         }
         catch (Exception exception)
         {
-            LogUpdateCheckFailed(exception);
+            _logger.LogUpdateCheckFailed(exception);
 
             await ShowCheckErrorAsync();
         }
@@ -109,9 +111,15 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
     }
 
     [RelayCommand]
-    private Task PerformUpdateAsync() => PerformUpdateCoreAsync();
+    private async Task PerformUpdateAsync()
+    {
+        await PerformUpdateCoreAsync();
+    }
 
-    private bool CanCheckForUpdates() => !IsCheckingForUpdates;
+    private bool CanCheckForUpdates()
+    {
+        return IsCheckingForUpdates is false;
+    }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI execution boundary for application update installation.")]
     private async Task PerformUpdateCoreAsync()
@@ -126,12 +134,9 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         }
         catch (Exception exception)
         {
-            LogUpdateInstallFailed(exception);
+            _logger.LogUpdateInstallFailed(exception);
 
-            await _dialogService.ShowMessageAsync(
-                _localization.RetrieveString(KeyUpdateFailedTitle),
-                _localization.RetrieveString(KeyUpdateFailedMessage),
-                DialogIcon.Error);
+            await ShowLocalizedMessageAsync(KeyUpdateFailedTitle, KeyUpdateFailedMessage, DialogIcon.Error);
         }
         finally
         {
@@ -153,11 +158,11 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
                 break;
 
             case UpdateInstallOutcome.DownloadRejected:
-                await ShowNotInstalledMessageAsync(KeyUpdateRejectedMessage, DialogIcon.Error);
+                await ShowLocalizedMessageAsync(KeyUpdateNotInstalledTitle, KeyUpdateRejectedMessage, DialogIcon.Error);
                 break;
 
             case UpdateInstallOutcome.InstallerNotCompleted:
-                await ShowNotInstalledMessageAsync(KeyUpdateInstallerNotCompletedMessage, DialogIcon.Warning);
+                await ShowLocalizedMessageAsync(KeyUpdateNotInstalledTitle, KeyUpdateInstallerNotCompletedMessage, DialogIcon.Warning);
                 break;
 
             default:
@@ -165,42 +170,25 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         }
     }
 
-    private Task ShowNotInstalledMessageAsync(string messageKey, DialogIcon icon)
+    private async Task ShowLocalizedMessageAsync(string titleKey, string messageKey, DialogIcon icon)
     {
-        return _dialogService.ShowMessageAsync(
-            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
-            _localization.RetrieveString(messageKey),
-            icon);
+        string title = _localization.RetrieveString(titleKey);
+        string message = _localization.RetrieveString(messageKey);
+
+        await _dialogService.ShowMessageAsync(title, message, icon);
     }
 
-    private Task ShowCheckErrorAsync()
+    private async Task ShowCheckErrorAsync()
     {
-        return _dialogService.ShowMessageAsync(
-            _localization.RetrieveString(KeyUpdateErrorTitle),
-            _localization.RetrieveString(KeyUpdateCheckErrorMessage),
-            DialogIcon.Error);
+        await ShowLocalizedMessageAsync(KeyUpdateErrorTitle, KeyUpdateCheckErrorMessage, DialogIcon.Error);
     }
 
-    private Task ShowUpToDateAsync()
+    private async Task ShowUpToDateAsync()
     {
         IsUpdateAvailable = false;
         UpdateMessage = string.Empty;
 
-        return _dialogService.ShowMessageAsync(
-            _localization.RetrieveString(KeyUpdateNoUpdateTitle),
-            _localization.RetrieveString(KeyUpdateNoUpdateMessage),
-            DialogIcon.Information);
+        await ShowLocalizedMessageAsync(KeyUpdateNoUpdateTitle, KeyUpdateNoUpdateMessage, DialogIcon.Information);
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateCheckFailed,
-        Level = LogLevel.Error,
-        Message = "Checking for application updates failed.")]
-    private partial void LogUpdateCheckFailed(Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateDownloaded,
-        Level = LogLevel.Error,
-        Message = "Performing the application update failed.")]
-    private partial void LogUpdateInstallFailed(Exception exception);
 }

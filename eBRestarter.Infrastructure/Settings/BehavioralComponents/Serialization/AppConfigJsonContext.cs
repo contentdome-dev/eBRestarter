@@ -1,5 +1,5 @@
-using System.Text.Json.Serialization;
 using eBRestarter.Domain.ValueObjects;
+using System.Text.Json.Serialization;
 
 namespace eBRestarter.Infrastructure.Settings.BehavioralComponents.Serialization;
 

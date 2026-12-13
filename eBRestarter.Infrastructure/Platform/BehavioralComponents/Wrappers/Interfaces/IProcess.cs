@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 public interface IProcess : IDisposable
 {

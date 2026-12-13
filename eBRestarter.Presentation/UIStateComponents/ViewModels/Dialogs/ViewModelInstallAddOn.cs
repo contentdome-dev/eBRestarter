@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -14,12 +14,11 @@ namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 /// <summary>
 /// Add-on installation dialog: one status entry per supported browser, refreshed periodically.
 /// </summary>
-public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposable
+public sealed class ViewModelInstallAddOn : ObservableObject, IDisposable
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(2);
 
-    private static readonly BrowserType[] SupportedBrowsers =
-        [BrowserType.Brave, BrowserType.Chrome, BrowserType.Edge, BrowserType.Firefox, BrowserType.Vivaldi];
+    private static readonly BrowserType[] SupportedBrowsers = [BrowserType.Brave, BrowserType.Chrome, BrowserType.Edge, BrowserType.Firefox, BrowserType.Vivaldi];
 
     private readonly ILogger<ViewModelInstallAddOn> _logger;
     private readonly IUiTimer _timer;
@@ -34,6 +33,7 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
         IUiDispatcher uiDispatcher)
     {
         _logger = loggerFactory.CreateLogger<ViewModelInstallAddOn>();
+
         ILogger<ViewModelBrowserAddonStatus> statusLogger = loggerFactory.CreateLogger<ViewModelBrowserAddonStatus>();
 
         foreach (BrowserType browserType in SupportedBrowsers)
@@ -69,6 +69,7 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
         }
 
         List<Task> pendingRefreshes = [];
+
         foreach (ViewModelBrowserAddonStatus status in Browsers)
         {
             pendingRefreshes.Add(status.RefreshStatusAsync());
@@ -83,6 +84,7 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
             foreach (Task task in pendingRefreshes)
             {
                 AggregateException? taskException = task.Exception;
+
                 if (taskException is null)
                 {
                     continue;
@@ -90,7 +92,7 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
 
                 foreach (Exception failure in taskException.Flatten().InnerExceptions)
                 {
-                    LogAddonStatusRefreshFailed(failure);
+                    _logger.LogAddonStatusRefreshFailed(failure);
                 }
             }
         }
@@ -100,9 +102,4 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserProfileDiscoveryFailed,
-        Level = LogLevel.Error,
-        Message = "Refreshing the add-on status of one browser failed.")]
-    private partial void LogAddonStatusRefreshFailed(Exception exception);
 }

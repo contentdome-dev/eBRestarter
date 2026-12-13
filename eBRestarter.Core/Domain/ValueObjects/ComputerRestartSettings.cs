@@ -19,7 +19,10 @@ public sealed record ComputerRestartSettings
     /// </summary>
     public int RestartClockTime { get; init; } = EarliestRestartHour;
 
-    public bool IsEnabled => ComputerRestartIntervalDays > 0;
+    public bool IsEnabled
+    {
+        get { return ComputerRestartIntervalDays > 0; }
+    }
 
     /// <summary>
     /// Sets interval and hour and schedules the next restart <paramref name="intervalDays"/> days from today.
@@ -46,7 +49,10 @@ public sealed record ComputerRestartSettings
         };
     }
 
-    public ComputerRestartSettings WithNextRestartDate(DateTime? date) => this with { NextRestartDate = date };
+    public ComputerRestartSettings WithNextRestartDate(DateTime? date)
+    {
+        return this with { NextRestartDate = date };
+    }
 
     /// <summary>
     /// Moves interval and hour from an edited or older file into the ranges that the options offer.

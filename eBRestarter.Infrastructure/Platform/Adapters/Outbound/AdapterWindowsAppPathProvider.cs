@@ -1,18 +1,33 @@
-﻿using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 public sealed class AdapterWindowsAppPathProvider : IOutboundPortAppPathProvider
 {
-    public string RetrieveAppDataDirectory() => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public string RetrieveAppDataDirectory()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    }
 
-    public string RetrieveLocalAppDataDirectory() => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    public string RetrieveLocalAppDataDirectory()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    }
 
-    public string RetrieveUserProfileDirectory() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    public string RetrieveUserProfileDirectory()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    }
 
-    public string RetrieveProgramFilesDirectory() => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+    public string RetrieveProgramFilesDirectory()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+    }
 
-    public string RetrieveProgramFilesX86Directory() => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+    public string RetrieveProgramFilesX86Directory()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+    }
 }
 
 

@@ -1,3 +1,4 @@
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 using System.Management;
 using System.Runtime.Versioning;
 
@@ -18,14 +19,17 @@ public sealed class WmiQueryWrapper : IWmiQueryWrapper
     public IReadOnlyList<IReadOnlyDictionary<string, object?>> Query(string query, IReadOnlyList<string> propertyNames)
     {
         using ManagementObjectSearcher searcher = new(new ManagementScope(), new ObjectQuery(query), CreateQueryOptions());
+
         using ManagementObjectCollection results = searcher.Get();
 
         List<IReadOnlyDictionary<string, object?>> rows = [];
+
         foreach (ManagementBaseObject result in results)
         {
             using (result)
             {
                 Dictionary<string, object?> row = new(propertyNames.Count, StringComparer.Ordinal);
+
                 foreach (string propertyName in propertyNames)
                 {
                     row[propertyName] = result[propertyName];

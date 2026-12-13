@@ -11,10 +11,10 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.ComputerRestart.Ports.Inbound;
 using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers;
@@ -56,7 +56,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 
         if (settingsFileError is not null)
         {
-            LogSettingsFileUnreadable(AppHost.Services.GetRequiredService<ILogger<App>>(), settingsFileError);
+            AppHost.Services.GetRequiredService<ILogger<App>>().LogSettingsFileUnreadable(settingsFileError);
         }
     }
 
@@ -93,9 +93,9 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 
             ApplyLanguage(launchConfig.LanguageCode);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogStartupConfigurationFailed(logger, ex);
+            logger.LogStartupConfigurationFailed(exception);
 
             // Texts, dates and numbers fall back together, not only the texts.
             ApplyLanguage(DefaultLanguageCode);
@@ -108,9 +108,9 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
             IInboundPortComputerRestartService restartScheduler = AppHost!.Services.GetRequiredService<IInboundPortComputerRestartService>();
             restartScheduler.StartScheduler();
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogSchedulerStartFailed(logger, ex);
+            logger.LogSchedulerStartFailed(exception);
 
             schedulerStartFailed = true;
         }
@@ -127,9 +127,9 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 
             themeService.SetTheme(themeToSet);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogThemeLoadFailed(logger, ex);
+            logger.LogThemeLoadFailed(exception);
         }
 
         MainWindoweBRestarter.Activate();
@@ -144,7 +144,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
                 }
                 catch (Exception dialogEx)
                 {
-                    LogStartupSchedulerDialogFailed(logger, dialogEx);
+                    logger.LogStartupSchedulerDialogFailed(dialogEx);
                 }
             });
         }
@@ -214,7 +214,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
         ILogger<App>? logger = AppHost?.Services.GetService<ILogger<App>>();
         if (logger is not null)
         {
-            LogUnhandledUiException(logger, args.Exception);
+            logger.LogUnhandledUiException(args.Exception);
         }
     }
 
@@ -226,7 +226,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
         {
             if (logger is not null)
             {
-                LogUnobservedTaskException(logger, innerException);
+                logger.LogUnobservedTaskException(innerException);
             }
         }
 
@@ -239,13 +239,13 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 
         if (logger is not null)
         {
-            if (args.ExceptionObject is Exception ex)
+            if (args.ExceptionObject is Exception exception)
             {
-                LogUnhandledAppDomainException(logger, ex, args.IsTerminating);
+                logger.LogUnhandledAppDomainException(exception, args.IsTerminating);
             }
             else
             {
-                LogUnhandledAppDomainObject(logger, args.ExceptionObject?.ToString(), args.IsTerminating);
+                logger.LogUnhandledAppDomainObject(args.ExceptionObject?.ToString(), args.IsTerminating);
             }
         }
 
@@ -271,75 +271,15 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 
             AppHost?.Dispose();
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
             if (logger is not null)
             {
-                LogHostDisposeFailed(logger, ex);
+                logger.LogHostDisposeFailed(exception);
             }
         }
     }
 
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.StartupConfigurationFailed,
-        Level = LogLevel.Warning,
-        Message = "Loading the startup configuration failed; falling back to the default language.")]
-    private static partial void LogStartupConfigurationFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.AppSettingsFileUnreadable,
-        Level = LogLevel.Warning,
-        Message = "appsettings.json could not be read; the app uses its default settings.")]
-    private static partial void LogSettingsFileUnreadable(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.SchedulerStartFailed,
-        Level = LogLevel.Error,
-        Message = "Starting the computer restart scheduler failed; scheduled restarts will not run.")]
-    private static partial void LogSchedulerStartFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.ThemeLoadFailed,
-        Level = LogLevel.Warning,
-        Message = "Applying the configured theme failed; the default theme stays active.")]
-    private static partial void LogThemeLoadFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.ViewModelOperationFailed,
-        Level = LogLevel.Error,
-        Message = "Displaying the startup scheduler failure dialog failed.")]
-    private static partial void LogStartupSchedulerDialogFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.UnhandledUiException,
-        Level = LogLevel.Critical,
-        Message = "Unhandled exception reached the UI thread; the application is terminating.")]
-    private static partial void LogUnhandledUiException(ILogger logger, Exception? exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.FireAndForgetTaskFaulted,
-        Level = LogLevel.Error,
-        Message = "A fire-and-forget task faulted and its result was never observed.")]
-    private static partial void LogUnobservedTaskException(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.UnhandledAppDomainException,
-        Level = LogLevel.Critical,
-        Message = "Unhandled exception occurred in AppDomain (IsTerminating: {IsTerminating}); the application is terminating.")]
-    private static partial void LogUnhandledAppDomainException(ILogger logger, Exception exception, bool isTerminating);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.UnhandledAppDomainObject,
-        Level = LogLevel.Critical,
-        Message = "Unhandled non-Exception object occurred in AppDomain: {ExceptionObject} (IsTerminating: {IsTerminating}); the application is terminating.")]
-    private static partial void LogUnhandledAppDomainObject(ILogger logger, string? exceptionObject, bool isTerminating);
-
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.HostDisposeFailed,
-        Level = LogLevel.Error,
-        Message = "Disposing the application host during shutdown failed.")]
-    private static partial void LogHostDisposeFailed(ILogger logger, Exception exception);
 
     private static IHostBuilder CreateHostBuilder(bool useSettingsFile)
     {

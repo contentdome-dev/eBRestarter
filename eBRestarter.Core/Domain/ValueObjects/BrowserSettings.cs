@@ -26,7 +26,10 @@ public sealed record BrowserSettings
 
     public DateTime NextBrowserDeleteCacheDate { get; init; }
 
-    public bool IsCleanupEnabled => DeleteBrowserCacheIntervalDays > 0;
+    public bool IsCleanupEnabled
+    {
+        get { return DeleteBrowserCacheIntervalDays > 0; }
+    }
 
     /// <summary>
     /// Sets the cleanup interval and schedules the next cleanup <paramref name="intervalDays"/> days from today.
@@ -51,7 +54,10 @@ public sealed record BrowserSettings
         };
     }
 
-    public BrowserSettings WithNextCleanupDate(DateTime date) => this with { NextBrowserDeleteCacheDate = date };
+    public BrowserSettings WithNextCleanupDate(DateTime date)
+    {
+        return this with { NextBrowserDeleteCacheDate = date };
+    }
 
     /// <summary>
     /// Moves the values of an edited or older file into the ranges that the options offer.

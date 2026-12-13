@@ -1,19 +1,14 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Runtime.Versioning;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
-using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Extensions;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
+using Microsoft.Extensions.Logging;
+using System.Runtime.Versioning;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed partial class AdapterWindowsAuthenticodeVerifier : IOutboundPortExecutableSignatureVerifier
+public sealed class AdapterWindowsAuthenticodeVerifier : IOutboundPortExecutableSignatureVerifier
 {
-
-    private const string SignatureRejectedLogMessage = "Signature verification failed for {Path} (WinVerifyTrust returned 0x{Status}). The file is unsigned, tampered with, or its certificate chain is not trusted.";
-    private const string VerificationErrorLogMessage = "Unexpected error while verifying the code signature of {Path}.";
-
     private const int VerificationSucceeded = 0;
 
 
@@ -41,21 +36,15 @@ public sealed partial class AdapterWindowsAuthenticodeVerifier : IOutboundPortEx
                 return true;
             }
 
-            LogSignatureRejected(filePath, verificationStatus.ToString("X8"));
+            _logger.LogSignatureRejected(filePath, verificationStatus.ToString("X8"));
 
             return false;
         }
         catch (Exception exception)
         {
-            LogVerificationError(exception, filePath);
+            _logger.LogVerificationError(exception, filePath);
 
             return false;
         }
     }
-
-    [LoggerMessage(EventId = LogEventIds.Security.SignatureVerificationRejected, Level = LogLevel.Error, Message = SignatureRejectedLogMessage)]
-    private partial void LogSignatureRejected(string path, string status);
-
-    [LoggerMessage(EventId = LogEventIds.Security.SignatureVerificationErrored, Level = LogLevel.Error, Message = VerificationErrorLogMessage)]
-    private partial void LogVerificationError(Exception exception, string path);
 }

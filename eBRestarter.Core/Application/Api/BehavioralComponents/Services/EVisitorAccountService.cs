@@ -29,7 +29,7 @@ public sealed class EVisitorAccountService : IInboundPortEVisitorAccountService
         {
             GeneralSettings settings = _settingsStore.Current.Settings;
 
-            if (!settings.HasApiCredentials)
+            if (settings.HasApiCredentials is false)
             {
                 return null;
             }
@@ -70,5 +70,8 @@ public sealed class EVisitorAccountService : IInboundPortEVisitorAccountService
         return _api.RetrieveEarningsAsync(credentials);
     }
 
-    public Task<IpInfoData?> RetrieveIpInfoAsync() => _api.RetrieveIpInfoAsync();
+    public Task<IpInfoData?> RetrieveIpInfoAsync()
+    {
+        return _api.RetrieveIpInfoAsync();
+    }
 }

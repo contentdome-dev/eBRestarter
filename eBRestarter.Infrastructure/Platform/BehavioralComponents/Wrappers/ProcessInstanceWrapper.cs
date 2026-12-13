@@ -1,13 +1,9 @@
-using System;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 using System.Diagnostics;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
-public sealed partial class ProcessInstanceWrapper
-    : IProcess
+public sealed partial class ProcessInstanceWrapper : IProcess
 {
     private readonly Process _process;
 
@@ -17,22 +13,46 @@ public sealed partial class ProcessInstanceWrapper
     }
 
 
-    public int Id => _process.Id;
+    public int Id
+    {
+        get { return _process.Id; }
+    }
 
-    public int ExitCode => _process.ExitCode;
+    public int ExitCode
+    {
+        get { return _process.ExitCode; }
+    }
 
-    public bool HasExited => _process.HasExited;
+    public bool HasExited
+    {
+        get { return _process.HasExited; }
+    }
 
-    public string ProcessName => _process.ProcessName;
+    public string ProcessName
+    {
+        get { return _process.ProcessName; }
+    }
 
-    public IntPtr MainWindowHandle => _process.MainWindowHandle;
+    public IntPtr MainWindowHandle
+    {
+        get { return _process.MainWindowHandle; }
+    }
 
-    public StreamReader StandardError => _process.StandardError;
+    public StreamReader StandardError
+    {
+        get { return _process.StandardError; }
+    }
 
-    public StreamReader StandardOutput => _process.StandardOutput;
+    public StreamReader StandardOutput
+    {
+        get { return _process.StandardOutput; }
+    }
 
 
-    public bool CloseMainWindow() => _process.CloseMainWindow();
+    public bool CloseMainWindow()
+    {
+        return _process.CloseMainWindow();
+    }
 
     public void Dispose()
     {
@@ -49,10 +69,19 @@ public sealed partial class ProcessInstanceWrapper
         _process.WaitForExit();
     }
 
-    public bool WaitForExit(int milliseconds) => _process.WaitForExit(milliseconds);
+    public bool WaitForExit(int milliseconds)
+    {
+        return _process.WaitForExit(milliseconds);
+    }
 
-    public Task WaitForExitAsync() => _process.WaitForExitAsync();
+    public Task WaitForExitAsync()
+    {
+        return _process.WaitForExitAsync();
+    }
 
-    public Task WaitForExitAsync(CancellationToken cancellationToken) => _process.WaitForExitAsync(cancellationToken);
+    public Task WaitForExitAsync(CancellationToken cancellationToken)
+    {
+        return _process.WaitForExitAsync(cancellationToken);
+    }
 }
 

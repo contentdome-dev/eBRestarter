@@ -1,4 +1,4 @@
-namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// Checks the Authenticode signature of a file with WinVerifyTrust. Only this wrapper calls Windows; which result

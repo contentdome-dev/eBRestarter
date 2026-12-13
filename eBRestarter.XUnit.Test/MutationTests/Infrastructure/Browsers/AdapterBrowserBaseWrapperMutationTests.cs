@@ -8,7 +8,9 @@ using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Models;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 
@@ -169,18 +171,23 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
     private sealed class UninstallKeyBrowser
         : AdapterBrowserBaseWrapper
     {
+        private static readonly BrowserDescriptor Descriptor = new()
+        {
+            Type = BrowserType.Edge,
+            DisplayName = "Test",
+            IconPath = string.Empty,
+            DownloadUrl = string.Empty,
+            ExtensionInstallUrl = string.Empty,
+            ProcessName = "test",
+            RegistryKeyVersion = @"Software\Test"
+        };
+
         public UninstallKeyBrowser(BrowserTestDoubles doubles)
-            : base(doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths, Substitute.For<ILogger>())
+            : base(doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths, Substitute.For<ILogger>(), Descriptor)
         {
         }
-        public override BrowserType Type => BrowserType.Edge;
-        public override string DisplayName => "Test";
-        public override string IconPath => string.Empty;
-        public override string DownloadUrl => string.Empty;
-        public override string ExtensionInstallUrl => string.Empty;
-        protected override string ProcessName => "test";
-        protected override string RegistryKeyVersion => @"Software\Test";
-        protected override List<string> ExecutablePaths => [];
+
+        protected override List<string> RetrieveExecutablePaths() => [];
 
         public void AddFromUninstallKey(List<string> paths)
         {

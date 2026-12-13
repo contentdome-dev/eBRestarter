@@ -133,7 +133,7 @@ public sealed class RestarterCycleServiceMutationTests
     {
         lock (_progress)
         {
-            return [.. _progress];
+            return _progress.ToArray();
         }
     }
 

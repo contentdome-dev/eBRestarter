@@ -49,20 +49,20 @@
                     </TextBlock>
                     <Slider
                         x:Uid="Dashlet_RuntimeSlider"
-                        Maximum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMax, Mode=OneTime}"
-                        Minimum="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}"
+                        Maximum="{x:Bind VM:ViewModelRestarterProperties.BrowserRuntimeHoursMaximum}"
+                        Minimum="{x:Bind VM:ViewModelRestarterProperties.BrowserRuntimeHoursMinimum}"
                         StepFrequency="1"
                         Value="{x:Bind ViewModelRestarterProperties.RuntimeHours, Mode=TwoWay}" />
                     <Grid ColumnDefinitions="*,*">
                         <TextBlock Style="{StaticResource SecondaryCaptionTextBlockStyle}">
-                            <Run Text="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMin, Mode=OneTime}" />
+                            <Run Text="{x:Bind VM:ViewModelRestarterProperties.BrowserRuntimeHoursMinimum}" />
                             <Run x:Uid="Unit_Hours" />
                         </TextBlock>
                         <TextBlock
                             Grid.Column="1"
                             HorizontalAlignment="Right"
                             Style="{StaticResource SecondaryCaptionTextBlockStyle}">
-                            <Run Text="{x:Bind ViewModelRestarterProperties.BrowserRuntimeHoursMax, Mode=OneTime}" />
+                            <Run Text="{x:Bind VM:ViewModelRestarterProperties.BrowserRuntimeHoursMaximum}" />
                             <Run x:Uid="Unit_Hours" />
                         </TextBlock>
                     </Grid>
@@ -83,20 +83,20 @@
                     </TextBlock>
                     <Slider
                         x:Uid="Dashlet_PauseSlider"
-                        Maximum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}"
-                        Minimum="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}"
+                        Maximum="{x:Bind VM:ViewModelRestarterProperties.RuntimePauseSecondsMaximum}"
+                        Minimum="{x:Bind VM:ViewModelRestarterProperties.RuntimePauseSecondsMinimum}"
                         StepFrequency="1"
                         Value="{x:Bind ViewModelRestarterProperties.RuntimePauseSeconds, Mode=TwoWay}" />
                     <Grid ColumnDefinitions="*,*">
                         <TextBlock Style="{StaticResource SecondaryCaptionTextBlockStyle}">
-                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMin, Mode=OneTime}" />
+                            <Run Text="{x:Bind VM:ViewModelRestarterProperties.RuntimePauseSecondsMinimum}" />
                             <Run x:Uid="Unit_Seconds" />
                         </TextBlock>
                         <TextBlock
                             Grid.Column="1"
                             HorizontalAlignment="Right"
                             Style="{StaticResource SecondaryCaptionTextBlockStyle}">
-                            <Run Text="{x:Bind ViewModelRestarterProperties.RuntimePauseSecondsMax, Mode=OneTime}" />
+                            <Run Text="{x:Bind VM:ViewModelRestarterProperties.RuntimePauseSecondsMaximum}" />
                             <Run x:Uid="Unit_Seconds" />
                         </TextBlock>
                     </Grid>

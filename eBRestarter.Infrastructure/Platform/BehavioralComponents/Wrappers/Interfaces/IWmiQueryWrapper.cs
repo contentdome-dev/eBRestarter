@@ -1,4 +1,4 @@
-namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// Runs WMI queries. Only this wrapper calls WMI; building the query and interpreting the results stays with the caller.

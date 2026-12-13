@@ -21,5 +21,8 @@ public sealed partial class NoticeSeverityToInfoBarSeverityConverter : IValueCon
         };
     }
 
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        throw new NotSupportedException();
+    }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -9,7 +10,6 @@ using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
-using ApiHttpMethod = eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums.HttpMethod;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Api;
 
@@ -41,7 +41,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     [Fact]
     public async Task RetrieveEarningsAsync_ShouldRequestTodayTheMonthAndTheYearWithTheCredentials()
     {
-        RespondToEverything(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.Error });
+        RespondToEverything(new ApiResponse { IsSuccess = false, ErrorKind = ApiErrorKind.UnexpectedError });
         // eBesucher counts days, months and years in Berlin time, in summer UTC+2 and in winter UTC+1.
         long nowSeconds = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
         long monthStartSeconds = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(2)).ToUnixTimeSeconds();
@@ -61,7 +61,8 @@ public sealed class AdapterEVisitorApiProviderMutationTests
             .Returns(call => new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.InternalServerError,
+                HttpStatusCode = HttpStatusCode.InternalServerError,
+                ErrorKind = ApiErrorKind.HttpError,
                 Content = call.Arg<ApiRequest>().Url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
             });
 
@@ -92,7 +93,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
                 return new ApiResponse
                 {
                     IsSuccess = !url.StartsWith(failingUrl, StringComparison.Ordinal),
-                    StatusCode = ResponseCode.Success,
+                    HttpStatusCode = HttpStatusCode.OK,
                     Content = url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
                 };
             });
@@ -108,7 +109,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     [InlineData("")]
     public async Task RetrieveEarningsAsync_ShouldReturnZeros_WhenTheResponsesHaveNoContent(string? content)
     {
-        RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
+        RespondToEverything(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.OK, Content = content });
 
         EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
@@ -122,7 +123,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
             .Returns(call => new ApiResponse
             {
                 IsSuccess = true,
-                StatusCode = ResponseCode.Success,
+                HttpStatusCode = HttpStatusCode.OK,
                 Content = call.Arg<ApiRequest>().Url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
             });
 
@@ -151,20 +152,20 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     [Fact]
     public async Task RetrieveIpInfoAsync_ShouldRequestTheIpEndpointWithoutCredentials()
     {
-        RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = IpJson });
+        RespondToEverything(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.OK, Content = IpJson });
 
         IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
         result.ShouldBe(new IpInfoData("203.0.113.7", "host.example", "DE", "Germany"));
         await _restClient.Received(1).ExecuteGetAsync(
-            Arg.Is<ApiRequest>(request => request.Url == ApiWebLinks.IpLink && request.Method == ApiHttpMethod.GET && request.Username == null && request.Password == null),
+            Arg.Is<ApiRequest>(request => request.Url == ApiWebLinks.IpLink && request.Username == null && request.Password == null),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RetrieveIpInfoAsync_ShouldReturnNull_WhenTheRequestFailsEvenIfContentIsPresent()
     {
-        RespondToEverything(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.InternalServerError, Content = IpJson });
+        RespondToEverything(new ApiResponse { IsSuccess = false, HttpStatusCode = HttpStatusCode.InternalServerError, ErrorKind = ApiErrorKind.HttpError, Content = IpJson });
 
         IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
@@ -176,7 +177,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     [InlineData("")]
     public async Task RetrieveIpInfoAsync_ShouldReturnNull_WhenTheResponseHasNoContent(string? content)
     {
-        RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
+        RespondToEverything(new ApiResponse { IsSuccess = true, HttpStatusCode = HttpStatusCode.OK, Content = content });
 
         IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
@@ -206,7 +207,6 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         return _restClient.Received(1).ExecuteGetAsync(
             Arg.Is<ApiRequest>(request => request.Url == url
-                && request.Method == ApiHttpMethod.GET
                 && request.Username == Credentials.Username
                 && request.Password == Credentials.ApiKey),
             Arg.Any<CancellationToken>());

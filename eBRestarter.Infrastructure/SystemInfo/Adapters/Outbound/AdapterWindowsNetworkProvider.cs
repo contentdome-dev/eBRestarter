@@ -1,5 +1,5 @@
-﻿using System.Net.NetworkInformation;
-using eBRestarter.Application.SystemInfo.Ports.Outbound;
+﻿using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using System.Net.NetworkInformation;
 
 namespace eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 

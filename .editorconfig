@@ -9,6 +9,9 @@ dotnet_diagnostic.xUnit1051.severity = none
 # S1075: Refactor your code not to use hardcoded absolute paths or URIs (needed for Windows default paths)
 dotnet_diagnostic.S1075.severity = none
 
+# S1125: Explizites 'is false' statt '!' zur besseren Lesbarkeit erlauben
+dotnet_diagnostic.S1125.severity = none
+
 # IDE0290: Keine primären Konstruktoren für Klassen verwenden oder vorschlagen
 csharp_style_prefer_primary_constructors = false:none
 dotnet_diagnostic.IDE0290.severity = none
@@ -21,6 +24,38 @@ dotnet_diagnostic.IDE0074.severity = none
 
 # RCS1146: Explizite Null-Prüfungen nicht durch Conditional Access (?.) ersetzen
 dotnet_diagnostic.RCS1146.severity = none
+
+# RCS1173: Explizite if-Prüfungen nicht durch Coalesce-Ausdruck (??) ersetzen
+dotnet_diagnostic.RCS1173.severity = none
+
+# RCS1049: Explizite bool-Vergleiche (z. B. 'is false') nicht wieder zu '!' kürzen
+dotnet_diagnostic.RCS1049.severity = none
+
+# IDE0305: Explizite .ToList()/.ToArray()-Aufrufe nicht wieder in Spread-Syntax ([.. ...]) umwandeln
+dotnet_diagnostic.IDE0305.severity = none
+
+# Expression-bodied Members (=>) bei Methoden, Properties, Konstruktoren usw. im Produktivcode verbieten
+csharp_style_expression_bodied_constructors = false:warning
+csharp_style_expression_bodied_methods = false:warning
+csharp_style_expression_bodied_operators = false:warning
+csharp_style_expression_bodied_properties = false:warning
+csharp_style_expression_bodied_indexers = false:warning
+csharp_style_expression_bodied_accessors = false:warning
+csharp_style_expression_bodied_local_functions = false:warning
+dotnet_diagnostic.IDE0021.severity = warning
+dotnet_diagnostic.IDE0022.severity = warning
+dotnet_diagnostic.IDE0023.severity = warning
+dotnet_diagnostic.IDE0025.severity = warning
+dotnet_diagnostic.IDE0026.severity = warning
+dotnet_diagnostic.IDE0027.severity = warning
+dotnet_diagnostic.IDE0061.severity = warning
+dotnet_diagnostic.RCS1016.severity = none
+
+# IDE0045 / IDE0046: Explizite if-Anweisungen nicht in ternäre Ausdrücke (?:) umwandeln
+dotnet_style_prefer_conditional_expression_over_assignment = false:none
+dotnet_style_prefer_conditional_expression_over_return = false:none
+dotnet_diagnostic.IDE0045.severity = none
+dotnet_diagnostic.IDE0046.severity = none
 
 # IDE0007 / IDE0008: Immer explizite Typen statt var verwenden
 csharp_style_var_for_built_in_types = false:warning
@@ -49,3 +84,36 @@ dotnet_diagnostic.CA1873.severity = suggestion
 [**/*Tests.cs]
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
+
+# Expression-bodied Members in Tests und Benchmarks weiterhin erlauben
+[eBRestarter.XUnit.Test/**/*.cs]
+csharp_style_expression_bodied_constructors = false:none
+csharp_style_expression_bodied_methods = false:none
+csharp_style_expression_bodied_operators = false:none
+csharp_style_expression_bodied_properties = false:none
+csharp_style_expression_bodied_indexers = false:none
+csharp_style_expression_bodied_accessors = false:none
+csharp_style_expression_bodied_local_functions = false:none
+dotnet_diagnostic.IDE0021.severity = none
+dotnet_diagnostic.IDE0022.severity = none
+dotnet_diagnostic.IDE0023.severity = none
+dotnet_diagnostic.IDE0025.severity = none
+dotnet_diagnostic.IDE0026.severity = none
+dotnet_diagnostic.IDE0027.severity = none
+dotnet_diagnostic.IDE0061.severity = none
+
+[eBRestarter.Benchmarks/**/*.cs]
+csharp_style_expression_bodied_constructors = false:none
+csharp_style_expression_bodied_methods = false:none
+csharp_style_expression_bodied_operators = false:none
+csharp_style_expression_bodied_properties = false:none
+csharp_style_expression_bodied_indexers = false:none
+csharp_style_expression_bodied_accessors = false:none
+csharp_style_expression_bodied_local_functions = false:none
+dotnet_diagnostic.IDE0021.severity = none
+dotnet_diagnostic.IDE0022.severity = none
+dotnet_diagnostic.IDE0023.severity = none
+dotnet_diagnostic.IDE0025.severity = none
+dotnet_diagnostic.IDE0026.severity = none
+dotnet_diagnostic.IDE0027.severity = none
+dotnet_diagnostic.IDE0061.severity = none

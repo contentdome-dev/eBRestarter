@@ -1,19 +1,13 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Application.Browsers.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
 public sealed partial class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowserDiscoveryProvider, IDisposable
 {
-    private const string BrowserTypeNotSupportedLogMessage = "Browser type {Type} is currently not supported by the factory implementation.";
-    private const string ErrorEvaluatingBrowserDetailsLogMessage = "An error occurred while evaluating details for browser type {Type}";
     private const string NotInstalledStatusText = "Not installed";
 
     private static readonly TimeSpan DiscoveryCacheTimeToLive = TimeSpan.FromSeconds(30);
@@ -33,9 +27,15 @@ public sealed partial class AdapterWindowsBrowserDiscoveryProvider : IOutboundPo
     private IReadOnlyList<BrowserInfo>? _cachedBrowsers;
 
 
-    public long CacheHits => Volatile.Read(ref _cacheHits);
+    public long CacheHits
+    {
+        get { return Volatile.Read(ref _cacheHits); }
+    }
 
-    public long CacheMisses => Volatile.Read(ref _cacheMisses);
+    public long CacheMisses
+    {
+        get { return Volatile.Read(ref _cacheMisses); }
+    }
 
 
     public AdapterWindowsBrowserDiscoveryProvider(
@@ -123,11 +123,11 @@ public sealed partial class AdapterWindowsBrowserDiscoveryProvider : IOutboundPo
             }
             catch (NotSupportedException exception)
             {
-                LogBrowserTypeNotSupported(exception, type);
+                _logger.LogBrowserTypeNotSupported(exception, type);
             }
             catch (Exception exception)
             {
-                LogErrorEvaluatingBrowserDetails(exception, type);
+                _logger.LogErrorEvaluatingBrowserDetails(exception, type);
             }
         }
 
@@ -148,10 +148,4 @@ public sealed partial class AdapterWindowsBrowserDiscoveryProvider : IOutboundPo
         cached = [];
         return false;
     }
-
-    [LoggerMessage(EventId = LogEventIds.Browser.BrowserTypeNotSupported, Level = LogLevel.Warning, Message = BrowserTypeNotSupportedLogMessage)]
-    private partial void LogBrowserTypeNotSupported(Exception exception, BrowserType type);
-
-    [LoggerMessage(EventId = LogEventIds.Browser.BrowserDetailEvaluationFailed, Level = LogLevel.Error, Message = ErrorEvaluatingBrowserDetailsLogMessage)]
-    private partial void LogErrorEvaluatingBrowserDetails(Exception exception, BrowserType type);
 }

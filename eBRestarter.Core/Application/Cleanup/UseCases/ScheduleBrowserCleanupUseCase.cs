@@ -26,14 +26,14 @@ public sealed class ScheduleBrowserCleanupUseCase
         int intervalDays = ScheduleIntervalPolicy.IsSupported(request.IntervalDays) ? request.IntervalDays : ScheduleIntervalPolicy.DisabledIntervalDays;
 
         // An unchanged interval keeps the scheduled date, so a cleanup that is due is not pushed back.
-        AppConfig config = _settingsStore.Update(current =>
+        AppConfig config = _settingsStore.Update(config =>
         {
-            if (current.Browser.DeleteBrowserCacheIntervalDays == intervalDays)
+            if (config.Browser.DeleteBrowserCacheIntervalDays == intervalDays)
             {
-                return current;
+                return config;
             }
 
-            return current with { Browser = current.Browser.WithCleanupInterval(intervalDays, _timeProvider) };
+            return config with { Browser = config.Browser.WithCleanupInterval(intervalDays, _timeProvider) };
         });
 
         bool isActive = config.Browser.IsCleanupEnabled;

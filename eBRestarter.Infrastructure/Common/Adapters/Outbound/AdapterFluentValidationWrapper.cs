@@ -5,8 +5,7 @@ using eBRestarter.Application.Common.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Common.Adapters.Outbound;
 
-public sealed class AdapterFluentValidationWrapper<T>
-    : IOutboundPortApplicationValidator<T>
+public sealed class AdapterFluentValidationWrapper<T> : IOutboundPortApplicationValidator<T>
 {
     private readonly IValidator<T> _validator;
 

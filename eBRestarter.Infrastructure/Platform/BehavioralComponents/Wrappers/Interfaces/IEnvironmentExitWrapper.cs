@@ -1,4 +1,4 @@
-namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// Ends the process. Only this wrapper calls <see cref="Environment.Exit(int)"/>; the clean-up before it stays in the adapter.

@@ -1,29 +1,21 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using eBRestarter.Application.Browsers.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
-public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoStartRepository, IOutboundPortBrowserConfigRepository
+public sealed class AdapterWindowsStartupRepository : IOutboundPortAutoStartRepository, IOutboundPortBrowserConfigRepository
 {
     private const string AccessDeniedEdgePolicyExceptionMessage = "Access denied when changing registry settings. Please run as Administrator.";
     private const string AccessDeniedPasswordLessExceptionMessage = "Access denied when changing PasswordLess settings. Please run as Administrator.";
     private const int ActiveDwordValue = 1;
     private const string ActiveStateText = "Active";
     private const string ApplicationAutostartKey = "eBRestarter";
-    private const string AutoLogonSettingLogMessage = "AutoLogon setting set to {State} (RegValue: {Value}).";
-    private const string AutostartCreatedLogMessage = "Autostart entry for 'eBRestarter' successfully created.";
-    private const string AutostartRemovedLogMessage = "Autostart entry for 'eBRestarter' removed.";
-    private const string CouldNotReadEdgePolicyLogMessage = "Could not read Edge Startup Boost status.";
     private const string DevicePasswordLessBuildVersionValueName = "DevicePasswordLessBuildVersion";
     private const int DisabledDwordValue = 0;
     private const string EdgeStartupBoostEnabledValueName = "StartupBoostEnabled";
-    private const string EdgeStartupBoostLogMessage = "Edge Startup Boost set to {State} (Value: {Value}).";
     private const string ErrorCheckingAutostartStatusLogMessage = "Error while checking autostart status.";
     private const string ErrorRemovingAutostartLogMessage = "Error removing autostart from registry.";
     private const string ErrorRetrievingAutostartEntriesLogMessage = "Error retrieving autostart entries.";
@@ -59,7 +51,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         try
         {
             _registry.DeleteUserValue(RegistryPathRun, ApplicationAutostartKey);
-            LogAutostartRemoved();
+            _logger.LogAutostartRemoved();
         }
         catch (Exception exception)
         {
@@ -70,6 +62,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
     public Task DisableAutoStartAsync()
     {
         DisableAutoStart();
+
         return Task.CompletedTask;
     }
 
@@ -78,8 +71,10 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         try
         {
             string exePath = _processInfo.GetCurrentExecutablePath();
+
             _registry.SetUserValue(RegistryPathRun, ApplicationAutostartKey, $"\"{exePath}\"");
-            LogAutostartCreated();
+
+            _logger.LogAutostartCreated();
         }
         catch (Exception exception)
         {
@@ -90,6 +85,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
     public Task EnableAutoStartAsync()
     {
         EnableAutoStart();
+
         return Task.CompletedTask;
     }
 
@@ -107,7 +103,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         }
         catch (Exception exception)
         {
-            LogAutoStartStatusReadFailed(exception, ErrorCheckingAutostartStatusLogMessage);
+            _logger.LogAutoStartStatusReadFailed(exception, ErrorCheckingAutostartStatusLogMessage);
             return Task.FromResult(false);
         }
     }
@@ -124,6 +120,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
     private bool IsSwitchedOffInTaskManager()
     {
         object? rawState = _registry.GetUserValue(RegistryPathStartupApproved, ApplicationAutostartKey);
+
         if (rawState is not byte[] { Length: > 0 } state)
         {
             return false;
@@ -150,7 +147,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         }
         catch (Exception exception)
         {
-            LogCouldNotReadEdgePolicy(exception);
+            _logger.LogCouldNotReadEdgePolicy(exception);
         }
 
         return true;
@@ -164,7 +161,8 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         }
         catch (Exception exception)
         {
-            LogAutoStartStatusReadFailed(exception, ErrorRetrievingAutostartEntriesLogMessage);
+            _logger.LogAutoStartStatusReadFailed(exception, ErrorRetrievingAutostartEntriesLogMessage);
+
             return [];
         }
     }
@@ -174,11 +172,12 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
         try
         {
             int dwordValue = enable ? DisabledDwordValue : InactiveDwordValue;
+
             _registry.SetSystemValue(RegistryPathPasswordLess, DevicePasswordLessBuildVersionValueName, dwordValue);
 
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                LogAutoLogonSettingChanged(enable ? ActiveStateText : InactiveStateText, dwordValue);
+                _logger.LogAutoLogonSettingChanged(enable ? ActiveStateText : InactiveStateText, dwordValue);
             }
         }
         catch (UnauthorizedAccessException exception)
@@ -201,7 +200,7 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
 
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                LogEdgeStartupBoostChanged(enable ? ActiveStateText : InactiveStateText, dwordValue);
+                _logger.LogEdgeStartupBoostChanged(enable ? ActiveStateText : InactiveStateText, dwordValue);
             }
         }
         catch (UnauthorizedAccessException exception)
@@ -213,22 +212,4 @@ public sealed partial class AdapterWindowsStartupRepository : IOutboundPortAutoS
             throw new InvalidOperationException(FailedEdgePolicyExceptionMessage, exception);
         }
     }
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.AutoStartDisabled, Level = LogLevel.Information, Message = AutostartRemovedLogMessage)]
-    private partial void LogAutostartRemoved();
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.AutoStartEnabled, Level = LogLevel.Information, Message = AutostartCreatedLogMessage)]
-    private partial void LogAutostartCreated();
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.EdgeStartupBoostReadFailed, Level = LogLevel.Warning, Message = CouldNotReadEdgePolicyLogMessage)]
-    private partial void LogCouldNotReadEdgePolicy(Exception exception);
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.AutoStartStatusReadFailed, Level = LogLevel.Error, Message = "{Reason}")]
-    private partial void LogAutoStartStatusReadFailed(Exception exception, string reason);
-
-    [LoggerMessage(EventId = LogEventIds.Security.PasswordlessModeChanged, Level = LogLevel.Information, Message = AutoLogonSettingLogMessage, SkipEnabledCheck = true)]
-    private partial void LogAutoLogonSettingChanged(string state, int value);
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.EdgeStartupBoostChanged, Level = LogLevel.Information, Message = EdgeStartupBoostLogMessage, SkipEnabledCheck = true)]
-    private partial void LogEdgeStartupBoostChanged(string state, int value);
 }

@@ -1,12 +1,12 @@
 using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Extensions;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text.Json;
 
 namespace eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 
-public static partial class EVisitorApiResponseUtility
+public static class EVisitorApiResponseUtility
 {
 
     private const string CountryCodePropertyName = "countryCode";
@@ -48,7 +48,7 @@ public static partial class EVisitorApiResponseUtility
         }
         catch (JsonException exception)
         {
-            LogApiResponseParsingFailed(logger, exception, nameof(ParseDailyEarnings));
+            logger.LogApiResponseParsingFailed(exception, nameof(ParseDailyEarnings));
         }
 
         RoundToCents(dailyEarnings);
@@ -84,7 +84,7 @@ public static partial class EVisitorApiResponseUtility
         }
         catch (Exception exception)
         {
-            LogApiResponseParsingFailed(logger, exception, nameof(ParseHourlyEarnings));
+            logger.LogApiResponseParsingFailed(exception, nameof(ParseHourlyEarnings));
         }
 
         return hourly;
@@ -113,7 +113,7 @@ public static partial class EVisitorApiResponseUtility
         }
         catch (Exception exception)
         {
-            LogApiResponseParsingFailed(logger, exception, nameof(ParseIpInfo));
+            logger.LogApiResponseParsingFailed(exception, nameof(ParseIpInfo));
 
             return null;
         }
@@ -145,7 +145,7 @@ public static partial class EVisitorApiResponseUtility
         }
         catch (JsonException exception)
         {
-            LogApiResponseParsingFailed(logger, exception, nameof(ParseMonthlyEarnings));
+            logger.LogApiResponseParsingFailed(exception, nameof(ParseMonthlyEarnings));
         }
 
         RoundToCents(monthlyEarnings);
@@ -214,7 +214,7 @@ public static partial class EVisitorApiResponseUtility
     // TryGetDouble throws for strings and null, which stopped the parsing and left all later hours at 0.
     private static double ReadHourlyValue(JsonElement element)
     {
-        if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value) || !double.IsFinite(value))
+        if (element.ValueKind != JsonValueKind.Number || element.TryGetDouble(out double value) is false || double.IsFinite(value) is false)
         {
             return 0.0;
         }
@@ -232,9 +232,9 @@ public static partial class EVisitorApiResponseUtility
         return DefaultFallbackString;
     }
 
-    private static double RetrieveValueSafe(JsonElement item)
+    private static double RetrieveValueSafe(JsonElement entryElement)
     {
-        if (!item.TryGetProperty(ValuePropertyName, out JsonElement valueProperty))
+        if (entryElement.TryGetProperty(ValuePropertyName, out JsonElement valueProperty) is false)
         {
             return 0.0;
         }
@@ -263,11 +263,4 @@ public static partial class EVisitorApiResponseUtility
 
         return 0.0;
     }
-
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiResponseParsingFailed,
-        Level = LogLevel.Warning,
-        Message = "Parsing the eBesucher API response in {ParseOperation} failed; falling back to default values.")]
-    private static partial void LogApiResponseParsingFailed(ILogger logger, Exception exception, string parseOperation);
 }

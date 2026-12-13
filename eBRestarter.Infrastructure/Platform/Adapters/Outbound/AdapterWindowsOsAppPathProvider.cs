@@ -6,8 +6,7 @@ using eBRestarter.Application.Platform.Ports.Outbound;
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed class AdapterWindowsOsAppPathProvider
-    : IOutboundPortOsAppPathProvider
+public sealed class AdapterWindowsOsAppPathProvider : IOutboundPortOsAppPathProvider
 {
     private const string AppFolderName = "eBRestarter";
     private const string BrowserProfilesFolderName = "BrowserProfiles";
@@ -27,14 +26,27 @@ public sealed class AdapterWindowsOsAppPathProvider
     public string RetrieveAppDataPath()
     {
         string localAppData = _pathProvider.RetrieveLocalAppDataDirectory();
+
         return Path.Combine(localAppData, SkylarFolderName, AppFolderName);
     }
 
-    public string RetrieveConfigFilePath() => Path.Combine(RetrieveAppDataPath(), ConfigFileName);
+    public string RetrieveConfigFilePath()
+    {
+        return Path.Combine(RetrieveAppDataPath(), ConfigFileName);
+    }
 
-    public string RetrieveDownloadsPath() => Path.Combine(RetrieveAppDataPath(), DownloadsFolderName);
+    public string RetrieveDownloadsPath()
+    {
+        return Path.Combine(RetrieveAppDataPath(), DownloadsFolderName);
+    }
 
-    public string RetrieveLogDirectoryPath() => Path.Combine(RetrieveAppDataPath(), LogFolderName);
+    public string RetrieveLogDirectoryPath()
+    {
+        return Path.Combine(RetrieveAppDataPath(), LogFolderName);
+    }
 
-    public string RetrieveBrowserProfilesPath() => Path.Combine(RetrieveAppDataPath(), BrowserProfilesFolderName);
+    public string RetrieveBrowserProfilesPath()
+    {
+        return Path.Combine(RetrieveAppDataPath(), BrowserProfilesFolderName);
+    }
 }

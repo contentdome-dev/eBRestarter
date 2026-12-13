@@ -1,9 +1,9 @@
+using System.Net;
 using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Application.Api.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 namespace eBRestarter.Infrastructure.Api.Adapters.Outbound;
@@ -44,7 +44,7 @@ public sealed class AdapterEVisitorApiAuthenticationProvider : IOutboundPortApiA
         return response switch
         {
             { IsSuccess: true } => ApiCredentialsCheck.Valid,
-            { StatusCode: ResponseCode.HttpRE401 } => ApiCredentialsCheck.InvalidCredentials,
+            { HttpStatusCode: HttpStatusCode.Unauthorized } => ApiCredentialsCheck.InvalidCredentials,
             _ => ApiCredentialsCheck.ConnectionFailed
         };
     }

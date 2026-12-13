@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.BehavioralComponents.Extensions;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.Application.Browsers.UseCases;
 
-public sealed partial class ToggleEdgeStartupBoostUseCase
+public sealed class ToggleEdgeStartupBoostUseCase
 {
     private readonly IOutboundPortSystemInfoProvider _osInfoProvider;
     private readonly IOutboundPortBrowserFactory _browserFactory;
@@ -51,17 +51,13 @@ public sealed partial class ToggleEdgeStartupBoostUseCase
             _startupService.SetBrowserStartupBoost(shouldEnable);
             return new ToggleEdgeStartupBoostResponse(true, shouldEnable);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogToggleStartupBoostFailed(_logger, ex, shouldEnable);
+            _logger.LogToggleStartupBoostFailed(exception, shouldEnable);
 
-            return new ToggleEdgeStartupBoostResponse(false, !shouldEnable);
+            bool previousState = shouldEnable is false;
+
+            return new ToggleEdgeStartupBoostResponse(false, previousState);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.OperatingSystem.EdgeStartupBoostChanged,
-        Level = LogLevel.Error,
-        Message = "Toggling Edge startup boost to {ShouldEnable} failed.")]
-    private static partial void LogToggleStartupBoostFailed(ILogger logger, Exception exception, bool shouldEnable);
 }

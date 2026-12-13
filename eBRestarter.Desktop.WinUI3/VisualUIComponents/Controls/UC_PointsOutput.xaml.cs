@@ -52,7 +52,7 @@ public sealed partial class UC_PointsOutput : UserControl
 
         ResourceDictionary themeColors = (ResourceDictionary)Resources.ThemeDictionaries[themeKey];
 
-        if (!Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(accentColorKey, out object accent))
+        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(accentColorKey, out object accent) is false)
         {
             accent = Microsoft.UI.Xaml.Application.Current.Resources[AccentColorKey];
         }
@@ -81,5 +81,8 @@ public sealed partial class UC_PointsOutput : UserControl
         }
     }
 
-    private static uint ToArgb(Color color) => ArgbColorHelper.ToArgb(color.A, color.R, color.G, color.B);
+    private static uint ToArgb(Color color)
+    {
+        return ArgbColorHelper.ToArgb(color.A, color.R, color.G, color.B);
+    }
 }

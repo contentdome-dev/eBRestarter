@@ -3,9 +3,9 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 

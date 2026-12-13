@@ -1,8 +1,8 @@
-using System.Diagnostics;
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Common.Attributes;
 using eBRestarter.Application.Platform.Ports.Outbound;
-using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
+using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 

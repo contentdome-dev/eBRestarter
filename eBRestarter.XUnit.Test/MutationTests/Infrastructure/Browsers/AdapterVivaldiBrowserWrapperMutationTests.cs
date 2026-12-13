@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 

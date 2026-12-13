@@ -32,14 +32,14 @@ public sealed partial class UC_StatusPill : UserControl
 
     public NoticeSeverity Severity
     {
-        get => (NoticeSeverity)GetValue(SeverityProperty);
-        set => SetValue(SeverityProperty, value);
+        get { return (NoticeSeverity)GetValue(SeverityProperty); }
+        set { SetValue(SeverityProperty, value); }
     }
 
     public string Text
     {
-        get => (string)GetValue(TextProperty);
-        set => SetValue(TextProperty, value);
+        get { return (string)GetValue(TextProperty); }
+        set { SetValue(TextProperty, value); }
     }
 
     private static void OnSeverityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs eventArgs)

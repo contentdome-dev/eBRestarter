@@ -1,13 +1,7 @@
-using System;
-using System.Buffers;
-using System.IO;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
-
-using Microsoft.Extensions.DependencyInjection;
 using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Platform.Ports.Outbound;
+using Microsoft.Extensions.DependencyInjection;
+using System.Buffers;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -52,7 +46,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         _httpClient = httpClient;
         _timeProvider = timeProvider;
 
-        if (!_httpClient.DefaultRequestHeaders.Contains(UserAgentHeaderName))
+        if (_httpClient.DefaultRequestHeaders.Contains(UserAgentHeaderName) is false)
         {
             _httpClient.DefaultRequestHeaders.Add(UserAgentHeaderName, DefaultUserAgentHeaderValue);
         }
@@ -69,8 +63,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(destinationPath);
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? requestUri)
-            || !string.Equals(requestUri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? requestUri) is false || string.Equals(requestUri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) is false)
         {
             throw new ArgumentException($"{InsecureSchemeExceptionMessage}{url}", nameof(url));
         }
@@ -82,8 +75,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
     {
         try
         {
-            return await contentStream.ReadAsync(buffer.AsMemory(0, BufferSizeBytes), cancel).AsTask()
-                .WaitAsync(ReadTimeout, _timeProvider, cancel).ConfigureAwait(false);
+            return await contentStream.ReadAsync(buffer.AsMemory(0, BufferSizeBytes), cancel).AsTask().WaitAsync(ReadTimeout, _timeProvider, cancel).ConfigureAwait(false);
         }
         catch (TimeoutException exception)
         {
@@ -99,7 +91,8 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         }
 
         HttpClient client = _httpClientFactory!.CreateClient(HttpClientName);
-        if (!client.DefaultRequestHeaders.Contains(UserAgentHeaderName))
+
+        if (client.DefaultRequestHeaders.Contains(UserAgentHeaderName) is false)
         {
             client.DefaultRequestHeaders.Add(UserAgentHeaderName, DefaultUserAgentHeaderValue);
         }
@@ -121,12 +114,14 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
 
         // The address after all redirects: a check of the first address alone would let a redirect lead anywhere.
         Uri? source = response.RequestMessage?.RequestUri;
-        if (isAllowedSource is not null && (source is null || !isAllowedSource(source)))
+
+        if (isAllowedSource is not null && (source is null || isAllowedSource(source) is false))
         {
             throw new InvalidOperationException($"{SourceRejectedExceptionMessage}{source}");
         }
 
         long totalBytes = response.Content.Headers.ContentLength ?? UnknownContentLength;
+
         bool canReportProgress = totalBytes != UnknownContentLength;
 
         if (totalBytes > MaximumDownloadSizeBytes)
@@ -135,9 +130,11 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
         }
 
         Stream contentStream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
+
         await using (contentStream.ConfigureAwait(false))
         {
             FileStream fileStream = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, BufferSizeBytes, useAsync: true);
+
             await using (fileStream.ConfigureAwait(false))
             {
                 byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSizeBytes);

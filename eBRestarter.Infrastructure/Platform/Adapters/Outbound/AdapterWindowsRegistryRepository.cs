@@ -1,10 +1,8 @@
+using eBRestarter.Application.Platform.Ports.Outbound;
 using Microsoft.Win32;
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
-using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -24,9 +22,11 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
     public void DeleteUserValue(string subKey, string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
+
         ArgumentNullException.ThrowIfNull(name);
 
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey, true);
+
         key?.DeleteValue(name, throwOnMissingValue: false);
     }
 
@@ -37,19 +37,25 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
 
         using RegistryKey machine = OpenLocalMachine();
         using RegistryKey? key = machine.OpenSubKey(subKey, false);
+
         return key?.GetValue(valueName);
     }
 
     // The 64-bit view also from a 32-bit build: otherwise Windows would redirect the system settings to WOW6432Node,
     // where it does not read them.
-    private static RegistryKey OpenLocalMachine() => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+    private static RegistryKey OpenLocalMachine()
+    {
+        return RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+    }
 
     public object? GetUserValue(string subKey, string valueName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
+
         ArgumentNullException.ThrowIfNull(valueName);
 
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey, false);
+
         return key?.GetValue(valueName);
     }
 
@@ -58,12 +64,14 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
 
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey);
+
         if (key is null)
         {
             return [];
         }
 
         Dictionary<string, object> result = new(key.ValueCount, StringComparer.OrdinalIgnoreCase);
+
         foreach (string name in key.GetValueNames())
         {
             if (key.GetValue(name) is { } val)
@@ -84,8 +92,9 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         try
         {
             using RegistryKey machine = OpenLocalMachine();
+
             using RegistryKey? key = machine.CreateSubKey(subKey);
-            
+
             if (key is null)
             {
                 throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSystemSubKeyCompositeFormat, subKey));
@@ -93,9 +102,9 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
 
             key.SetValue(name, value);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (UnauthorizedAccessException exception)
         {
-            throw new UnauthorizedAccessException(string.Format(CultureInfo.InvariantCulture, InsufficientPermissionsSystemSubKeyCompositeFormat, subKey), ex);
+            throw new UnauthorizedAccessException(string.Format(CultureInfo.InvariantCulture, InsufficientPermissionsSystemSubKeyCompositeFormat, subKey), exception);
         }
     }
 
@@ -106,6 +115,7 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentNullException.ThrowIfNull(value);
 
         using RegistryKey? key = Registry.CurrentUser.CreateSubKey(subKey);
+
         if (key is null)
         {
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSubKeyCompositeFormat, subKey));

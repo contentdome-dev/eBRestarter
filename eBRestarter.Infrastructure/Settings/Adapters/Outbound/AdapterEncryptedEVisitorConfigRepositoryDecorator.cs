@@ -1,16 +1,15 @@
-using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.Settings.Ports.Outbound;
 using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Infrastructure.Settings.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
 /// <summary>
 /// Decorator that keeps the API key encrypted on disk while the rest of the application only sees plain text.
 /// </summary>
-public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator
-    : IOutboundPortEVisitorConfigRepository
+public sealed class AdapterEncryptedEVisitorConfigRepositoryDecorator : IOutboundPortEVisitorConfigRepository
 {
     private const string SaveAbortedExceptionMessage = "The configuration was not saved because the API key could not be encrypted.";
 
@@ -51,12 +50,13 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator
 
             if (string.IsNullOrEmpty(plainKey))
             {
-                LogKeyNotDecryptable();
+                _logger.LogKeyNotDecryptable();
             }
         }
         catch (Exception exception)
         {
-            LogDecryptionFailed(exception);
+            _logger.LogDecryptionFailed(exception);
+
             plainKey = string.Empty;
         }
 
@@ -75,14 +75,17 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator
         if (string.IsNullOrEmpty(config.Settings.ApiKey))
         {
             // Without a user name the credentials were removed; otherwise the key only could not be read.
-            if (_undecryptableKey is not null && !string.IsNullOrEmpty(config.Settings.ApiUsername))
+            if (_undecryptableKey is not null && string.IsNullOrEmpty(config.Settings.ApiUsername) is false)
             {
                 _inner.SaveConfig(WithApiKey(config, _undecryptableKey));
+
                 return;
             }
 
             _inner.SaveConfig(config);
+
             _undecryptableKey = null;
+
             return;
         }
 
@@ -118,12 +121,4 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator
             Settings = updatedSettings
         };
     }
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ApiKeyNotDecryptable, Level = LogLevel.Warning,
-        Message = "The API key could not be decrypted (possibly a different machine or user). It must be entered again.")]
-    private partial void LogKeyNotDecryptable();
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ApiKeyDecryptionFailed, Level = LogLevel.Error,
-        Message = "Error while decrypting the API key.")]
-    private partial void LogDecryptionFailed(Exception exception);
 }

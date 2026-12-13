@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Providers;
@@ -48,7 +47,7 @@ public sealed class NavigationRouteProvider
     /// <param name="pageType">The page registered under <paramref name="key"/>.</param>
     public bool TryResolveTarget(string key, Type? currentPageType, [NotNullWhen(true)] out Type? pageType)
     {
-        if (!_pages.TryGetValue(key, out pageType))
+        if (_pages.TryGetValue(key, out pageType) is false)
         {
             return false;
         }

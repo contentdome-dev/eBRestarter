@@ -8,8 +8,10 @@ using Microsoft.Extensions.Logging.Testing;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Browsers.Ports.Outbound;
 using eBRestarter.Application.Platform.Ports.Outbound;
-using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Gecko;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Factory;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Factories
 {

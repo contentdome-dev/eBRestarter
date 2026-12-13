@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
@@ -6,6 +5,7 @@ using eBRestarter.Application.Browsers.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
@@ -58,7 +58,10 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
     [ObservableProperty] public partial bool IsInfoBarOpen { get; set; }
     [ObservableProperty] public partial bool IsStartupBoostEnabled { get; set; }
 
-    public bool IsNotAdministrator => !IsAdministrator;
+    public bool IsNotAdministrator
+    {
+        get { return IsAdministrator is false; }
+    }
 
     partial void OnIsStartupBoostEnabledChanged(bool value)
     {
@@ -68,11 +71,13 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
         }
 
         IsInfoBarOpen = false;
+
         ToggleEdgeStartupBoostResponse response = _toggleEdgeStartupBoostUseCase.Toggle(value);
 
         if (response.Success)
         {
             string messageKey = response.NewState ? SuccessStatusActivatedKey : SuccessMessageKey;
+
             ShowInfoBar(NoticeSeverity.Success, SuccessTitleKey, _localization.RetrieveString(messageKey));
         }
         else
@@ -102,6 +107,7 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
         else
         {
             string message = string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(BrowserNotInstalledKey), EdgeDisplayName);
+
             ShowInfoBar(NoticeSeverity.Error, ErrorTitleKey, message);
         }
     }

@@ -17,6 +17,7 @@ public sealed class DialogQueueService : IDialogQueue
         ArgumentNullException.ThrowIfNull(showDialog);
 
         await _dialogGate.WaitAsync();
+
         try
         {
             return await showDialog();

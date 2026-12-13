@@ -1,24 +1,21 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Globalization;
-using System.IO;
-using System.Reflection;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Application.Update.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
-using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
+using eBRestarter.Infrastructure.Update.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net;
+using System.Reflection;
+using System.Text.Json;
 
 namespace eBRestarter.Infrastructure.Update.Adapters.Outbound;
 
-public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
+public sealed class AdapterGitHubUpdateService : IOutboundPortUpdate
 {
     private const int DefaultVersionBuild = 0;
     private const int DefaultVersionMajor = 1;
@@ -88,45 +85,47 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
     public async Task<UpdateInfo> CheckForUpdateAsync(CancellationToken cancellationToken = default)
     {
         Version? assemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version;
+
         Version currentVersion = assemblyVersion ?? new Version(DefaultVersionMajor, DefaultVersionMinor, DefaultVersionBuild);
 
         ApiRequest request = new()
         {
-            Url = GitHubApiUrl,
-            Method = Api.ObjectArchetypes.Enums.HttpMethod.GET
+            Url = GitHubApiUrl
         };
 
         ApiResponse response = await _restClientUseCase.ExecuteGetAsync(request, cancellationToken).ConfigureAwait(false);
 
         // GitHub answers 404 as long as the repository has no release: then there is simply no update.
-        if (response.StatusCode == ResponseCode.NotFound)
+        if (response.HttpStatusCode == HttpStatusCode.NotFound)
         {
             return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
         }
 
-        if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
+        if (response.IsSuccess is false || string.IsNullOrEmpty(response.Content))
         {
-            LogUpdateCheckFailed(_logger, response.StatusCode);
+            _logger.LogUpdateCheckFailed(response.ErrorKind, response.HttpStatusCode);
 
             return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
 
         if (response.Content.Length > MaximumUpdateJsonCharacterCount)
         {
-            LogUpdatePayloadTooLarge(_logger);
+            _logger.LogUpdatePayloadTooLarge();
 
             return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
 
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(response.Content, StrictDocumentOptions);
-            JsonElement root = doc.RootElement;
+            using JsonDocument releaseDocument = JsonDocument.Parse(response.Content, StrictDocumentOptions);
+
+            JsonElement root = releaseDocument.RootElement;
 
             string tagName = root.GetProperty(JsonPropertyTagName).GetString() ?? DefaultZeroVersionString;
+
             string cleanVersion = tagName.TrimStart(VersionTagPrefix);
 
-            if (!Version.TryParse(cleanVersion, out Version? latestVersion))
+            if (Version.TryParse(cleanVersion, out Version? latestVersion) is false)
             {
                 return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
             }
@@ -161,7 +160,7 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         }
         catch (Exception exception)
         {
-            LogUpdateResponseParsingFailed(_logger, exception);
+            _logger.LogUpdateResponseParsingFailed(exception);
 
             return new UpdateInfo { CheckFailed = true, CurrentVersion = currentVersion.ToString() };
         }
@@ -178,11 +177,12 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
     {
         if (string.IsNullOrWhiteSpace(updateInfo.DownloadUrl))
         {
-            LogUpdateDownloadUrlMissing(_logger);
+            _logger.LogUpdateDownloadUrlMissing();
+
             return UpdateInstallOutcome.DownloadRejected;
         }
 
-        if (!IsApprovedDownloadUrl(updateInfo.DownloadUrl))
+        if (IsApprovedDownloadUrl(updateInfo.DownloadUrl) is false)
         {
             return UpdateInstallOutcome.DownloadRejected;
         }
@@ -192,12 +192,15 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         try
         {
             string tempDir = _fileSystemPort.ResolveEnvironmentPath(TempEnvironmentVariable);
+
             string stagingFolderName = string.Format(CultureInfo.InvariantCulture, UpdateStagingFolderFormat, Guid.NewGuid().ToString("N"));
+
             stagingDirectory = _fileSystemPort.CombinePaths(tempDir, stagingFolderName);
 
             _fileSystemPort.CreateDirectory(stagingDirectory);
 
             string updateFileName = string.Format(CultureInfo.InvariantCulture, UpdateFileNameFormat, updateInfo.LatestVersion);
+
             string tempFile = _fileSystemPort.CombinePaths(stagingDirectory, updateFileName);
 
             await _httpDownloadPort.DownloadFileAsync(
@@ -207,7 +210,7 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
                 cancellationToken,
                 IsApprovedSource).ConfigureAwait(false);
 
-            LogUpdateDownloaded(_logger, tempFile);
+            _logger.LogUpdateDownloaded(tempFile);
 
             int? exitCode;
 
@@ -215,9 +218,9 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
             // checked file with another one.
             using (_fileSystemPort.OpenRead(tempFile))
             {
-                if (!_signatureVerifier.IsTrustedPublisher(tempFile))
+                if (_signatureVerifier.IsTrustedPublisher(tempFile) is false)
                 {
-                    LogSignatureVerificationRejected(_logger, tempFile);
+                    _logger.LogSignatureVerificationRejected(tempFile);
 
                     return UpdateInstallOutcome.DownloadRejected;
                 }
@@ -228,14 +231,16 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
             // Only a successful Setup replaces the app; after a cancelled or failed one the app stays usable.
             if (exitCode != 0)
             {
-                LogInstallerNotCompleted(_logger, exitCode);
+                _logger.LogInstallerNotCompleted(exitCode);
 
                 return UpdateInstallOutcome.InstallerNotCompleted;
             }
 
             // Before the app ends, because the "finally" below does not run any more then.
             DeleteStagingDirectory(stagingDirectory);
+
             stagingDirectory = null;
+
             _applicationLifetimeUseCase.ExitApplication(0);
 
             return UpdateInstallOutcome.Installed;
@@ -261,98 +266,52 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogStagingDirectoryNotDeleted(_logger, exception, stagingDirectory);
+            _logger.LogStagingDirectoryNotDeleted(exception, stagingDirectory);
         }
     }
 
     // GitHub redirects the download of a release file to its own storage; every address on the way has to be one of them.
     private static bool IsApprovedSource(Uri source)
     {
-        if (!string.Equals(source.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        if (string.Equals(source.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) is false)
         {
             return false;
         }
 
-        return Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(source.Host, approvedHost, StringComparison.OrdinalIgnoreCase));
+        return IsApprovedHost(source);
     }
 
     private bool IsApprovedDownloadUrl(string downloadUrl)
     {
-        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out Uri? uri)
-            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        if (TryCreateHttpsUri(downloadUrl, out Uri? uri) is false)
         {
-            LogDownloadSchemeRejected(_logger, downloadUrl);
+            _logger.LogDownloadSchemeRejected(downloadUrl);
+
             return false;
         }
 
-        if (Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(uri.Host, approvedHost, StringComparison.OrdinalIgnoreCase)))
+        if (IsApprovedHost(uri) is false)
         {
-            return true;
+            _logger.LogDownloadHostRejected(downloadUrl);
+
+            return false;
         }
 
-        LogDownloadHostRejected(_logger, downloadUrl);
-
-        return false;
+        return true;
     }
 
+    private static bool TryCreateHttpsUri(string url, [NotNullWhen(true)] out Uri? uri)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out uri) is false)
+        {
+            return false;
+        }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateCheckFailed,
-        Level = LogLevel.Warning,
-        Message = "Update check failed: {Status}")]
-    private static partial void LogUpdateCheckFailed(ILogger logger, ResponseCode status);
+        return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+    }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdatePayloadTooLarge,
-        Level = LogLevel.Warning,
-        Message = "GitHub release payload exceeds maximum allowed size of 1 MB.")]
-    private static partial void LogUpdatePayloadTooLarge(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateResponseParsingFailed,
-        Level = LogLevel.Error,
-        Message = "Error parsing the GitHub response.")]
-    private static partial void LogUpdateResponseParsingFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateDownloadUrlMissing,
-        Level = LogLevel.Error,
-        Message = "No download URL found in update information.")]
-    private static partial void LogUpdateDownloadUrlMissing(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateDownloaded,
-        Level = LogLevel.Information,
-        Message = "Update downloaded to: {Path}")]
-    private static partial void LogUpdateDownloaded(ILogger logger, string path);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateInstallerNotCompleted,
-        Level = LogLevel.Warning,
-        Message = "Setup did not complete (exit code {ExitCode}); the application stays open.")]
-    private static partial void LogInstallerNotCompleted(ILogger logger, int? exitCode);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.SignatureVerificationRejected,
-        Level = LogLevel.Error,
-        Message = "Update aborted: the downloaded package {Path} does not carry a valid, trusted code signature. The file was deleted and NOT executed.")]
-    private static partial void LogSignatureVerificationRejected(ILogger logger, string path);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.DownloadSchemeRejected,
-        Level = LogLevel.Error,
-        Message = "Refusing update download: {Url} does not use HTTPS.")]
-    private static partial void LogDownloadSchemeRejected(ILogger logger, string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Security.DownloadHostRejected,
-        Level = LogLevel.Error,
-        Message = "Refusing update download: {Url} does not point to an approved GitHub release host.")]
-    private static partial void LogDownloadHostRejected(ILogger logger, string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.UpdateStagingCleanupFailed,
-        Level = LogLevel.Warning,
-        Message = "The folder of the downloaded update {Path} could not be deleted.")]
-    private static partial void LogStagingDirectoryNotDeleted(ILogger logger, Exception exception, string path);
+    private static bool IsApprovedHost(Uri uri)
+    {
+        return Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(uri.Host, approvedHost, StringComparison.OrdinalIgnoreCase));
+    }
 }

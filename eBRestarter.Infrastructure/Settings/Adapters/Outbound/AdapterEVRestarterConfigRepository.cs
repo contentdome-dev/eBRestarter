@@ -1,11 +1,11 @@
-using System.Globalization;
-using System.Text.Json;
-using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.Settings.Ports.Outbound;
 using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Infrastructure.Settings.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.Settings.BehavioralComponents.Serialization;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
+using System.Text.Json;
 
 namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
@@ -17,8 +17,7 @@ namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 /// The application restarts the computer on a schedule, so an interrupted write is a realistic case:
 /// a corrupted file falls back to the backup, then to the defaults, and is kept as <c>.corrupt</c> for analysis.
 /// </remarks>
-public sealed partial class AdapterEVRestarterConfigRepository
-    : IOutboundPortEVisitorConfigRepository
+public sealed class AdapterEVRestarterConfigRepository : IOutboundPortEVisitorConfigRepository
 {
     private const string BackupSuffix = ".bak";
     private const string CorruptSuffixPattern = ".corrupt-{0:yyyyMMdd-HHmmss}";
@@ -49,7 +48,7 @@ public sealed partial class AdapterEVRestarterConfigRepository
         string filePath = _pathProvider.RetrieveConfigFilePath();
         string backupPath = filePath + BackupSuffix;
 
-        if (!_fileSystem.FileExists(filePath))
+        if (_fileSystem.FileExists(filePath) is false)
         {
             return RestoreBackupOrCreateDefault(backupPath, filePath);
         }
@@ -74,15 +73,16 @@ public sealed partial class AdapterEVRestarterConfigRepository
         {
             string? directory = _fileSystem.GetDirectoryName(filePath);
 
-            if (!string.IsNullOrEmpty(directory) && !_fileSystem.DirectoryExists(directory))
+            if (string.IsNullOrEmpty(directory) is false && _fileSystem.DirectoryExists(directory) is false)
             {
                 _fileSystem.CreateDirectory(directory);
             }
 
             string json = JsonSerializer.Serialize(config, AppConfigJsonContext.Default.AppConfig);
+
             _fileSystem.WriteAllTextAtomic(filePath, json, filePath + BackupSuffix);
 
-            LogConfigurationSaved(filePath);
+            _logger.LogConfigurationSaved(filePath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -95,20 +95,23 @@ public sealed partial class AdapterEVRestarterConfigRepository
         try
         {
             string json = ReadWithRetry(path);
+
             AppConfig? parsed = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig);
 
             if (parsed is not null)
             {
                 config = Normalize(parsed);
+
                 return true;
             }
         }
         catch (JsonException exception)
         {
-            LogConfigurationCorrupted(exception, path);
+            _logger.LogConfigurationCorrupted(exception, path);
         }
 
         config = new AppConfig();
+
         return false;
     }
 
@@ -122,7 +125,8 @@ public sealed partial class AdapterEVRestarterConfigRepository
             }
             catch (IOException exception) when (exception is not FileNotFoundException and not DirectoryNotFoundException)
             {
-                LogConfigurationReadRetried(exception, path);
+                _logger.LogConfigurationReadRetried(exception, path);
+
                 Thread.Sleep(ReadRetryDelay);
             }
         }
@@ -156,16 +160,21 @@ public sealed partial class AdapterEVRestarterConfigRepository
 
     private AppConfig RestoreFromBackup(AppConfig backup, string filePath)
     {
-        LogConfigurationRestoredFromBackup(filePath);
+        _logger.LogConfigurationRestoredFromBackup(filePath);
+
         SaveConfig(backup);
+
         return backup;
     }
 
     private AppConfig CreateDefault(string filePath)
     {
-        LogConfigurationCreated(filePath);
+        _logger.LogConfigurationCreated(filePath);
+
         AppConfig defaults = new();
+
         SaveConfig(defaults);
+
         return defaults;
     }
 
@@ -179,31 +188,7 @@ public sealed partial class AdapterEVRestarterConfigRepository
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogCorruptFileNotMoved(exception, filePath);
+            _logger.LogCorruptFileNotMoved(exception, filePath);
         }
     }
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationReadRetried, Level = LogLevel.Debug,
-        Message = "The configuration file {Path} is locked; reading it again.")]
-    private partial void LogConfigurationReadRetried(Exception exception, string path);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationSaved, Level = LogLevel.Debug,
-        Message = "Configuration saved to {Path}.")]
-    private partial void LogConfigurationSaved(string path);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationInvalidJson, Level = LogLevel.Warning,
-        Message = "The configuration file {Path} contains invalid JSON.")]
-    private partial void LogConfigurationCorrupted(Exception exception, string path);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationRestored, Level = LogLevel.Warning,
-        Message = "The configuration {Path} was restored from its backup.")]
-    private partial void LogConfigurationRestoredFromBackup(string path);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationReset, Level = LogLevel.Warning,
-        Message = "No readable configuration found; default settings were written to {Path}.")]
-    private partial void LogConfigurationCreated(string path);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationLoadFailed, Level = LogLevel.Warning,
-        Message = "The corrupted configuration file {Path} could not be moved aside.")]
-    private partial void LogCorruptFileNotMoved(Exception exception, string path);
 }

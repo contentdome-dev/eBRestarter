@@ -1,7 +1,3 @@
-using System;
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Api.Ports.Outbound;
 using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Application.AutoLogon.Ports.Outbound;
@@ -20,18 +16,25 @@ using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Factory;
+using eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Gecko;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Common.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 using eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 using eBRestarter.Infrastructure.Update.Adapters.Outbound;
-using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 
@@ -47,8 +50,8 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IOutboundPortFileSystem, AdapterWindowsFileSystem>();
         services.AddSingleton<IOutboundPortApplicationLifetime, AdapterWindowsApplicationLifetimeHandler>();
         services.AddSingleton<AdapterWindowsBrowserExtensionDeploymentProvider>();
-        services.AddSingleton<IOutboundPortBrowserExtensionDeployment>(sp => sp.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>());
-        services.AddSingleton<IOutboundPortBrowserExtensionPathProvider>(sp => sp.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>());
+        services.AddSingleton<IOutboundPortBrowserExtensionDeployment>(serviceProvider => serviceProvider.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>());
+        services.AddSingleton<IOutboundPortBrowserExtensionPathProvider>(serviceProvider => serviceProvider.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>());
         services.AddSingleton<IOutboundPortUpdate, AdapterGitHubUpdateService>();
         services.AddSingleton<IOutboundPortFileDeletion, AdapterWindowsFileDeletionService>();
         services.AddSingleton<IOutboundPortEncryption, AdapterWindowsEncryptionUtility>();

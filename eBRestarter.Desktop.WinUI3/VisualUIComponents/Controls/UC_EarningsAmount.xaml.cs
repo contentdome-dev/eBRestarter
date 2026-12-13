@@ -29,13 +29,13 @@ public sealed partial class UC_EarningsAmount : UserControl
 
     public string EarningsAmount
     {
-        get => (string)GetValue(EarningsAmountProperty);
-        set => SetValue(EarningsAmountProperty, value);
+        get { return (string)GetValue(EarningsAmountProperty); }
+        set { SetValue(EarningsAmountProperty, value); }
     }
 
     public string HeaderTitleEarnings
     {
-        get => (string)GetValue(HeaderTitleEarningsProperty);
-        set => SetValue(HeaderTitleEarningsProperty, value);
+        get { return (string)GetValue(HeaderTitleEarningsProperty); }
+        set { SetValue(HeaderTitleEarningsProperty, value); }
     }
 }

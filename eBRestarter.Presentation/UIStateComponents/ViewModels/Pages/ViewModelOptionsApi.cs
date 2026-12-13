@@ -50,9 +50,15 @@ public sealed partial class ViewModelOptionsApi : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ConnectionSeverity))]
     public partial bool IsConnected { get; set; }
 
-    public string ConnectionLabel => _localization.RetrieveString(IsConnected ? ConnectedKey : NotConnectedKey);
+    public string ConnectionLabel
+    {
+        get { return _localization.RetrieveString(IsConnected ? ConnectedKey : NotConnectedKey); }
+    }
 
-    public NoticeSeverity ConnectionSeverity => IsConnected ? NoticeSeverity.Success : NoticeSeverity.Informational;
+    public NoticeSeverity ConnectionSeverity
+    {
+        get { return IsConnected ? NoticeSeverity.Success : NoticeSeverity.Informational; }
+    }
 
     [RelayCommand]
     private async Task RemoveApiCredentialsAsync()
@@ -66,7 +72,10 @@ public sealed partial class ViewModelOptionsApi : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task ShowActivateApiDialogAsync() => _dialogService.ShowActivateApiDialogAsync();
+    private async Task ShowActivateApiDialogAsync()
+    {
+        await _dialogService.ShowActivateApiDialogAsync();
+    }
 
     public void Dispose()
     {
@@ -76,6 +85,7 @@ public sealed partial class ViewModelOptionsApi : ObservableObject, IDisposable
         }
 
         _disposed = true;
+
         _settingsStore.Changed -= OnSettingsChanged;
     }
 

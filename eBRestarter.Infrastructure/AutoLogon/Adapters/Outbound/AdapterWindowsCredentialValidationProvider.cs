@@ -4,14 +4,12 @@ using eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
 using eBRestarter.Application.AutoLogon.ObjectArchetypes.Exceptions;
 using eBRestarter.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Extensions;
 
 namespace eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
-public sealed partial class AdapterWindowsCredentialValidationProvider : IOutboundPortCredentialValidationProvider
+public sealed class AdapterWindowsCredentialValidationProvider : IOutboundPortCredentialValidationProvider
 {
-    private const string CredentialValidationErrorLogMessage = "Credential validation for user {User} in scope {Scope} failed with an unexpected error; treating the credentials as invalid.";
-    private const string CredentialValidationRejectedLogMessage = "Credential validation REJECTED for user {User} in scope {Scope}.";
     private const string PrincipalServerDownMessage = "PrincipalServerDown";
 
     private readonly IOutboundPortActiveDirectoryProvider _adProviderPort;
@@ -35,6 +33,7 @@ public sealed partial class AdapterWindowsCredentialValidationProvider : IOutbou
         bool isLocalAccount = string.IsNullOrWhiteSpace(domain) || string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
 
         DirectoryContextScope contextScope = DirectoryContextScope.Domain;
+
         if (isLocalAccount)
         {
             contextScope = DirectoryContextScope.Machine;
@@ -44,9 +43,9 @@ public sealed partial class AdapterWindowsCredentialValidationProvider : IOutbou
         {
             bool isValid = _adProviderPort.ValidateCredentials(contextScope, domain, username, password);
 
-            if (!isValid)
+            if (isValid is false)
             {
-                LogCredentialValidationRejected(LogRedaction.MaskIdentifier(username), contextScope);
+                _logger.LogCredentialValidationRejected(LogRedaction.MaskIdentifier(username), contextScope);
             }
 
             return isValid;
@@ -57,15 +56,9 @@ public sealed partial class AdapterWindowsCredentialValidationProvider : IOutbou
         }
         catch (Exception exception)
         {
-            LogCredentialValidationError(exception, LogRedaction.MaskIdentifier(username), contextScope);
+            _logger.LogCredentialValidationError(exception, LogRedaction.MaskIdentifier(username), contextScope);
 
             return false;
         }
     }
-
-    [LoggerMessage(EventId = LogEventIds.Security.CredentialValidationRejected, Level = LogLevel.Warning, Message = CredentialValidationRejectedLogMessage)]
-    private partial void LogCredentialValidationRejected(string user, DirectoryContextScope scope);
-
-    [LoggerMessage(EventId = LogEventIds.Security.CredentialValidationErrored, Level = LogLevel.Warning, Message = CredentialValidationErrorLogMessage)]
-    private partial void LogCredentialValidationError(Exception exception, string user, DirectoryContextScope scope);
 }

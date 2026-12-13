@@ -1,3 +1,4 @@
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers.Interfaces;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -43,6 +44,7 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
             };
 
             fileInfoBuffer = Marshal.AllocCoTaskMem(Marshal.SizeOf<WinTrustFileInfo>());
+
             Marshal.StructureToPtr(fileInfo, fileInfoBuffer, fDeleteOld: false);
 
             WinTrustData trustData = new()
@@ -63,15 +65,12 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
             };
 
             trustDataBuffer = Marshal.AllocCoTaskMem(Marshal.SizeOf<WinTrustData>());
+
             Marshal.StructureToPtr(trustData, trustDataBuffer, fDeleteOld: false);
 
             int verificationStatus = WinVerifyTrust(NoInteractiveWindowHandle, ref actionId, trustDataBuffer);
 
-            WinTrustData stateToClose = Marshal.PtrToStructure<WinTrustData>(trustDataBuffer);
-            stateToClose.StateAction = StateActionClose;
-            Marshal.StructureToPtr(stateToClose, trustDataBuffer, fDeleteOld: false);
-
-            _ = WinVerifyTrust(NoInteractiveWindowHandle, ref actionId, trustDataBuffer);
+            CloseTrustState(ref actionId, trustDataBuffer);
 
             return verificationStatus;
         }
@@ -92,6 +91,17 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
                 Marshal.FreeCoTaskMem(filePathBuffer);
             }
         }
+    }
+
+    private static void CloseTrustState(ref Guid actionId, IntPtr trustDataBuffer)
+    {
+        WinTrustData stateToClose = Marshal.PtrToStructure<WinTrustData>(trustDataBuffer);
+
+        stateToClose.StateAction = StateActionClose;
+
+        Marshal.StructureToPtr(stateToClose, trustDataBuffer, fDeleteOld: false);
+
+        WinVerifyTrust(NoInteractiveWindowHandle, ref actionId, trustDataBuffer);
     }
 
     [LibraryImport(WinTrustDllName, EntryPoint = WinVerifyTrustEntryPoint)]

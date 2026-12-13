@@ -1,14 +1,13 @@
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Infrastructure.Platform.BehavioralComponents.Extensions;
 using Microsoft.Extensions.Logging;
-using System;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
-public sealed partial class AdapterWindowsEncryptionUtility : IOutboundPortEncryption
+public sealed class AdapterWindowsEncryptionUtility : IOutboundPortEncryption
 {
     private const string EncryptionFailedExceptionMessage = "The value could not be encrypted with Windows DPAPI. It was deliberately NOT persisted unprotected.";
 
@@ -38,36 +37,40 @@ public sealed partial class AdapterWindowsEncryptionUtility : IOutboundPortEncry
         }
 
         ReadOnlySpan<char> cipherSpan = cipherText.AsSpan().Trim();
-        if (!Base64.IsValid(cipherSpan, out int decodedLength))
+        if (Base64.IsValid(cipherSpan, out int decodedLength) is false)
         {
-            LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
+            _logger.LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
 
             return string.Empty;
         }
 
         byte[] encryptedBytes = new byte[decodedLength];
-        if (!Convert.TryFromBase64Chars(cipherSpan, encryptedBytes, out int bytesWritten) || bytesWritten != decodedLength)
+        if (Convert.TryFromBase64Chars(cipherSpan, encryptedBytes, out int bytesWritten) is false || bytesWritten != decodedLength)
         {
-            LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
+            _logger.LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
 
             return string.Empty;
         }
 
         try
         {
-            if (TryUnprotect(encryptedBytes, Entropy, out byte[]? plainBytes, out CryptographicException? failure)
-                || TryUnprotect(encryptedBytes, LegacyEntropy, out plainBytes, out _))
+            if (TryUnprotect(encryptedBytes, Entropy, out byte[]? plainBytes, out CryptographicException? primaryFailure))
             {
                 return Encoding.UTF8.GetString(plainBytes);
             }
 
-            LogApiKeyDecryptionFailed(LogLevel.Warning, failure, DpapiUnprotectFailedLogMessage);
+            if (TryUnprotectLegacy(encryptedBytes, out byte[]? legacyPlainBytes))
+            {
+                return Encoding.UTF8.GetString(legacyPlainBytes);
+            }
+
+            _logger.LogApiKeyDecryptionFailed(LogLevel.Warning, primaryFailure, DpapiUnprotectFailedLogMessage);
 
             return string.Empty;
         }
         catch (Exception exception)
         {
-            LogApiKeyDecryptionFailed(LogLevel.Error, exception, UnexpectedDecryptionFailureLogMessage);
+            _logger.LogApiKeyDecryptionFailed(LogLevel.Error, exception, UnexpectedDecryptionFailureLogMessage);
 
             return string.Empty;
         }
@@ -116,8 +119,21 @@ public sealed partial class AdapterWindowsEncryptionUtility : IOutboundPortEncry
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.Configuration.ApiKeyDecryptionFailed,
-        Message = "{Reason}")]
-    private partial void LogApiKeyDecryptionFailed(LogLevel level, Exception? exception, string reason);
+    private static bool TryUnprotectLegacy(
+        byte[] encryptedBytes,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out byte[]? plainBytes)
+    {
+        try
+        {
+            plainBytes = ProtectedData.Unprotect(encryptedBytes, LegacyEntropy, DataProtectionScope.CurrentUser);
+
+            return true;
+        }
+        catch (CryptographicException)
+        {
+            plainBytes = null;
+
+            return false;
+        }
+    }
 }

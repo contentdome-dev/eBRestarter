@@ -57,7 +57,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.True(result.IsSuccess);
-            Assert.Equal(ResponseCode.Success, result.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, result.HttpStatusCode);
+            Assert.Equal(ApiErrorKind.None, result.ErrorKind);
+            Assert.False(result.IsRateLimitWarning);
             Assert.Equal("Test Content", result.Content);
         }
 
@@ -75,7 +77,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.True(result.IsSuccess);
-            Assert.Equal(ResponseCode.RequestLimit, result.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, result.HttpStatusCode);
+            Assert.Equal(ApiErrorKind.None, result.ErrorKind);
+            Assert.True(result.IsRateLimitWarning);
         }
 
         [Fact]
@@ -89,7 +93,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.False(result.IsSuccess);
-            Assert.Equal(ResponseCode.HttpRE401, result.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, result.HttpStatusCode);
+            Assert.Equal(ApiErrorKind.HttpError, result.ErrorKind);
 
             VerifyLoggerWarningWasCalled();
         }
@@ -130,7 +135,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.False(result.IsSuccess);
-            Assert.True(result.StatusCode == ResponseCode.HTTPTimeout || result.StatusCode == ResponseCode.GeneralExceptionError);
+            Assert.True(result.ErrorKind == ApiErrorKind.Timeout || result.ErrorKind == ApiErrorKind.UnexpectedError);
         }
 
         [Fact]
@@ -180,7 +185,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = _sut.ExecuteGet(requestModel);
 
             Assert.True(result.IsSuccess);
-            Assert.Equal(ResponseCode.Success, result.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, result.HttpStatusCode);
+            Assert.Equal(ApiErrorKind.None, result.ErrorKind);
             Assert.Equal("Sync Content", result.Content);
         }
 
@@ -215,7 +221,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             firstResult.IsSuccess.ShouldBeTrue();
             secondResult.IsSuccess.ShouldBeTrue();
             rateLimitedResult.IsSuccess.ShouldBeFalse();
-            rateLimitedResult.StatusCode.ShouldBe(ResponseCode.RequestLimit);
+            rateLimitedResult.ErrorKind.ShouldBe(ApiErrorKind.RateLimited);
+            rateLimitedResult.HttpStatusCode.ShouldBeNull();
 
             await Task.Delay(450, TestContext.Current.CancellationToken);
             strictLimiter.TryReplenish().ShouldBeTrue();
@@ -251,7 +258,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
 
             firstResult.IsSuccess.ShouldBeTrue();
             secondResult.IsSuccess.ShouldBeFalse();
-            secondResult.StatusCode.ShouldBe(ResponseCode.RequestLimit);
+            secondResult.ErrorKind.ShouldBe(ApiErrorKind.RateLimited);
+            secondResult.HttpStatusCode.ShouldBeNull();
         }
 
         [Fact]
@@ -280,7 +288,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await clientWithStrictSize.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
-            result.StatusCode.ShouldBe(ResponseCode.Error);
+            result.ErrorKind.ShouldBe(ApiErrorKind.PayloadTooLarge);
         }
 
         [Fact]
@@ -339,7 +347,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
-            result.StatusCode.ShouldBe(ResponseCode.HTTPTimeout);
+            result.ErrorKind.ShouldBe(ApiErrorKind.Timeout);
+            result.HttpStatusCode.ShouldBeNull();
             result.ErrorMessage.ShouldBe("The request has exceeded the time limit");
         }
 
@@ -360,7 +369,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             ApiResponse result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
-            result.StatusCode.ShouldBe(ResponseCode.NoConnectionToServer);
+            result.ErrorKind.ShouldBe(ApiErrorKind.ConnectionFailed);
+            result.HttpStatusCode.ShouldBeNull();
             result.ErrorMessage.ShouldBe("An error occurred while executing the HTTP request.");
         }
 

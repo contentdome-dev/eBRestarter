@@ -1,7 +1,8 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Services;
@@ -10,7 +11,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Services;
 /// Opens web pages in the default browser. Only absolute http and https URLs reach the shell, so a link cannot
 /// start a program or open a local file.
 /// </summary>
-public sealed partial class UrlLauncherService : IUrlLauncher
+public sealed class UrlLauncherService : IUrlLauncher
 {
     private readonly ILogger<UrlLauncherService> _logger;
     private readonly IShellLauncher _shellLauncher;
@@ -25,10 +26,9 @@ public sealed partial class UrlLauncherService : IUrlLauncher
 
     public bool OpenUrl(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target)
-            || (target.Scheme != Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttp))
+        if (TryCreateWebUri(url, out Uri? target) is false)
         {
-            LogUnsafeUrlBlocked(url);
+            _logger.LogUnsafeUrlBlocked(url);
             return false;
         }
 
@@ -39,16 +39,18 @@ public sealed partial class UrlLauncherService : IUrlLauncher
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
-            LogOpenFailed(exception);
+            _logger.LogOpenFailed(exception);
             return false;
         }
     }
 
-    [LoggerMessage(EventId = LogEventIds.Security.UnsafeUrlLaunchBlocked, Level = LogLevel.Warning,
-        Message = "Blocked an attempt to shell-execute a non-web URL: {Url}")]
-    private partial void LogUnsafeUrlBlocked(string url);
+    private static bool TryCreateWebUri(string url, [NotNullWhen(true)] out Uri? uri)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out uri) is false)
+        {
+            return false;
+        }
 
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessStartFailed, Level = LogLevel.Error,
-        Message = "Opening the web URL in the default browser failed.")]
-    private partial void LogOpenFailed(Exception exception);
+        return uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp;
+    }
 }

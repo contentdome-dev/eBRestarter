@@ -1,15 +1,14 @@
-using Microsoft.Extensions.Logging;
-using System;
-using System.Runtime.Versioning;
-using System.Security.Principal;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Infrastructure.SystemInfo.BehavioralComponents.Extensions;
+using Microsoft.Extensions.Logging;
+using System.Runtime.Versioning;
+using System.Security.Principal;
 
 namespace eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoProvider
+public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoProvider
 {
     private const string BrowserNameBrave = "Brave";
     private const string BrowserNameChrome = "Chrome";
@@ -17,7 +16,6 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
     private const string BrowserNameFirefox = "Firefox";
     private const string BrowserNameOpera = "Opera";
     private const string DefaultBrowserFallbackText = "-";
-    private const string DifferentBrowsersDetectedLogMessage = "Different browsers detected for HTTP ({Http}) and HTTPS ({Https}).";
     private const string DisplayVersionValueName = "DisplayVersion";
     private const string ErrorReadingOsBuildVersionLogMessage = "Error reading the OS build version.";
     private const string ErrorReadingOsDisplayVersionLogMessage = "Error reading the OS display version.";
@@ -32,7 +30,6 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
     private const string RegistryPathUserChoiceHttp = @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice";
     private const string RegistryPathUserChoiceHttps = @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice";
     private const string UbrValueName = "UBR";
-    private const string UnableToReadRegistryPathLogMessage = "Unable to read the registry path: {Path}";
     private const string UnknownVersionFallback = "Unknown";
 
     private readonly ILogger<AdapterWindowsSystemInfoProvider> _logger;
@@ -51,27 +48,35 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
     public bool IsUserAdministrator()
     {
         using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+
         WindowsPrincipal principal = new(identity);
+
         return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public string RetrieveCurrentUserName() => Environment.UserName;
+    public string RetrieveCurrentUserName()
+    {
+        return Environment.UserName;
+    }
 
-    public string RetrieveCurrentDomainName() => Environment.UserDomainName;
+    public string RetrieveCurrentDomainName()
+    {
+        return Environment.UserDomainName;
+    }
 
     public string RetrieveCurrentOsBuildVersion()
     {
         try
         {
-            object? ubrObj = _registry.GetSystemValue(RegistryPathCurrentVersion, UbrValueName);
+            object? rawUpdateBuildRevision = _registry.GetSystemValue(RegistryPathCurrentVersion, UbrValueName);
 
-            string ubr = ubrObj?.ToString() ?? "0";
+            string updateBuildRevision = rawUpdateBuildRevision?.ToString() ?? "0";
 
-            return $"{Environment.OSVersion.Version.Build}.{ubr}";
+            return $"{Environment.OSVersion.Version.Build}.{updateBuildRevision}";
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogOsVersionReadFailed(ex, ErrorReadingOsBuildVersionLogMessage);
+            _logger.LogOsVersionReadFailed(exception, ErrorReadingOsBuildVersionLogMessage);
 
             return ErrorVersionFallback;
         }
@@ -92,9 +97,9 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
 
             return version;
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogOsVersionReadFailed(ex, ErrorReadingOsDisplayVersionLogMessage);
+            _logger.LogOsVersionReadFailed(exception, ErrorReadingOsDisplayVersionLogMessage);
 
             return ErrorVersionFallback;
         }
@@ -110,9 +115,9 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
             return DefaultBrowserFallbackText;
         }
 
-        if (!string.Equals(progIdHttp, progIdHttps, StringComparison.OrdinalIgnoreCase) && _logger.IsEnabled(LogLevel.Debug))
+        if (string.Equals(progIdHttp, progIdHttps, StringComparison.OrdinalIgnoreCase) is false && _logger.IsEnabled(LogLevel.Debug))
         {
-            LogDifferentBrowsersDetected(progIdHttp, progIdHttps);
+            _logger.LogDifferentBrowsersDetected(progIdHttp, progIdHttps);
         }
 
         return IdentifyBrowserByProgId(progIdHttp);
@@ -124,9 +129,9 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
         {
             return _registry.GetUserValue(subKey, valueName)?.ToString();
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            LogUnableToReadRegistryPath(ex, subKey);
+            _logger.LogUnableToReadRegistryPath(exception, subKey);
             return null;
         }
     }
@@ -143,13 +148,4 @@ public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSyst
             _ => DefaultBrowserFallbackText
         };
     }
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.OsVersionReadFailed, Level = LogLevel.Error, Message = "{Reason}")]
-    private partial void LogOsVersionReadFailed(Exception exception, string reason);
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.DefaultBrowserMismatch, Level = LogLevel.Debug, Message = DifferentBrowsersDetectedLogMessage, SkipEnabledCheck = true)]
-    private partial void LogDifferentBrowsersDetected(string http, string https);
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.RegistryReadFailed, Level = LogLevel.Warning, Message = UnableToReadRegistryPathLogMessage)]
-    private partial void LogUnableToReadRegistryPath(Exception exception, string path);
 }

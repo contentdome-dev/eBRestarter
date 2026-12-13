@@ -1,13 +1,11 @@
-using System.ComponentModel;
-using System.Net.Http;
-using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using Microsoft.Extensions.Logging;
+using System.ComponentModel;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Handlers;
 
@@ -23,7 +21,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Handlers;
 /// binding, such as the theme or a slider, never passes its exception on to <see cref="TryHandle"/>.
 /// </para>
 /// </remarks>
-public sealed partial class UnhandledUiExceptionHandler
+public sealed class UnhandledUiExceptionHandler
 {
     private const string ErrorTitleKey = "General_Error";
     private const string SettingsNotSavedMessageKey = "Settings_NotSaved_Message";
@@ -72,12 +70,12 @@ public sealed partial class UnhandledUiExceptionHandler
 
         bool settingsNotSaved = CausesOf(exception).Any(cause => cause is SettingsNotSavedException);
 
-        if (!settingsNotSaved && !CausesOf(exception).Any(IsFailureOfTheSurroundings))
+        if (settingsNotSaved is false && CausesOf(exception).Any(IsFailureOfTheSurroundings) is false)
         {
             return false;
         }
 
-        LogRecovered(exception);
+        _logger.LogRecovered(exception);
 
         if (settingsNotSaved)
         {
@@ -93,7 +91,8 @@ public sealed partial class UnhandledUiExceptionHandler
 
     private void OnSaveFailed(object? sender, SettingsNotSavedException exception)
     {
-        LogSettingsNotSaved(exception);
+        _logger.LogSettingsNotSaved(exception);
+
         ShowOnce(SettingsNotSavedTitleKey, SettingsNotSavedMessageKey, DialogIcon.Warning);
     }
 
@@ -117,7 +116,7 @@ public sealed partial class UnhandledUiExceptionHandler
             return;
         }
 
-        if (!_uiDispatcher.TryEnqueue(() => ShowAsync(titleKey, messageKey, icon).Forget(_logger, nameof(ShowAsync))))
+        if (_uiDispatcher.TryEnqueue(() => ShowAsync(titleKey, messageKey, icon).Forget(_logger, nameof(ShowAsync))) is false)
         {
             Volatile.Write(ref _isMessagePending, 0);
         }
@@ -135,11 +134,4 @@ public sealed partial class UnhandledUiExceptionHandler
         }
     }
 
-    [LoggerMessage(EventId = LogEventIds.UserInterface.UiExceptionRecovered, Level = LogLevel.Error,
-        Message = "An error reached the UI thread; eBRestarter keeps running and shows a message.")]
-    private partial void LogRecovered(Exception exception);
-
-    [LoggerMessage(EventId = LogEventIds.Configuration.ConfigurationSaveFailed, Level = LogLevel.Warning,
-        Message = "The settings could not be saved. The change applies until eBRestarter ends; the user is told.")]
-    private partial void LogSettingsNotSaved(Exception exception);
 }

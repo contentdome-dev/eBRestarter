@@ -1,11 +1,9 @@
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Presentation.BehavioralComponents.Extensions;
+using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading;
-
-using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.Attributes;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Providers;
 
@@ -13,7 +11,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Providers;
 /// Localized UI texts with a cache. A found text stays cached for an hour, a missing one for five minutes, and a
 /// change of the UI language empties the cache. A key without a text is shown as "[key]".
 /// </summary>
-public sealed partial class LocalizationProvider : ILocalizationProvider
+public sealed class LocalizationProvider : ILocalizationProvider
 {
     private const int CacheEvictionBatchSize = 250;
     private const int MaxCacheEntries = 500;
@@ -51,13 +49,25 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
         _resourceSource.UseLanguage(_currentLanguage);
     }
 
-    public int CachedEntriesCount => _resourceStringCache.Count;
+    public int CachedEntriesCount
+    {
+        get { return _resourceStringCache.Count; }
+    }
 
-    public long CacheHits => Volatile.Read(ref _cacheHits);
+    public long CacheHits
+    {
+        get { return Volatile.Read(ref _cacheHits); }
+    }
 
-    public long CacheMisses => Volatile.Read(ref _cacheMisses);
+    public long CacheMisses
+    {
+        get { return Volatile.Read(ref _cacheMisses); }
+    }
 
-    public long CacheEvictions => Volatile.Read(ref _cacheEvictions);
+    public long CacheEvictions
+    {
+        get { return Volatile.Read(ref _cacheEvictions); }
+    }
 
     public string RetrieveString(string key)
     {
@@ -75,11 +85,11 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
             if (now < entry.ExpirationTimestamp)
             {
                 Interlocked.Increment(ref _cacheHits);
+
                 return entry.Value;
             }
 
-            _resourceStringCache.TryRemove(key, out _);
-            Interlocked.Increment(ref _cacheEvictions);
+            TryEvictCacheEntry(key);
         }
 
         Interlocked.Increment(ref _cacheMisses);
@@ -87,10 +97,13 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
         EnsureCacheCapacity();
 
         string resolvedValue = ResolveResourceString(key);
-        TimeSpan ttl = resolvedValue.StartsWith(FallbackBracket) ? MissingKeyTtl : CacheEntryTtl;
-        long expirationTimestamp = now + (long)(ttl.TotalSeconds * _timeProvider.TimestampFrequency);
+
+        TimeSpan cacheDuration = resolvedValue.StartsWith(FallbackBracket) ? MissingKeyTtl : CacheEntryTtl;
+
+        long expirationTimestamp = now + (long)(cacheDuration.TotalSeconds * _timeProvider.TimestampFrequency);
 
         _resourceStringCache[key] = new CacheEntry(resolvedValue, expirationTimestamp);
+
         return resolvedValue;
     }
 
@@ -108,6 +121,7 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
     private string ResolveActiveLanguage()
     {
         string activeLanguage = _resourceSource.LanguageOverride;
+
         if (string.IsNullOrEmpty(activeLanguage))
         {
             activeLanguage = CultureInfo.CurrentUICulture.Name;
@@ -120,11 +134,11 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
     {
         string activeLanguage = ResolveActiveLanguage();
 
-        if (!string.Equals(_currentLanguage, activeLanguage, StringComparison.Ordinal))
+        if (string.Equals(_currentLanguage, activeLanguage, StringComparison.Ordinal) is false)
         {
             lock (_cacheLock)
             {
-                if (!string.Equals(_currentLanguage, activeLanguage, StringComparison.Ordinal))
+                if (string.Equals(_currentLanguage, activeLanguage, StringComparison.Ordinal) is false)
                 {
                     _currentLanguage = activeLanguage;
                     _resourceSource.UseLanguage(activeLanguage);
@@ -152,20 +166,18 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
 
             long now = _timeProvider.GetTimestamp();
 
-            foreach (KeyValuePair<string, CacheEntry> kvp in _resourceStringCache)
+            foreach (KeyValuePair<string, CacheEntry> cacheEntry in _resourceStringCache)
             {
-                if (now >= kvp.Value.ExpirationTimestamp)
+                if (now >= cacheEntry.Value.ExpirationTimestamp)
                 {
-                    if (_resourceStringCache.TryRemove(kvp.Key, out _))
-                    {
-                        Interlocked.Increment(ref _cacheEvictions);
-                    }
+                    TryEvictCacheEntry(cacheEntry.Key);
                 }
             }
 
             if (_resourceStringCache.Count >= MaxCacheEntries)
             {
                 int toEvict = _resourceStringCache.Count - (MaxCacheEntries - CacheEvictionBatchSize);
+
                 foreach (string key in _resourceStringCache.Keys)
                 {
                     if (toEvict <= 0)
@@ -173,14 +185,25 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
                         break;
                     }
 
-                    if (_resourceStringCache.TryRemove(key, out _))
+                    if (TryEvictCacheEntry(key))
                     {
-                        Interlocked.Increment(ref _cacheEvictions);
                         toEvict--;
                     }
                 }
             }
         }
+    }
+
+    private bool TryEvictCacheEntry(string key)
+    {
+        if (_resourceStringCache.TryRemove(key, out _) is false)
+        {
+            return false;
+        }
+
+        Interlocked.Increment(ref _cacheEvictions);
+
+        return true;
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.DegradationBoundary, Justification = "Degradation fallback returning bracketed resource key if resource resolution fails.")]
@@ -193,21 +216,16 @@ public sealed partial class LocalizationProvider : ILocalizationProvider
                 return resolvedValue;
             }
 
-            LogLocalizationLookupFailed(null, resourceKey, "no value in the current language");
+            _logger.LogLocalizationLookupFailed(null, resourceKey, "no value in the current language");
 
             return $"[{resourceKey}]";
         }
         catch (Exception exception)
         {
-            LogLocalizationLookupFailed(exception, resourceKey, "lookup failed");
+            _logger.LogLocalizationLookupFailed(exception, resourceKey, "lookup failed");
 
             return $"[{resourceKey}]";
         }
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.UserInterface.LocalizationLookupFailed,
-        Level = LogLevel.Warning,
-        Message = "Resource key {ResourceKey} could not be resolved ({Reason}); showing the bracketed key instead.")]
-    private partial void LogLocalizationLookupFailed(Exception? exception, string resourceKey, string reason);
 }

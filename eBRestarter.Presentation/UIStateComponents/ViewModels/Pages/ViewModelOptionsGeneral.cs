@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Application.AutoLogon.UseCases;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.ComputerRestart.UseCases;
 using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
 using eBRestarter.Application.Settings.Ports.Inbound;
@@ -94,33 +93,37 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         _toggleAppAutoStartUseCase = toggleAppAutoStartUseCase;
         _uiDispatcher = uiDispatcher;
 
-        ComputerRestartList = new ReadOnlyCollection<ComputerRestartOption>([.. uiOptionsProvider.GetComputerRestartOptions()]);
-        LanguageList = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
-        ThemeList = new ReadOnlyCollection<ThemeOption>([.. uiOptionsProvider.GetAvailableThemes()]);
+        ComputerRestartList = uiOptionsProvider.GetComputerRestartOptions().ToList().AsReadOnly();
+        LanguageList = uiOptionsProvider.GetAvailableLanguages().ToList().AsReadOnly();
+        ThemeList = uiOptionsProvider.GetAvailableThemes().ToList().AsReadOnly();
 
         AppConfig config = _settingsStore.Current;
+
         ComputerRestartClockTime = Math.Clamp(config.Computer.RestartClockTime, ComputerRestartClockTimeMin, ComputerRestartClockTimeMax);
-        ComputerRestartOption? matchingRestartOption = ComputerRestartList.FirstOrDefault(option => option.Days == config.Computer.ComputerRestartIntervalDays);
-        SelectedComputerRestartOption = matchingRestartOption ?? ComputerRestartList[0];
 
-        LanguageOption? matchingLanguageOption = LanguageList.FirstOrDefault(option => option.Index == config.Settings.Language);
-        SelectedLanguageOption = matchingLanguageOption ?? LanguageList[0];
+        SelectedComputerRestartOption = FindRestartOption(config.Computer.ComputerRestartIntervalDays);
 
-        AppTheme savedTheme = ToAppTheme(config.Settings.Theme);
-        ThemeOption? matchingThemeOption = ThemeList.FirstOrDefault(option => option.Theme == savedTheme);
-        SelectedThemeOption = matchingThemeOption ?? ThemeList[0];
+        SelectedLanguageOption = FindLanguageOption(config.Settings.Language);
+
+        SelectedThemeOption = FindThemeOption(config.Settings.Theme);
+
         UpdateRestartUiState(config.Computer);
 
         _isInitializing = false;
-
         _settingsStore.Changed += OnSettingsChanged;
 
         InitializeAutoStartAsync().Forget(_logger, nameof(InitializeAutoStartAsync));
     }
 
-    public int ComputerRestartClockTimeMax => ScheduleComputerRestartUseCase.LatestRestartHour;
+    public static int ComputerRestartClockTimeMax
+    {
+        get { return ScheduleComputerRestartUseCase.LatestRestartHour; }
+    }
 
-    public int ComputerRestartClockTimeMin => ScheduleComputerRestartUseCase.EarliestRestartHour;
+    public static int ComputerRestartClockTimeMin
+    {
+        get { return ScheduleComputerRestartUseCase.EarliestRestartHour; }
+    }
 
     public ReadOnlyCollection<ComputerRestartOption> ComputerRestartList { get; }
     public ReadOnlyCollection<LanguageOption> LanguageList { get; }
@@ -138,6 +141,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     partial void OnComputerRestartClockTimeChanged(int value)
     {
         int clamped = Math.Clamp(value, ComputerRestartClockTimeMin, ComputerRestartClockTimeMax);
+
         if (value != clamped)
         {
             ComputerRestartClockTime = clamped;
@@ -154,7 +158,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     partial void OnStartWithWindowsChanged(bool value)
     {
-        if (!_isInitializing)
+        if (_isInitializing is false)
         {
             ToggleAutoStartAsync(value).Forget(_logger, nameof(ToggleAutoStartAsync));
         }
@@ -166,22 +170,30 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     {
         bool isEnabled;
 
-        (string TitleKey, string MessageKey, DialogIcon Icon)? notice = null;
+        string? noticeTitleKey = null;
+        string? noticeMessageKey = null;
+        DialogIcon noticeIcon = DialogIcon.Information;
 
         try
         {
             isEnabled = await _toggleAppAutoStartUseCase.ToggleAsync(shouldEnable);
 
-            if (shouldEnable && !isEnabled)
+            if (shouldEnable && isEnabled is false)
             {
-                notice = (GeneralInfoKey, KeyAutoStartDisabledInTaskManager, DialogIcon.Information);
+                noticeTitleKey = GeneralInfoKey;
+                noticeMessageKey = KeyAutoStartDisabledInTaskManager;
+                noticeIcon = DialogIcon.Information;
             }
         }
         catch (InvalidOperationException exception)
         {
-            LogAutoStartChangeFailed(exception);
+            _logger.LogAutoStartChangeFailed(exception);
+
             isEnabled = !shouldEnable;
-            notice = (GeneralErrorKey, KeyAutoStartFailed, DialogIcon.Error);
+
+            noticeTitleKey = GeneralErrorKey;
+            noticeMessageKey = KeyAutoStartFailed;
+            noticeIcon = DialogIcon.Error;
         }
         catch (SettingsNotSavedException)
         {
@@ -200,9 +212,12 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             });
         }
 
-        if (notice is { } shown)
+        if (noticeTitleKey is not null && noticeMessageKey is not null)
         {
-            await _dialogService.ShowMessageAsync(_localization.RetrieveString(shown.TitleKey), _localization.RetrieveString(shown.MessageKey), shown.Icon);
+            await _dialogService.ShowMessageAsync(
+                _localization.RetrieveString(noticeTitleKey),
+                _localization.RetrieveString(noticeMessageKey),
+                noticeIcon);
         }
     }
 
@@ -250,18 +265,50 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             Domain: dialogResult.Credentials?.Domain,
             Password: dialogResult.Credentials?.Password));
 
-        (string? titleKey, string? messageKey, DialogIcon icon) = result switch
-        {
-            AutoLogonDeactivated => (GeneralInfoKey, KeyAutoLogonDeactivated, DialogIcon.Information),
-            AutoLogonActivated => (GeneralSuccessKey, KeyAutoLogonActivated, DialogIcon.Success),
-            AutoLogonWindowsHelloBlockActive => (KeyAutoLogonWindowsHelloErrorTitle, KeyAutoLogonWindowsHelloErrorMessage, DialogIcon.Error),
-            AutoLogonAdminRequired => (GeneralErrorKey, KeyAdminRequired, DialogIcon.Error),
-            AutoLogonValidationError => (GeneralErrorKey, KeyAutoLogonValidationError, DialogIcon.Error),
-            AutoLogonDomainError => (GeneralErrorKey, KeyAutoLogonDomainError, DialogIcon.Error),
-            _ => (GeneralErrorKey, KeyUnexpectedErrorSeeLog, DialogIcon.Error),
-        };
+        string titleKey = GeneralErrorKey;
+        string messageKey = KeyUnexpectedErrorSeeLog;
+        DialogIcon icon = DialogIcon.Error;
 
-        await _dialogService.ShowMessageAsync(_localization.RetrieveString(titleKey), _localization.RetrieveString(messageKey), icon);
+        switch (result)
+        {
+            case AutoLogonDeactivated:
+                titleKey = GeneralInfoKey;
+                messageKey = KeyAutoLogonDeactivated;
+                icon = DialogIcon.Information;
+
+                break;
+
+            case AutoLogonActivated:
+                titleKey = GeneralSuccessKey;
+                messageKey = KeyAutoLogonActivated;
+                icon = DialogIcon.Success;
+
+                break;
+
+            case AutoLogonWindowsHelloBlockActive:
+                titleKey = KeyAutoLogonWindowsHelloErrorTitle;
+                messageKey = KeyAutoLogonWindowsHelloErrorMessage;
+
+                break;
+
+            case AutoLogonAdminRequired:
+                messageKey = KeyAdminRequired;
+
+                break;
+
+            case AutoLogonValidationError:
+                messageKey = KeyAutoLogonValidationError;
+                break;
+
+            case AutoLogonDomainError:
+                messageKey = KeyAutoLogonDomainError;
+                break;
+        }
+
+        await _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(titleKey),
+            _localization.RetrieveString(messageKey),
+            icon);
     }
 
     [RelayCommand]
@@ -281,13 +328,17 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         _settingsStore.Changed -= OnSettingsChanged;
     }
 
-    private static AppTheme ToAppTheme(string? themeName) => string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
+    private static AppTheme ToAppTheme(string? themeName)
+    {
+        return string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
+    }
 
     private void ApplyTheme(AppTheme theme)
     {
         string themeName = theme == AppTheme.Dark ? DarkThemeName : LightThemeName;
 
         _themeHandler.SetTheme(theme);
+
         _settingsStore.Update(config =>
         {
             GeneralSettings updatedSettings = config.Settings with
@@ -338,13 +389,54 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             _localization.RetrieveString(KeyLanguageChangedRestartTitle),
             _localization.RetrieveString(KeyLanguageChangedRestartMessage));
 
-        if (restartNow && !_appRestarter.TryRestart())
+        if (restartNow && _appRestarter.TryRestart() is false)
         {
             await _dialogService.ShowMessageAsync(
                 _localization.RetrieveString(KeyLanguageChangedRestartTitle),
                 _localization.RetrieveString(KeyRestartFailedMessage),
                 DialogIcon.Warning);
         }
+    }
+
+    private LanguageOption FindLanguageOption(int languageIndex)
+    {
+        foreach (LanguageOption option in LanguageList)
+        {
+            if (option.Index == languageIndex)
+            {
+                return option;
+            }
+        }
+
+        return LanguageList[0];
+    }
+
+    private ComputerRestartOption FindRestartOption(int intervalDays)
+    {
+        foreach (ComputerRestartOption option in ComputerRestartList)
+        {
+            if (option.Days == intervalDays)
+            {
+                return option;
+            }
+        }
+
+        return ComputerRestartList[0];
+    }
+
+    private ThemeOption FindThemeOption(string? themeName)
+    {
+        AppTheme savedTheme = ToAppTheme(themeName);
+
+        foreach (ThemeOption option in ThemeList)
+        {
+            if (option.Theme == savedTheme)
+            {
+                return option;
+            }
+        }
+
+        return ThemeList[0];
     }
 
     private async Task InitializeAutoStartAsync()
@@ -361,7 +453,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
 
     private void OnSettingsChanged(object? sender, AppConfig config)
     {
-        if (!_disposed)
+        if (_disposed is false)
         {
             // Read the latest settings on the UI thread: two changes on different threads can raise their events in the
             // opposite order, so the snapshot of this event may already be outdated.
@@ -377,6 +469,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         }
 
         ComputerRestartSettings schedule = _scheduleComputerRestartUseCase.UpdateSchedule(SelectedComputerRestartOption.Days, ComputerRestartClockTime);
+
         UpdateRestartUiState(schedule);
     }
 
@@ -384,7 +477,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     {
         IsRestartSliderVisible = schedule.IsEnabled;
 
-        if (!schedule.IsEnabled || schedule.NextRestartDate is not { } nextRestart)
+        if (schedule.IsEnabled is false || schedule.NextRestartDate is not { } nextRestart)
         {
             RestartStatusText = _localization.RetrieveString(KeyRestartStatusNone);
             return;
@@ -397,9 +490,4 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             nextRestart.ToString("HH", CultureInfo.InvariantCulture));
     }
 
-    [LoggerMessage(
-        EventId = LogEventIds.OperatingSystem.AutoStartOperationFailed,
-        Level = LogLevel.Error,
-        Message = "Changing the autostart of eBRestarter failed.")]
-    private partial void LogAutoStartChangeFailed(Exception exception);
 }

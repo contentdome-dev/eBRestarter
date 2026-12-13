@@ -1,7 +1,7 @@
 using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Api.Ports.Outbound;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Api.Adapters.Outbound;
 
-public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorApiProvider
+public sealed class AdapterEVisitorApiProvider : IOutboundPortEVisitorApiProvider
 {
     private const int HoursInDayCount = 24;
     private const int MonthsInYearCount = 12;
@@ -64,7 +64,7 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         }
         catch (Exception exception)
         {
-            LogEarningsRetrievalFailed(_logger, exception);
+            _logger.LogEarningsRetrievalFailed(exception);
 
             return null;
         }
@@ -74,13 +74,12 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
     {
         ApiRequest request = new()
         {
-            Url = ApiWebLinks.IpLink,
-            Method = Api.ObjectArchetypes.Enums.HttpMethod.GET
+            Url = ApiWebLinks.IpLink
         };
 
         ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
 
-        if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
+        if (response.IsSuccess is false || string.IsNullOrEmpty(response.Content))
         {
             return null;
         }
@@ -91,7 +90,7 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         }
         catch (Exception exception)
         {
-            LogResponseParsingFailed(_logger, exception, "IP data");
+            _logger.LogResponseParsingFailed(exception, "IP data");
 
             return null;
         }
@@ -111,7 +110,6 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         ApiRequest request = new()
         {
             Url = url,
-            Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
             Username = username,
             Password = apiKey
         };
@@ -128,7 +126,7 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         }
         catch (Exception exception)
         {
-            LogResponseParsingFailed(_logger, exception, "daily earnings");
+            _logger.LogResponseParsingFailed(exception, "daily earnings");
             return new double[daysInMonth];
         }
     }
@@ -138,7 +136,6 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         ApiRequest request = new()
         {
             Url = ApiWebLinks.HourlyEarningsOf(DateOnly.FromDateTime(EVisitorApiClockUtility.Now(_timeProvider).DateTime)),
-            Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
             Username = username,
             Password = apiKey
         };
@@ -153,7 +150,7 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         }
         catch (Exception exception)
         {
-            LogResponseParsingFailed(_logger, exception, "hourly earnings");
+            _logger.LogResponseParsingFailed(exception, "hourly earnings");
 
             return new double[HoursInDayCount];
         }
@@ -173,7 +170,6 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         ApiRequest request = new()
         {
             Url = url,
-            Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
             Username = username,
             Password = apiKey
         };
@@ -188,7 +184,7 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
         }
         catch (Exception exception)
         {
-            LogResponseParsingFailed(_logger, exception, "monthly earnings");
+            _logger.LogResponseParsingFailed(exception, "monthly earnings");
 
             return new double[MonthsInYearCount];
         }
@@ -199,21 +195,9 @@ public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorAp
     // the last values and says that the retrieval failed.
     private static void EnsureSucceeded(ApiResponse response, string dataType)
     {
-        if (!response.IsSuccess)
+        if (response.IsSuccess is false)
         {
             throw new HttpRequestException($"The request for the {dataType} failed.");
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.EarningsRetrievalFailed,
-        Level = LogLevel.Error,
-        Message = "Error retrieving earnings (overall process).")]
-    private static partial void LogEarningsRetrievalFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiResponseParsingFailed,
-        Level = LogLevel.Error,
-        Message = "Error parsing {DataType}.")]
-    private static partial void LogResponseParsingFailed(ILogger logger, Exception exception, string dataType);
 }

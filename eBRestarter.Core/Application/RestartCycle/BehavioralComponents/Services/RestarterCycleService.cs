@@ -8,6 +8,7 @@ using eBRestarter.Application.Common.Attributes;
 using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Extensions;
 using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 using eBRestarter.Application.RestartCycle.Ports.Inbound;
@@ -19,7 +20,7 @@ using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfa
 
 namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Services;
 
-public sealed partial class RestarterCycleService : IInboundPortRestarterCycleService
+public sealed class RestarterCycleService : IInboundPortRestarterCycleService
 {
     private const string CycleScopePropertyName = "RestarterCycleId";
     private const int EmergencyCooldownSeconds = 5;
@@ -40,7 +41,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
     // close the browser of the new run or report "stopped" while the new run is active).
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _cancellationTokenSource;
     private Task? _runTask;
     private IOutboundPortBrowser? _currentBrowser;
 
@@ -84,7 +85,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
                 return false;
             }
 
-            return !currentRunTask.IsCompleted;
+            return currentRunTask.IsCompleted is false;
         }
     }
 
@@ -92,7 +93,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
     {
         int startRequest = Interlocked.Increment(ref _startRequests);
 
-        Task run;
+        Task cycleTask;
 
         await _lifecycleGate.WaitAsync().ConfigureAwait(false);
 
@@ -100,27 +101,27 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
         {
             await StopCoreAsync().ConfigureAwait(false);
 
-            if (!TryCreateRequest(out _))
+            if (HasValidSettings() is false)
             {
                 ReportProgress(RestartTaskState.Idle, 0, CycleNotice.InvalidSettings);
 
                 return;
             }
 
-            CancellationTokenSource cts = new();
+            CancellationTokenSource cancellationTokenSource = new();
 
-            _cts = cts;
+            _cancellationTokenSource = cancellationTokenSource;
 
-            run = RunAsync(startRequest, cts.Token);
+            cycleTask = RunAsync(startRequest, cancellationTokenSource.Token);
 
-            Volatile.Write(ref _runTask, run);
+            Volatile.Write(ref _runTask, cycleTask);
         }
         finally
         {
             _lifecycleGate.Release();
         }
 
-        await run.ConfigureAwait(false);
+        await cycleTask.ConfigureAwait(false);
     }
 
     public async Task StopAsync()
@@ -138,25 +139,25 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
 
     private async Task StopCoreAsync()
     {
-        CancellationTokenSource? cts = _cts;
-        Task? run = _runTask;
-        _cts = null;
+        CancellationTokenSource? cancellationTokenSource = _cancellationTokenSource;
+        Task? cycleTask = _runTask;
+        _cancellationTokenSource = null;
         Volatile.Write(ref _runTask, null);
 
-        if (cts is null)
+        if (cancellationTokenSource is null)
         {
             return;
         }
 
-        await cts.CancelAsync().ConfigureAwait(false);
+        await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
 
-        if (run is not null)
+        if (cycleTask is not null)
         {
             // RunAsync handles all exceptions itself.
-            await run.ConfigureAwait(false);
+            await cycleTask.ConfigureAwait(false);
         }
 
-        cts.Dispose();
+        cancellationTokenSource.Dispose();
     }
 
     [ExceptionBoundary(ExceptionBoundaryKind.BackgroundLoop, Justification = "Top-level boundary for the continuous restarter cycle execution loop.")]
@@ -172,11 +173,11 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            LogCycleCancelled(_logger);
+            _logger.LogCycleCancelled();
         }
         catch (Exception exception)
         {
-            LogCycleFaulted(_logger, exception);
+            _logger.LogCycleFaulted(exception);
             finalNotice = CycleNotice.Faulted;
         }
         finally
@@ -203,7 +204,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
             cancellationToken.ThrowIfCancellationRequested();
 
             // The settings are read on every round so that changes apply from the next browser start on.
-            if (!TryCreateRequest(out ManageRestarterCycleRequest? request))
+            if (TryCreateRequest(out ManageRestarterCycleRequest? request) is false)
             {
                 return CycleNotice.InvalidSettings;
             }
@@ -219,7 +220,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
 
             IOutboundPortBrowser browser = _browserFactory.Create(request.BrowserType);
 
-            if (!browser.Start(EVisitorLinks.SurfbarFor(request.Username)))
+            if (browser.Start(EVisitorLinks.SurfbarFor(request.Username)) is false)
             {
                 await _delayPhaseHandler.ExecuteAsync(RestartTaskState.Cooldown, EmergencyCooldownSeconds, CreateProgressReporter(CycleNotice.BrowserStartFailed), cancellationToken).ConfigureAwait(false);
                 continue;
@@ -248,7 +249,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
     {
         BrowserSettings browserSettings = _settingsStore.Current.Browser;
 
-        if (!_browserCleanupScheduleService.ShouldRunCleanupNow(browserSettings.DeleteBrowserCacheIntervalDays, browserSettings.NextBrowserDeleteCacheDate))
+        if (_browserCleanupScheduleService.ShouldRunCleanupNow(browserSettings.DeleteBrowserCacheIntervalDays, browserSettings.NextBrowserDeleteCacheDate) is false)
         {
             return CycleNotice.None;
         }
@@ -278,7 +279,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
             return CycleNotice.None;
         }
 
-        LogScheduledCleanupIncomplete(_logger, failure);
+        _logger.LogScheduledCleanupIncomplete(failure);
 
         return CycleNotice.CleanupFailed;
     }
@@ -292,7 +293,7 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
         {
             _settingsStore.Update(config =>
             {
-                if (!config.Browser.IsCleanupEnabled)
+                if (config.Browser.IsCleanupEnabled is false)
                 {
                     return config;
                 }
@@ -304,28 +305,40 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
         catch (SettingsNotSavedException exception)
         {
             // The new date applies anyway, so the cleanup does not repeat at every round.
-            LogNextCleanupDateSaveFailed(_logger, exception);
+            _logger.LogNextCleanupDateSaveFailed(exception);
         }
+    }
+
+    private bool HasValidSettings()
+    {
+        ManageRestarterCycleRequest request = CreateRequest(_settingsStore.Current);
+
+        return IsRequestValid(request);
     }
 
     private bool TryCreateRequest(out ManageRestarterCycleRequest request)
     {
         request = CreateRequest(_settingsStore.Current);
 
+        return IsRequestValid(request);
+    }
+
+    private bool IsRequestValid(ManageRestarterCycleRequest request)
+    {
         ValidationResult validationResult = _validator.Validate(request);
         if (validationResult.IsValid)
         {
             return true;
         }
 
-        LogCycleInvalidSettings(_logger, validationResult.Errors[0].ErrorMessage);
+        _logger.LogCycleInvalidSettings(validationResult.Errors[0].ErrorMessage);
 
         return false;
     }
 
     private static ManageRestarterCycleRequest CreateRequest(AppConfig config)
     {
-        if (!SurfBrowserHelper.TryResolve(config.Browser.Selected, out BrowserType browserType))
+        if (SurfBrowserHelper.TryResolve(config.Browser.Selected, out BrowserType browserType) is false)
         {
             browserType = SurfBrowserHelper.DefaultBrowser;
         }
@@ -373,34 +386,4 @@ public sealed partial class RestarterCycleService : IInboundPortRestarterCycleSe
             _handler(value);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.RestartSchedulerStopped,
-        Level = LogLevel.Debug,
-        Message = "Restarter cycle was cancelled by an explicit stop request.")]
-    private static partial void LogCycleCancelled(ILogger logger);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.CycleFaulted,
-        Level = LogLevel.Error,
-        Message = "The restarter cycle aborted with an unhandled fault.")]
-    private static partial void LogCycleFaulted(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Browser.BrowserCleanupFailed,
-        Level = LogLevel.Warning,
-        Message = "The scheduled browser cleanup did not complete: {Reason}")]
-    private static partial void LogScheduledCleanupIncomplete(ILogger logger, string reason);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Configuration.ConfigurationSaveFailed,
-        Level = LogLevel.Warning,
-        Message = "The date of the next browser cleanup could not be saved; it applies until eBRestarter ends.")]
-    private static partial void LogNextCleanupDateSaveFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        EventId = LogEventIds.RestarterCycle.CycleInvalidSettings,
-        Level = LogLevel.Warning,
-        Message = "The restarter cycle cannot run with the current settings: {Reason}")]
-    private static partial void LogCycleInvalidSettings(ILogger logger, string reason);
 }

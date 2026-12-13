@@ -42,7 +42,7 @@ public sealed class SettingsStoreService : IInboundPortSettingsStore
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        AppConfig updated;
+        AppConfig updatedConfig;
 
         InvalidOperationException? saveFailure = null;
 
@@ -53,25 +53,25 @@ public sealed class SettingsStoreService : IInboundPortSettingsStore
                 _current = _repository.LoadConfig();
             }
 
-            AppConfig current = _current;
+            AppConfig currentConfig = _current;
 
-            AppConfig? candidate = change(current);
+            AppConfig? candidate = change(currentConfig);
 
             if (candidate is null)
             {
                 throw new InvalidOperationException("A settings change must return a configuration.");
             }
 
-            updated = candidate;
+            updatedConfig = candidate;
 
-            if (updated == current)
+            if (updatedConfig == currentConfig)
             {
-                return current;
+                return currentConfig;
             }
 
             try
             {
-                _repository.SaveConfig(updated);
+                _repository.SaveConfig(updatedConfig);
             }
             catch (InvalidOperationException exception)
             {
@@ -80,10 +80,10 @@ public sealed class SettingsStoreService : IInboundPortSettingsStore
 
             // The change applies even if the file cannot be written: a locked file (virus scanner, backup) must not
             // undo a schedule that was just advanced, or a due cleanup or restart would repeat at every check.
-            _current = updated;
+            _current = updatedConfig;
         }
 
-        Changed?.Invoke(this, updated);
+        Changed?.Invoke(this, updatedConfig);
 
         if (saveFailure is not null)
         {
@@ -94,6 +94,6 @@ public sealed class SettingsStoreService : IInboundPortSettingsStore
             throw notSaved;
         }
 
-        return updated;
+        return updatedConfig;
     }
 }

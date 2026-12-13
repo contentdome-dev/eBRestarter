@@ -1,11 +1,11 @@
 using Microsoft.Extensions.Logging;
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Browsers.BehavioralComponents.Extensions;
 using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Application.Browsers.UseCases;
 
-public sealed partial class DownloadBrowserUseCase
+public sealed class DownloadBrowserUseCase
 {
     private const string InstallerFileNameSuffix = "_Installer.exe";
     private const string UntrustedInstallerExceptionMessage = "The downloaded browser installer does not carry a valid, trusted code signature and was not executed.";
@@ -48,7 +48,7 @@ public sealed partial class DownloadBrowserUseCase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            LogPartialDownloadCleanupFailed(_logger, exception, browserName);
+            _logger.LogPartialDownloadCleanupFailed(exception, browserName);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed partial class DownloadBrowserUseCase
             // replace the checked file with another one.
             using (_fileSystemPort.OpenRead(installerPath))
             {
-                if (!_signatureVerifier.IsTrustedPublisher(installerPath))
+                if (_signatureVerifier.IsTrustedPublisher(installerPath) is false)
                 {
                     throw new InvalidOperationException(UntrustedInstallerExceptionMessage);
                 }
@@ -135,19 +135,7 @@ public sealed partial class DownloadBrowserUseCase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogInstallerCleanupFailed(_logger, exception);
+            _logger.LogInstallerCleanupFailed(exception);
         }
     }
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.BrowserPartialDownloadCleanupFailed,
-        Level = LogLevel.Warning,
-        Message = "Partial installer download for {BrowserName} could not be removed.")]
-    private static partial void LogPartialDownloadCleanupFailed(ILogger logger, Exception exception, string browserName);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Update.BrowserInstallerCleanupFailed,
-        Level = LogLevel.Warning,
-        Message = "The browser installer could not be deleted after it ran.")]
-    private static partial void LogInstallerCleanupFailed(ILogger logger, Exception exception);
 }

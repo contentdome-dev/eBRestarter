@@ -28,11 +28,20 @@ public sealed record GeneralSettings
     /// </summary>
     public string ApiKey { get; init; } = string.Empty;
 
-    public bool HasApiCredentials => !string.IsNullOrWhiteSpace(ApiUsername) && !string.IsNullOrWhiteSpace(ApiKey);
+    public bool HasApiCredentials
+    {
+        get { return string.IsNullOrWhiteSpace(ApiUsername) is false && string.IsNullOrWhiteSpace(ApiKey) is false; }
+    }
 
-    public GeneralSettings WithApiCredentials(string username, string apiKey) => this with { ApiUsername = username, ApiKey = apiKey };
+    public GeneralSettings WithApiCredentials(string username, string apiKey)
+    {
+        return this with { ApiUsername = username, ApiKey = apiKey };
+    }
 
-    public GeneralSettings WithoutApiCredentials() => this with { ApiUsername = string.Empty, ApiKey = string.Empty };
+    public GeneralSettings WithoutApiCredentials()
+    {
+        return this with { ApiUsername = string.Empty, ApiKey = string.Empty };
+    }
 
     /// <summary>
     /// Replaces an unknown language index from an edited or older file with German, the language the options then show.

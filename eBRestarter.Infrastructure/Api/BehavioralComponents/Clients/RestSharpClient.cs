@@ -1,4 +1,4 @@
-using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.Api.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 using Microsoft.Extensions.Logging;
@@ -51,14 +51,15 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
 
         using RateLimitLease lease = _rateLimiter.AttemptAcquire(permitCount: 1);
 
-        if (!lease.IsAcquired)
+        if (lease.IsAcquired is false)
         {
-            LogRateLimitExceeded(request.Url);
+            _logger.LogRateLimitExceeded(request.Url);
 
             return new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.RequestLimit,
+                HttpStatusCode = null,
+                ErrorKind = ApiErrorKind.RateLimited,
                 ErrorMessage = RateLimitQueueFullErrorMessage
             };
         }
@@ -75,7 +76,7 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
         }
         catch (Exception exception)
         {
-            LogSynchronousInvocationFailed(exception, request.Url);
+            _logger.LogSynchronousInvocationFailed(exception, request.Url);
 
             return MapExceptionToResponse(exception);
         }
@@ -87,14 +88,15 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
 
         using RateLimitLease lease = await _rateLimiter.AcquireAsync(permitCount: 1, cancellationToken).ConfigureAwait(false);
 
-        if (!lease.IsAcquired)
+        if (lease.IsAcquired is false)
         {
-            LogRateLimitExceeded(request.Url);
+            _logger.LogRateLimitExceeded(request.Url);
 
             return new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.RequestLimit,
+                HttpStatusCode = null,
+                ErrorKind = ApiErrorKind.RateLimited,
                 ErrorMessage = RateLimitQueueFullErrorMessage
             };
         }
@@ -117,25 +119,27 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
         }
         catch (Exception exception)
         {
-            LogAsynchronousInvocationFailed(exception, request.Url);
+            _logger.LogAsynchronousInvocationFailed(exception, request.Url);
 
             return MapExceptionToResponse(exception);
         }
     }
 
-    private static ResponseCode CheckRateLimit(RestResponse response)
+    private static bool IsNearRateLimit(RestResponse response)
     {
-        HeaderParameter? rateLimitHeader = response.Headers?.FirstOrDefault(header =>
-            header.Name.Equals(RateLimitRemainingHeaderName, StringComparison.OrdinalIgnoreCase));
+        string? remainingText = response.GetHeaderValue(RateLimitRemainingHeaderName);
 
-        string? remainingText = rateLimitHeader?.Value?.ToString();
-
-        if (int.TryParse(remainingText, out int remaining) && remaining <= RemainingRateLimitThreshold)
+        if (int.TryParse(remainingText, CultureInfo.InvariantCulture, out int remaining) is false)
         {
-            return ResponseCode.RequestLimit;
+            return false;
         }
 
-        return ResponseCode.Success;
+        return remaining <= RemainingRateLimitThreshold;
+    }
+
+    private static HttpStatusCode? ToNullableHttpStatusCode(HttpStatusCode statusCode)
+    {
+        return statusCode == 0 ? null : statusCode;
     }
 
     private RestClient CreateClient(ApiRequest request)
@@ -145,7 +149,7 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
             Timeout = TimeSpan.FromSeconds(request.TimeoutSeconds)
         };
 
-        if (!string.IsNullOrWhiteSpace(request.Username) && !string.IsNullOrWhiteSpace(request.Password))
+        if (string.IsNullOrWhiteSpace(request.Username) is false && string.IsNullOrWhiteSpace(request.Password) is false)
         {
             options.Authenticator = new HttpBasicAuthenticator(request.Username, request.Password);
         }
@@ -166,28 +170,33 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
 
         if (effectiveException is TimeoutException or TaskCanceledException or TimeoutRejectedException)
         {
-            return CreateErrorResponse(ResponseCode.HTTPTimeout, RequestTimeoutErrorMessage);
+            return CreateErrorResponse(ApiErrorKind.Timeout, RequestTimeoutErrorMessage);
         }
 
         if (effectiveException is BrokenCircuitException)
         {
-            return CreateErrorResponse(ResponseCode.NoConnectionToServer, RequestExecutionErrorMessage);
+            return CreateErrorResponse(ApiErrorKind.ConnectionFailed, RequestExecutionErrorMessage);
         }
 
         if (effectiveException is HttpRequestException httpException)
         {
             if (MatchesHttpStatus(httpException, HttpStatusCode.TooManyRequests))
             {
-                return CreateErrorResponse(ResponseCode.HttpRE429, RequestExecutionErrorMessage);
+                return CreateErrorResponse(ApiErrorKind.RateLimited, RequestExecutionErrorMessage, HttpStatusCode.TooManyRequests);
             }
 
             if (MatchesHttpStatus(httpException, HttpStatusCode.Unauthorized))
             {
-                return CreateErrorResponse(ResponseCode.HttpRE401, RequestExecutionErrorMessage);
+                return CreateErrorResponse(ApiErrorKind.HttpError, RequestExecutionErrorMessage, HttpStatusCode.Unauthorized);
+            }
+
+            if (httpException.StatusCode is HttpStatusCode statusCode)
+            {
+                return CreateErrorResponse(ApiErrorKind.HttpError, RequestExecutionErrorMessage, statusCode);
             }
         }
 
-        return CreateErrorResponse(ResponseCode.GeneralExceptionError, RequestExecutionErrorMessage);
+        return CreateErrorResponse(ApiErrorKind.UnexpectedError, RequestExecutionErrorMessage);
     }
 
     private static bool MatchesHttpStatus(HttpRequestException httpException, HttpStatusCode statusCode)
@@ -198,22 +207,29 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
         }
 
         string numericCode = ((int)statusCode).ToString(CultureInfo.InvariantCulture);
+
         return httpException.Message.Contains(numericCode, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static ApiResponse CreateErrorResponse(ResponseCode statusCode, string errorMessage)
+    private static ApiResponse CreateErrorResponse(
+        ApiErrorKind errorKind,
+        string errorMessage,
+        HttpStatusCode? httpStatusCode = null)
     {
         return new ApiResponse
         {
             IsSuccess = false,
-            StatusCode = statusCode,
+            HttpStatusCode = httpStatusCode,
+            ErrorKind = errorKind,
             ErrorMessage = errorMessage
         };
     }
 
     private ApiResponse MapResponse(RestResponse response)
     {
-        if (response.ContentLength > _maxResponseSizeBytes || (response.RawBytes != null && response.RawBytes.Length > _maxResponseSizeBytes) || (response.Content != null && response.Content.Length > _maxResponseSizeBytes))
+        if (response.ContentLength > _maxResponseSizeBytes ||
+            (response.RawBytes is not null && response.RawBytes.Length > _maxResponseSizeBytes) ||
+            (response.Content is not null && response.Content.Length > _maxResponseSizeBytes))
         {
             string requestUri = response.ResponseUri?.ToString() ?? "Unknown";
 
@@ -222,76 +238,79 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
                 ?? response.Content?.Length
                 ?? 0;
 
-            LogResponsePayloadTooLarge(requestUri, payloadSize);
+            _logger.LogResponsePayloadTooLarge(requestUri, payloadSize);
 
             return new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.Error,
+                HttpStatusCode = ToNullableHttpStatusCode(response.StatusCode),
+                ErrorKind = ApiErrorKind.PayloadTooLarge,
                 ErrorMessage = ResponsePayloadTooLargeErrorMessage
             };
         }
 
         if (response.IsSuccessful)
         {
-            ResponseCode rateCode = CheckRateLimit(response);
-
             return new ApiResponse
             {
                 IsSuccess = true,
                 Content = response.Content,
-                StatusCode = rateCode
+                HttpStatusCode = ToNullableHttpStatusCode(response.StatusCode),
+                ErrorKind = ApiErrorKind.None,
+                IsRateLimitWarning = IsNearRateLimit(response)
             };
         }
 
         if (response.ResponseStatus == ResponseStatus.TimedOut || response.ErrorException is TimeoutException or TimeoutRejectedException)
         {
-            LogRequestTimedOut(response.Request.Resource);
+            _logger.LogRequestTimedOut(response.Request.Resource);
 
             return new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.HTTPTimeout,
+                HttpStatusCode = ToNullableHttpStatusCode(response.StatusCode),
+                ErrorKind = ApiErrorKind.Timeout,
                 ErrorMessage = RequestTimeoutErrorMessage
             };
         }
 
         if (response.ErrorException is BrokenCircuitException)
         {
-            LogApiErrorResponse(response.StatusCode, response.ErrorMessage);
+            _logger.LogApiErrorResponse(response.StatusCode, response.ErrorMessage);
 
             return new ApiResponse
             {
                 IsSuccess = false,
-                StatusCode = ResponseCode.NoConnectionToServer,
+                HttpStatusCode = null,
+                ErrorKind = ApiErrorKind.ConnectionFailed,
                 ErrorMessage = RequestExecutionErrorMessage
             };
         }
 
-        ResponseCode errorCode = response.StatusCode switch
+        HttpStatusCode? httpStatusCode = ToNullableHttpStatusCode(response.StatusCode);
+
+        ApiErrorKind errorKind = httpStatusCode switch
         {
-            HttpStatusCode.Unauthorized => ResponseCode.HttpRE401,
-            HttpStatusCode.NotFound => ResponseCode.NotFound,
-            HttpStatusCode.TooManyRequests => ResponseCode.HttpRE429,
-            HttpStatusCode.InternalServerError => ResponseCode.InternalServerError,
-            HttpStatusCode.RequestTimeout => ResponseCode.HTTPTimeout,
-            HttpStatusCode.GatewayTimeout => ResponseCode.HTTPTimeout,
-            _ => ResponseCode.NoConnectionToServer
+            null => ApiErrorKind.ConnectionFailed,
+            HttpStatusCode.TooManyRequests => ApiErrorKind.RateLimited,
+            HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout => ApiErrorKind.Timeout,
+            _ => ApiErrorKind.HttpError
         };
 
-        LogApiErrorResponse(response.StatusCode, response.ErrorMessage);
+        _logger.LogApiErrorResponse(response.StatusCode, response.ErrorMessage);
 
         return new ApiResponse
         {
             IsSuccess = false,
-            StatusCode = errorCode,
+            HttpStatusCode = httpStatusCode,
+            ErrorKind = errorKind,
             ErrorMessage = response.ErrorMessage ?? response.StatusDescription
         };
     }
 
     private static TokenBucketRateLimiter CreateDefaultRateLimiter()
     {
-        return new(new TokenBucketRateLimiterOptions
+        TokenBucketRateLimiterOptions options = new()
         {
             TokenLimit = 30,
             TokensPerPeriod = 30,
@@ -299,7 +318,9 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
             QueueLimit = 100,
             QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
             AutoReplenishment = true
-        });
+        };
+
+        return new TokenBucketRateLimiter(options);
     }
 
     public void Dispose()
@@ -317,42 +338,5 @@ public sealed partial class RestSharpClient : IRestClient, IDisposable, IAsyncDi
             await _rateLimiter.DisposeAsync().ConfigureAwait(false);
         }
     }
-
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiRequestFailed,
-        Level = LogLevel.Error,
-        Message = "Error during synchronous API invocation: {Url}")]
-    private partial void LogSynchronousInvocationFailed(Exception exception, string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiAsyncRequestFailed,
-        Level = LogLevel.Error,
-        Message = "Error during asynchronous API invocation: {Url}")]
-    private partial void LogAsynchronousInvocationFailed(Exception exception, string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiRateLimited,
-        Level = LogLevel.Warning,
-        Message = "Outbound API rate limit exceeded or queue full for {Url}")]
-    private partial void LogRateLimitExceeded(string url);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiResponsePayloadTooLarge,
-        Level = LogLevel.Warning,
-        Message = "Response payload for {Url} exceeds allowed limit: {Bytes} bytes")]
-    private partial void LogResponsePayloadTooLarge(string url, long bytes);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiRequestTimedOut,
-        Level = LogLevel.Warning,
-        Message = "API error: local timeout at {Resource}")]
-    private partial void LogRequestTimedOut(string? resource);
-
-    [LoggerMessage(
-        EventId = LogEventIds.Api.ApiErrorResponse,
-        Level = LogLevel.Warning,
-        Message = "API error: {StatusCode} - {ErrorMessage}")]
-    private partial void LogApiErrorResponse(HttpStatusCode statusCode, string? errorMessage);
 }
 

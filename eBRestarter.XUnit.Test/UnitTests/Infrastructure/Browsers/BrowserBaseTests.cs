@@ -6,6 +6,7 @@ using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -19,23 +20,28 @@ public class BrowserBaseTests
     private sealed class TestDummyBrowser
         : AdapterBrowserBaseWrapper
     {
+        private static readonly BrowserDescriptor Descriptor = new()
+        {
+            Type = BrowserType.Firefox,
+            DisplayName = "TestBrowser",
+            IconPath = string.Empty,
+            DownloadUrl = string.Empty,
+            ExtensionInstallUrl = string.Empty,
+            ProcessName = "testbrowser",
+            RegistryKeyVersion = @"Software\Test"
+        };
+
         public TestDummyBrowser(
             IOutboundPortOsProcessControl processControl,
             IOutboundPortSystemConfigurationRepository registry,
             IOutboundPortFileSystem fileSystem,
             IBrowserProcessService processService,
             IOutboundPortOsAppPathProvider storagePaths)
-            : base(processControl, registry, fileSystem, processService, storagePaths, Substitute.For<ILogger>())
+            : base(processControl, registry, fileSystem, processService, storagePaths, Substitute.For<ILogger>(), Descriptor)
         {
         }
-        public override BrowserType Type => BrowserType.Firefox;
-        public override string DisplayName => "TestBrowser";
-        public override string IconPath => "";
-        public override string DownloadUrl => "";
-        public override string ExtensionInstallUrl => "";
-        protected override string ProcessName => "testbrowser";
-        protected override string RegistryKeyVersion => @"Software\Test";
-        protected override List<string> ExecutablePaths => [ExecutablePath];
+
+        protected override List<string> RetrieveExecutablePaths() => [ExecutablePath];
 
         public override bool IsExtensionInstalled(string? extensionId = null) => false;
 

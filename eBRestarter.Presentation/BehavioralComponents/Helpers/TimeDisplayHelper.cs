@@ -33,7 +33,10 @@ public static class TimeDisplayHelper
     /// <summary>
     /// Shows an hour of the day as a full hour, for example 03:00.
     /// </summary>
-    public static string FormatFullHour(int hour) => string.Format(CultureInfo.CurrentCulture, FullHourFormat, hour);
+    public static string FormatFullHour(int hour)
+    {
+        return string.Format(CultureInfo.CurrentCulture, FullHourFormat, hour);
+    }
 
     private static string FormatTimeSpan(TimeSpan time)
     {
@@ -41,6 +44,7 @@ public static class TimeDisplayHelper
         TimeSpan duration = TimeSpan.FromTicks(Math.Max(time.Ticks, 0));
 
         long totalHours = (long)duration.TotalHours;
+
         return string.Format(CultureInfo.InvariantCulture, DurationFormat, totalHours, duration.Minutes, duration.Seconds);
     }
 }

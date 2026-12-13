@@ -3,25 +3,32 @@ using Microsoft.Extensions.Logging;
 using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
+using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
-namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound.Chromium;
 
-public sealed class AdapterVivaldiBrowserWrapper
-    : AdapterChromiumBrowserBaseWrapper
+public sealed class AdapterVivaldiBrowserWrapper : AdapterChromiumBrowserBaseWrapper
 {
-    private const string DefaultBrowserRegistryName = "Vivaldi";
-    private const string DefaultDisplayName = "Vivaldi";
-    private const string DefaultExeFileName = "vivaldi.exe";
-    private const string DefaultExtensionId = "agchmcconfdfcenopioeilpgjngelefk";
-    private const string DefaultIconPath = "ms-appx:///Resources/Visuals/Icons/Intersection/si_vivaldi.png";
-    private const string DefaultProcessName = "vivaldi";
-    private const string DefaultProgramFilesSubPath = @"Vivaldi\Application";
-    private const string DefaultRegistryKeyVersion = @"Software\Vivaldi\BLBeacon";
-    private const string DefaultUninstallSubKey = "Vivaldi";
     private const string DisplayVersionValueName = "DisplayVersion";
     private const string MachineUninstallRegistryKeyPattern = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
     private const string Wow64UninstallRegistryKeyPattern = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
+
+    private static readonly ChromiumBrowserDescriptor Descriptor = new()
+    {
+        Type = BrowserType.Vivaldi,
+        DisplayName = "Vivaldi",
+        DownloadUrl = WebLinks.VivaldiDownloadLinkDE,
+        ExtensionInstallUrl = WebLinks.ChromeEVisitorAddOnLink,
+        IconPath = "ms-appx:///Resources/Visuals/Icons/Intersection/si_vivaldi.png",
+        ProcessName = "vivaldi",
+        ExeFileName = "vivaldi.exe",
+        ExtensionId = "agchmcconfdfcenopioeilpgjngelefk",
+        BrowserRegistryName = "Vivaldi",
+        ProgramFilesSubPath = @"Vivaldi\Application",
+        RegistryKeyVersion = @"Software\Vivaldi\BLBeacon",
+        UninstallSubKey = "Vivaldi"
+    };
 
     public AdapterVivaldiBrowserWrapper(
         IOutboundPortOsProcessControl processControlPort,
@@ -36,13 +43,11 @@ public sealed class AdapterVivaldiBrowserWrapper
             fileSystemPort,
             processService,
             storagePaths,
-            logger)
+            logger,
+            Descriptor)
     {
     }
 
-
-
-    protected override string BrowserRegistryName => DefaultBrowserRegistryName;
 
     public override string BrowserVersion
     {
@@ -71,18 +76,4 @@ public sealed class AdapterVivaldiBrowserWrapper
             return base.BrowserVersion;
         }
     }
-
-    public override string DisplayName => DefaultDisplayName;
-    public override string DownloadUrl => WebLinks.VivaldiDownloadLinkDE;
-    protected override string ExeFileName => DefaultExeFileName;
-    protected override string ExtensionId => DefaultExtensionId;
-    public override string ExtensionInstallUrl => WebLinks.ChromeEVisitorAddOnLink;
-    public override string IconPath => DefaultIconPath;
-    protected override string ProcessName => DefaultProcessName;
-    protected override string ProgramFilesSubPath => DefaultProgramFilesSubPath;
-    protected override string RegistryKeyVersion => DefaultRegistryKeyVersion;
-    protected override string UninstallSubKey => DefaultUninstallSubKey;
-
-    public override BrowserType Type => BrowserType.Vivaldi;
-
 }

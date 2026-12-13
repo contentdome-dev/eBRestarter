@@ -1,7 +1,5 @@
-using System;
-using System.IO;
-using System.Text;
 using eBRestarter.Application.Platform.Ports.Outbound;
+using System.Text;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -17,11 +15,15 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
 
-    public string CombinePaths(params string[] paths) => Path.Combine(paths);
+    public string CombinePaths(params string[] paths)
+    {
+        return Path.Combine(paths);
+    }
 
     public void CreateDirectory(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         Directory.CreateDirectory(path);
     }
 
@@ -45,7 +47,10 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
         }
     }
 
-    public bool DirectoryExists(string path) => Directory.Exists(path);
+    public bool DirectoryExists(string path)
+    {
+        return Directory.Exists(path);
+    }
 
     public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
     {
@@ -63,6 +68,7 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
         string tempPath = path + TempFileSuffix;
 
         using (FileStream stream = new(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.WriteThrough))
+
         using (StreamWriter writer = new(stream, Utf8WithoutBom))
         {
             writer.Write(content);
@@ -80,7 +86,10 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
         }
     }
 
-    public bool FileExists(string path) => File.Exists(path);
+    public bool FileExists(string path)
+    {
+        return File.Exists(path);
+    }
 
     public string[] GetDirectories(string path, string searchPattern)
     {
@@ -88,7 +97,10 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
         return Directory.GetDirectories(path, searchPattern);
     }
 
-    public string? GetDirectoryName(string path) => Path.GetDirectoryName(path);
+    public string? GetDirectoryName(string path)
+    {
+        return Path.GetDirectoryName(path);
+    }
 
     public Stream OpenRead(string path)
     {
@@ -99,12 +111,14 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
     public string[] ReadAllLines(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         return File.ReadAllLines(path);
     }
 
     public string ReadAllText(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         return File.ReadAllText(path);
     }
 
@@ -112,7 +126,7 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
     {
         string? path = Environment.GetEnvironmentVariable(variable);
 
-        if (!string.IsNullOrEmpty(path))
+        if (string.IsNullOrEmpty(path) is false)
         {
             return path;
         }
@@ -143,6 +157,7 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
     public void WriteAllText(string path, string content)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         File.WriteAllText(path, content);
     }
 }

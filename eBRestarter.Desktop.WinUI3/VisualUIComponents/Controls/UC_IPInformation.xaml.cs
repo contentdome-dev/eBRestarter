@@ -26,8 +26,8 @@ public sealed partial class UC_IPInformation : UserControl
 
     public bool AreDetailsVisible
     {
-        get => (bool)GetValue(AreDetailsVisibleProperty);
-        set => SetValue(AreDetailsVisibleProperty, value);
+        get { return (bool)GetValue(AreDetailsVisibleProperty); }
+        set { SetValue(AreDetailsVisibleProperty, value); }
     }
 
     public ViewModelGeneralOverview ViewModelGeneralOverview { get; }

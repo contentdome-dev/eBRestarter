@@ -22,7 +22,7 @@ public sealed class ToggleAppAutoStartUseCase
     {
         bool isEnabledInOs = await _autoStartRepository.IsAutoStartEnabledAsync().ConfigureAwait(false);
 
-        if (_settingsStore.Current.Settings.StartWithWindows && !isEnabledInOs)
+        if (_settingsStore.Current.Settings.StartWithWindows && isEnabledInOs is false)
         {
             // Also repairs an entry that still names a moved or older program file.
             await _autoStartRepository.EnableAutoStartAsync().ConfigureAwait(false);

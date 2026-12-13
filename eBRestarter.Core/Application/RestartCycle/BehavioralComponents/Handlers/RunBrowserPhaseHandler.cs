@@ -43,7 +43,7 @@ public sealed class RunBrowserPhaseHandler : IRunBrowserPhaseHandler
             bool isPastStartupGracePeriod = elapsedSeconds > StartupGracePeriodSeconds;
             bool isCheckIntervalTick = secondsRemaining % BrowserAliveCheckIntervalSeconds == 0;
 
-            if (request.CheckBrowserAliveRoutine && isPastStartupGracePeriod && isCheckIntervalTick && !currentBrowser.IsRunning)
+            if (request.CheckBrowserAliveRoutine && isPastStartupGracePeriod && isCheckIntervalTick && currentBrowser.IsRunning is false)
             {
                 return BrowserPhaseResult.BrowserClosed;
             }
