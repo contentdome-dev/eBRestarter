@@ -2,10 +2,10 @@ using NSubstitute;
 using Shouldly;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.Settings.UseCases;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 {
@@ -30,12 +30,12 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public async Task InitializeAndGetStateAsync_ShouldEnableInOs_WhenConfigIsTrueAndOsIsFalse()
         {
-            var config = new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } };
+            AppConfig config = new() { Settings = new GeneralSettings { StartWithWindows = true } };
             _mockConfigService.LoadConfig().Returns(config);
 
             _mockStartupManager.IsAutoStartEnabledAsync().Returns(false, true);
 
-            var result = await _sut.InitializeAndGetStateAsync();
+            bool result = await _sut.InitializeAndGetStateAsync();
 
             result.ShouldBeTrue();
 
@@ -48,7 +48,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _mockConfigService.LoadConfig().Returns(new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } });
             _mockStartupManager.IsAutoStartEnabledAsync().Returns(false);
 
-            var result = await _sut.InitializeAndGetStateAsync();
+            bool result = await _sut.InitializeAndGetStateAsync();
 
             result.ShouldBeFalse();
             await _mockStartupManager.Received(1).EnableAutoStartAsync();
@@ -74,11 +74,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         public async Task InitializeAndGetStateAsync_ShouldReturnOsState_WhenNoSyncNeeded(
             bool configState, bool osState, bool expectedResult)
         {
-            var config = new AppConfig { Settings = new GeneralSettings { StartWithWindows = configState } };
+            AppConfig config = new() { Settings = new GeneralSettings { StartWithWindows = configState } };
             _mockConfigService.LoadConfig().Returns(config);
             _mockStartupManager.IsAutoStartEnabledAsync().Returns(osState);
 
-            var result = await _sut.InitializeAndGetStateAsync();
+            bool result = await _sut.InitializeAndGetStateAsync();
 
             result.ShouldBe(expectedResult);
 
@@ -89,7 +89,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public async Task ToggleAsync_ShouldEnableInOs_AndSaveConfig_WhenTrue()
         {
-            var initialConfig = new AppConfig { Settings = new GeneralSettings { StartWithWindows = false } };
+            AppConfig initialConfig = new() { Settings = new GeneralSettings { StartWithWindows = false } };
             _mockConfigService.LoadConfig().Returns(initialConfig);
 
             AppConfig? savedConfig = null;
@@ -109,7 +109,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public async Task ToggleAsync_ShouldDisableInOs_AndSaveConfig_WhenFalse()
         {
-            var initialConfig = new AppConfig { Settings = new GeneralSettings { StartWithWindows = true } };
+            AppConfig initialConfig = new() { Settings = new GeneralSettings { StartWithWindows = true } };
             _mockConfigService.LoadConfig().Returns(initialConfig);
 
             AppConfig? savedConfig = null;

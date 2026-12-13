@@ -15,22 +15,28 @@ public static class AutoLogonDialogHelper
         string? username,
         string? domain,
         bool isPasswordlessEnabled,
-        bool isAdmin) => new(
+        bool isAdmin)
+    {
+        return new(
             Username: username ?? string.Empty,
             Domain: domain ?? string.Empty,
             OfferRestorePasswordless: !isPasswordlessEnabled && isAdmin,
             ShowAdminWarning: isPasswordlessEnabled && !isAdmin,
             CanSave: !isPasswordlessEnabled || isAdmin,
             OfferDisablePasswordless: isPasswordlessEnabled && isAdmin);
+    }
 
     /// <summary>
     /// The primary button saves the auto-logon, the secondary one switches it off, closing the dialog cancels.
     /// The input is only read for the choice that needs it.
     /// </summary>
-    public static AutoLogonDialogResult? CreateResult(DialogChoice choice, IAutoLogonDialogInput input) => choice switch
+    public static AutoLogonDialogResult? CreateResult(DialogChoice choice, IAutoLogonDialogInput input)
     {
-        DialogChoice.Primary => AutoLogonDialogResult.Save(input.GetCredentials(), input.DisablePasswordlessMode),
-        DialogChoice.Secondary => AutoLogonDialogResult.Deactivate(input.RestorePasswordlessMode),
-        _ => null
-    };
+        return choice switch
+        {
+            DialogChoice.Primary => AutoLogonDialogResult.Save(input.GetCredentials(), input.DisablePasswordlessMode),
+            DialogChoice.Secondary => AutoLogonDialogResult.Deactivate(input.RestorePasswordlessMode),
+            _ => null
+        };
+    }
 }

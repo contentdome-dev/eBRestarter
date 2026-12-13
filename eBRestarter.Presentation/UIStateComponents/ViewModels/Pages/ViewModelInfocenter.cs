@@ -4,12 +4,13 @@ using System;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -73,24 +74,38 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     }
 
     [RelayCommand]
-    private Task CopyHardwareAsync() => CopyAsync(FormatLines(
-        (InfocenterProcessorPrefixResourceKey, ProcessorText),
-        (InfocenterGraphicsPrefixResourceKey, GraphicsText),
-        (InfocenterRamPrefixResourceKey, RamText)));
+    private Task CopyHardwareAsync()
+    {
+        string text = FormatLines(
+            (InfocenterProcessorPrefixResourceKey, ProcessorText),
+            (InfocenterGraphicsPrefixResourceKey, GraphicsText),
+            (InfocenterRamPrefixResourceKey, RamText));
+        return CopyAsync(text);
+    }
 
     [RelayCommand]
-    private Task CopyWindowsAsync() => CopyAsync(FormatLines(
-        (InfocenterEditionPrefixResourceKey, OsEditionText),
-        (InfocenterVersionPrefixResourceKey, OsVersionText),
-        (InfocenterBuildPrefixResourceKey, OsBuildText),
-        (InfocenterBrowserPrefixResourceKey, BrowserText)));
+    private Task CopyWindowsAsync()
+    {
+        string text = FormatLines(
+            (InfocenterEditionPrefixResourceKey, OsEditionText),
+            (InfocenterVersionPrefixResourceKey, OsVersionText),
+            (InfocenterBuildPrefixResourceKey, OsBuildText),
+            (InfocenterBrowserPrefixResourceKey, BrowserText));
+        return CopyAsync(text);
+    }
 
-    private Task CopyAsync(string text) => _clipboardService.TrySetText(text)
-        ? Task.CompletedTask
-        : _dialogService.ShowMessageAsync(
+    private Task CopyAsync(string text)
+    {
+        if (_clipboardService.TrySetText(text))
+        {
+            return Task.CompletedTask;
+        }
+
+        return _dialogService.ShowMessageAsync(
             _localizationService.RetrieveString(ErrorTitleResourceKey),
             _localizationService.RetrieveString(CopyFailedResourceKey),
             DialogIcon.Error);
+    }
 
     [RelayCommand]
     public void OpenSupportWebsite(string? url)
@@ -107,15 +122,24 @@ public sealed partial class ViewModelInfocenter : ObservableObject
     /// <summary>
     /// One "Label: value" line per row, as pasted into a support request.
     /// </summary>
-    private string FormatLines(params (string LabelKey, string Value)[] rows) =>
-        string.Join(Environment.NewLine, rows.Select(row => $"{_localizationService.RetrieveString(row.LabelKey)} {row.Value}"));
+    private string FormatLines(params (string LabelKey, string Value)[] rows)
+    {
+        string[] lines = new string[rows.Length];
+        for (int index = 0; index < rows.Length; index++)
+        {
+            string label = _localizationService.RetrieveString(rows[index].LabelKey);
+            lines[index] = $"{label} {rows[index].Value}";
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
 
     [ExceptionBoundary(ExceptionBoundaryKind.DegradationBoundary, Justification = "Degradation boundary for hardware and OS info loading with localized error message fallbacks.")]
     private async Task LoadDataAsync()
     {
         try
         {
-            var systemInformation = await _systemInformationProvider.RetrieveAsync();
+            SystemInformationResponse systemInformation = await _systemInformationProvider.RetrieveAsync();
 
             ProcessorText = systemInformation.ProcessorName;
             GraphicsText = systemInformation.GraphicsCardName;
@@ -127,10 +151,7 @@ public sealed partial class ViewModelInfocenter : ObservableObject
         }
         catch (Exception exception)
         {
-            _logger.LogError(
-                LogEventIds.OperatingSystem.WmiQueryFailed,
-                exception,
-                "Loading hardware and operating system information failed.");
+            LogSystemInfoLoadFailed(exception);
 
             string failureMessage = _localizationService.RetrieveString(InfocenterLoadFailedResourceKey);
             BrowserText = failureMessage;
@@ -142,4 +163,10 @@ public sealed partial class ViewModelInfocenter : ObservableObject
             RamText = failureMessage;
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.OperatingSystem.WmiQueryFailed,
+        Level = LogLevel.Error,
+        Message = "Loading hardware and operating system information failed.")]
+    private partial void LogSystemInfoLoadFailed(Exception exception);
 }

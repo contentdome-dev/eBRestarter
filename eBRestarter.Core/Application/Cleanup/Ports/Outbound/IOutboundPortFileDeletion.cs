@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Cleanup.Ports.Outbound;
+namespace eBRestarter.Application.Cleanup.Ports.Outbound;
 
 public interface IOutboundPortFileDeletion
 {
@@ -11,6 +11,9 @@ public interface IOutboundPortFileDeletion
         IProgress<int> completedDirectoriesReporter,
         CancellationToken token);
 
+    /// <summary>
+    /// Deletes a single file if it exists.
+    /// </summary>
     /// <returns><see langword="false"/> if the file exists but could not be deleted.</returns>
     bool DeleteSingleFile(string filePath);
 }

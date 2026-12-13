@@ -22,7 +22,7 @@ public sealed class UIOptionsProviderMutationTests
     [Fact]
     public void GetAvailableLanguages_ShouldOfferGermanFirstAndEnglishSecond_WithTheirLocalizedNames()
     {
-        var languages = Create().GetAvailableLanguages();
+        IEnumerable<LanguageOption> languages = Create().GetAvailableLanguages();
 
         languages.ShouldBe(new[]
         {
@@ -51,7 +51,7 @@ public sealed class UIOptionsProviderMutationTests
             _localization.RetrieveString("Lang_English").Returns("[Lang_English]");
         }
 
-        var languages = Create().GetAvailableLanguages();
+        IEnumerable<LanguageOption> languages = Create().GetAvailableLanguages();
 
         languages.Select(language => language.DisplayText).ShouldBe(new[] { expectedGerman, expectedEnglish });
     }
@@ -59,7 +59,7 @@ public sealed class UIOptionsProviderMutationTests
     [Fact]
     public void GetComputerRestartOptions_ShouldOfferTheIntervalsInDays()
     {
-        var options = Create().GetComputerRestartOptions();
+        IEnumerable<ComputerRestartOption> options = Create().GetComputerRestartOptions();
 
         options.ShouldBe(new[]
         {
@@ -74,7 +74,7 @@ public sealed class UIOptionsProviderMutationTests
     [Fact]
     public void GetBrowserCacheOptions_ShouldOfferTheIntervalsInDays()
     {
-        var options = Create().GetBrowserCacheOptions();
+        IEnumerable<BrowserCacheDeleteOption> options = Create().GetBrowserCacheOptions();
 
         options.ShouldBe(new[]
         {
@@ -89,7 +89,7 @@ public sealed class UIOptionsProviderMutationTests
     [Fact]
     public void GetAvailableThemes_ShouldOfferTheLightAndTheDarkTheme()
     {
-        var themes = Create().GetAvailableThemes();
+        IEnumerable<ThemeOption> themes = Create().GetAvailableThemes();
 
         themes.ShouldBe(new[]
         {

@@ -1,23 +1,30 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.Services;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.Services;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
 
-public sealed class RestartTaskDisplayStateHandler(
-    IBrowserCleanupScheduleService cleanupScheduleService,
-    IInboundPortSettingsStore settingsStore) : IInboundPortRestartTaskDisplayStateHandler
+public sealed class RestartTaskDisplayStateHandler : IInboundPortRestartTaskDisplayStateHandler
 {
     private const int SecondsPerHour = 3600;
 
-    private readonly IBrowserCleanupScheduleService _cleanupScheduleService = cleanupScheduleService;
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
+    private readonly IBrowserCleanupScheduleService _cleanupScheduleService;
+    private readonly IInboundPortSettingsStore _settingsStore;
+
+    public RestartTaskDisplayStateHandler(
+        IBrowserCleanupScheduleService cleanupScheduleService,
+        IInboundPortSettingsStore settingsStore)
+    {
+        _cleanupScheduleService = cleanupScheduleService;
+        _settingsStore = settingsStore;
+    }
 
     public RestartTaskDisplayState RetrieveCurrentState()
     {
-        var config = _settingsStore.Current;
-        var browser = config.Browser;
+        AppConfig config = _settingsStore.Current;
+        BrowserSettings browser = config.Browser;
 
         int intervalDays = browser.DeleteBrowserCacheIntervalDays;
         bool isCleanupActive = browser.IsCleanupEnabled;

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
 
@@ -12,14 +12,14 @@ public sealed class TaskExtensionsMutationTests
     [Fact]
     public void Forget_ShouldLogTheFaultOnTheCompletingThread_WhenAPendingTaskFaults()
     {
-        var logger = new ThreadRecordingLogger();
-        var completion = new TaskCompletionSource();
+        ThreadRecordingLogger logger = new();
+        TaskCompletionSource completion = new();
         completion.Task.Forget(logger, "Context");
 
         completion.SetException(new InvalidOperationException("Faulted"));
 
         // The continuation runs synchronously, so the fault is logged before SetException returns.
-        var entry = logger.Entries.ShouldHaveSingleItem();
+        ThreadRecordingLogger.Entry entry = logger.Entries.ShouldHaveSingleItem();
         entry.ThreadId.ShouldBe(Environment.CurrentManagedThreadId);
         entry.Level.ShouldBe(LogLevel.Error);
         entry.EventId.ShouldBe(LogEventIds.RestarterCycle.FireAndForgetTaskFaulted);
@@ -28,8 +28,8 @@ public sealed class TaskExtensionsMutationTests
     [Fact]
     public void Forget_ShouldLogNothing_WhenAPendingTaskCompletes()
     {
-        var logger = new ThreadRecordingLogger();
-        var completion = new TaskCompletionSource();
+        ThreadRecordingLogger logger = new();
+        TaskCompletionSource completion = new();
         completion.Task.Forget(logger, "Context");
 
         completion.SetResult();
@@ -40,7 +40,7 @@ public sealed class TaskExtensionsMutationTests
     [Fact]
     public void Forget_ShouldLogNothing_WhenACompletedTaskWasCanceled()
     {
-        var logger = new ThreadRecordingLogger();
+        ThreadRecordingLogger logger = new();
 
         Task.FromCanceled(new CancellationToken(canceled: true)).Forget(logger, "Context");
 

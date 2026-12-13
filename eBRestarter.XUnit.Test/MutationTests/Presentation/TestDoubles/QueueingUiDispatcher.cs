@@ -28,7 +28,7 @@ internal sealed class QueueingUiDispatcher : IUiDispatcher
 
     public IUiTimer CreateTimer(TimeSpan interval)
     {
-        var timer = new ImmediateUiDispatcher.ManualTimer(interval);
+        ImmediateUiDispatcher.ManualTimer timer = new(interval);
         Timers.Add(timer);
         return timer;
     }
@@ -43,7 +43,7 @@ internal sealed class QueueingUiDispatcher : IUiDispatcher
                 throw new TimeoutException($"Only {index} of {count} expected UI actions were enqueued.");
             }
 
-            _pending.TryDequeue(out var action);
+            _pending.TryDequeue(out Action? action);
             action!();
         }
     }
@@ -66,7 +66,7 @@ internal sealed class QueueingUiDispatcher : IUiDispatcher
 
         while (_enqueued.Wait(0))
         {
-            _pending.TryDequeue(out var action);
+            _pending.TryDequeue(out Action? action);
             action!();
             count++;
         }

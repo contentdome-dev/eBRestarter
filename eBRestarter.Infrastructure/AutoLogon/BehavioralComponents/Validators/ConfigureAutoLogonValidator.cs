@@ -1,9 +1,9 @@
-﻿using FluentValidation;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using FluentValidation;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Validators;
 
-public sealed class ConfigureAutoLogonValidator : AbstractValidator<ConfigureAutoLogonRequest>
+public sealed partial class ConfigureAutoLogonValidator : AbstractValidator<ConfigureAutoLogonRequest>
 {
 
     private const string PasswordRequiredErrorMessage = "Password is required when activating AutoLogon.";

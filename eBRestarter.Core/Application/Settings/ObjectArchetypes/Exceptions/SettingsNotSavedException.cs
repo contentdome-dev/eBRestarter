@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
+namespace eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
 
 /// <summary>
 /// A settings change applies to the running application, but the configuration file could not be written.
@@ -8,18 +8,15 @@ namespace eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
 /// </remarks>
 public sealed class SettingsNotSavedException : Exception
 {
-    public SettingsNotSavedException()
-        : base("The settings change applies, but the configuration file could not be written.")
+    public SettingsNotSavedException() : base("The settings change applies, but the configuration file could not be written.")
     {
     }
 
-    public SettingsNotSavedException(string message)
-        : base(message)
+    public SettingsNotSavedException(string message) : base(message)
     {
     }
 
-    public SettingsNotSavedException(string message, Exception innerException)
-        : base(message, innerException)
+    public SettingsNotSavedException(string message, Exception innerException) : base(message, innerException)
     {
     }
 }

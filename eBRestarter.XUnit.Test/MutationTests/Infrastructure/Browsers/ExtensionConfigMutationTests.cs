@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
@@ -10,7 +10,7 @@ public sealed class ExtensionConfigMutationTests
     [Fact]
     public void Constructor_ShouldDefaultToGermanTheSurfbarAndThreeMinutes()
     {
-        var config = new ExtensionConfig();
+        ExtensionConfig config = new();
 
         config.LANGUAGE.ShouldBe("DE");
         config.ZIEL_URL.ShouldBe(EVisitorLinks.SurfbarBaseUrl);

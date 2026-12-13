@@ -7,16 +7,16 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using SkiaSharp;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Pages;
 
@@ -62,7 +62,13 @@ public sealed class ViewModelGeneralOverviewMutationTests
             _account.Credentials.Returns((ApiCredentials?)null);
         }
 
-        (_store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Settings = isConnected ? Connected : new GeneralSettings() });
+        GeneralSettings settings = new();
+        if (isConnected)
+        {
+            settings = Connected;
+        }
+
+        (_store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Settings = settings });
 
         return new ViewModelGeneralOverview(
             _account,
@@ -76,7 +82,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
 
     private async Task<ViewModelGeneralOverview> CreateLoadedAsync(bool isConnected = true)
     {
-        var sut = Create(isConnected);
+        ViewModelGeneralOverview sut = Create(isConnected);
         await _dispatcher.RunNextAsync();
         return sut;
     }
@@ -86,7 +92,10 @@ public sealed class ViewModelGeneralOverviewMutationTests
 
     private static List<ObservableValue> ChartValues(ViewModelGeneralOverview sut) => [.. Column(sut).Values!];
 
-    private static double[] ChartNumbers(ViewModelGeneralOverview sut) => [.. ChartValues(sut).Select(value => value.Value ?? double.NaN)];
+    private static double[] ChartNumbers(ViewModelGeneralOverview sut)
+    {
+        return [.. ChartValues(sut).Select(value => value.Value ?? double.NaN)];
+    }
 
     private static Axis XAxis(ViewModelGeneralOverview sut, int view)
     {
@@ -99,9 +108,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void Constructor_ShouldPrepareAnEmptyHourlyChart()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
-        var column = Column(sut);
+        ColumnSeries<ObservableValue> column = Column(sut);
         column.Name.ShouldBe("Chart_SeriesEarnings {0}");
         column.Rx.ShouldBe(5);
         column.Ry.ShouldBe(5);
@@ -114,9 +123,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void Constructor_ShouldConfigureThePointsAxis()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
-        var axis = sut.YAxes.ShouldHaveSingleItem().ShouldBeOfType<Axis>();
+        Axis axis = sut.YAxes.ShouldHaveSingleItem().ShouldBeOfType<Axis>();
         axis.Name.ShouldBe("Chart_YAxisPoints {0}");
         axis.NameTextSize.ShouldBe(12);
         axis.TextSize.ShouldBe(12);
@@ -132,9 +141,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(MonthView, "Chart_XAxisMonth {0}")]
     public void Constructor_ShouldLabelEveryColumnOfEveryXAxis(int view, string expectedName)
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
-        var axis = XAxis(sut, view);
+        Axis axis = XAxis(sut, view);
 
         axis.Name.ShouldBe(expectedName);
         axis.ForceStepToMin.ShouldBeTrue();
@@ -146,7 +155,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void Constructor_ShouldUseTheTranslatedMonthAndDayLabels()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         XAxis(sut, MonthView).Labels.ShouldBe(MonthLabels.Split(','));
         XAxis(sut, DayView).Labels.ShouldBe(Enumerable.Range(1, 31).Select(day => day.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -156,10 +165,10 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void Constructor_ShouldFallBackToTheMonthNamesOfTheCulture_WithoutTranslatedMonths()
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
         _localization.RetrieveString("Chart_MonthsShort").Returns(string.Empty);
 
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         XAxis(sut, MonthView).Labels.ShouldBe(new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" });
     }
@@ -167,9 +176,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Loading_ShouldShowTheConnectionTheSumsAndTheHourlyEarnings()
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
 
         sut.IpAddress.ShouldBe("203.0.113.7");
         sut.Host.ShouldBe("host.example");
@@ -185,11 +194,11 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Loading_ShouldNotShowTheEarnings_BeforeTheUiThreadTakesThemOver()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
         await _dispatcher.WaitForPendingAsync();
 
         sut.SelectedPivotIndex = DayView;
-        var chartBeforeTakeOver = ChartNumbers(sut);
+        double[] chartBeforeTakeOver = ChartNumbers(sut);
         _dispatcher.RunPending();
 
         chartBeforeTakeOver.ShouldBe(new double[24]);
@@ -204,10 +213,10 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(23, 30, 0, "00:05")]
     public async Task Loading_ShouldShowTheNextReloadAtMinuteFive(int hour, int minute, int second, string expected)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, hour, minute, second, TimeSpan.Zero));
 
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
 
         sut.ClockNextEarningsRefresh.ShouldBe($"General_NextRefresh {expected}");
     }
@@ -218,7 +227,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
         _account.RetrieveEarningsAsync().Returns((EarningsData?)null);
         _account.RetrieveIpInfoAsync().Returns((IpInfoData?)null);
 
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
 
         sut.IpAddress.ShouldBe("-");
         sut.CountryName.ShouldBe("-");
@@ -230,7 +239,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Loading_ShouldAnnounceNoRefresh_WhenTheApiIsNotConfigured()
     {
-        var sut = await CreateLoadedAsync(isConnected: false);
+        ViewModelGeneralOverview sut = await CreateLoadedAsync(isConnected: false);
 
         sut.ClockNextEarningsRefresh.ShouldBeEmpty();
         sut.ChartTitle.ShouldBe("API_isNotEnabled {0}");
@@ -243,8 +252,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(3, "Chart_TitleOverview {0}")]
     public void ChartTitle_ShouldNameThePeriodOfTheSelectedView(int view, string expectedTitle)
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create();
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelGeneralOverview sut = Create();
 
         sut.SelectedPivotIndex = view;
 
@@ -258,8 +267,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(false, false, "API_isNotEnabled {0}")]
     public void ChartTitle_ShouldDependOnTheApiAndTheDemoMode(bool isConnected, bool useDemoData, string expectedTitle)
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create(isConnected);
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelGeneralOverview sut = Create(isConnected);
 
         sut.UseScreenshotFakeData = useDemoData;
 
@@ -269,8 +278,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task SelectingTheDailyView_ShouldAddTheMissingColumnsAndShowTheDailyEarnings()
     {
-        var sut = await CreateLoadedAsync();
-        var changes = new List<NotifyCollectionChangedAction>();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
+        List<NotifyCollectionChangedAction> changes = new();
         ((INotifyCollectionChanged)Column(sut).Values!).CollectionChanged += (_, eventArgs) => changes.Add(eventArgs.Action);
 
         sut.SelectedPivotIndex = DayView;
@@ -283,7 +292,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task SelectingTheYearlyView_ShouldRemoveTheSurplusColumnsAndShowTheMonthlyEarnings()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
 
         sut.SelectedPivotIndex = MonthView;
 
@@ -293,8 +302,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task SelectingAnUnknownView_ShouldKeepTheLastAxesAndEmptyTheChart()
     {
-        var sut = await CreateLoadedAsync();
-        var monthAxis = XAxis(sut, MonthView);
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
+        Axis monthAxis = XAxis(sut, MonthView);
 
         sut.SelectedPivotIndex = 3;
 
@@ -305,9 +314,9 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Reloading_ShouldNotTouchColumnsWhoseValueStaysTheSame()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         int changedColumns = 0;
-        foreach (var value in ChartValues(sut))
+        foreach (ObservableValue value in ChartValues(sut))
         {
             value.PropertyChanged += (_, _) => changedColumns++;
         }
@@ -326,11 +335,11 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(0.0002, 0.0002)]
     public async Task Loading_ShouldIgnoreChangesOfAtMostTheChartPrecision(double earnings, double expectedValue)
     {
-        var hourly = new double[24];
+        double[] hourly = new double[24];
         hourly[0] = earnings;
         _account.RetrieveEarningsAsync().Returns(Earnings with { HourlyEarnings = hourly });
 
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
 
         ChartNumbers(sut)[0].ShouldBe(expectedValue);
     }
@@ -341,13 +350,13 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [InlineData(MonthView, 12, 500_000, 650_000)]
     public async Task DemoData_ShouldFillEveryColumnWithPlausibleValues(int view, int expectedColumns, double minimum, double maximum)
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         sut.UseScreenshotFakeData = true;
         sut.SelectedPivotIndex = view == HourView ? DayView : HourView;
 
         sut.SelectedPivotIndex = view;
 
-        var values = ChartNumbers(sut);
+        double[] values = ChartNumbers(sut);
         values.Length.ShouldBe(expectedColumns);
         values.ShouldAllBe(value => value >= minimum && value <= maximum);
     }
@@ -355,8 +364,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task DemoData_ShouldShowDemoSumsAndDemoColumns_InsteadOfTheApiData()
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create();
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelGeneralOverview sut = Create();
         sut.UseScreenshotFakeData = true;
 
         await _dispatcher.RunNextAsync();
@@ -370,8 +379,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task RemovingTheCredentials_ShouldResetTheOverview()
     {
-        var sut = await CreateLoadedAsync();
-        var changedProperties = new List<string?>();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         _store.Update(config => config with { Settings = config.Settings.WithoutApiCredentials() });
@@ -393,7 +402,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task RemovingTheCredentials_ShouldKeepShowingTheDemoData()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         sut.UseScreenshotFakeData = true;
 
         _store.Update(config => config with { Settings = config.Settings.WithoutApiCredentials() });
@@ -405,8 +414,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task AddingCredentials_ShouldLoadTheOverview()
     {
-        var sut = await CreateLoadedAsync(isConnected: false);
-        var changedProperties = new List<string?>();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync(isConnected: false);
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         _store.Update(config => config with { Settings = Connected });
@@ -420,8 +429,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task UnrelatedSettingsChange_ShouldNeitherReloadNorRetitleTheOverview()
     {
-        var sut = await CreateLoadedAsync();
-        var changedProperties = new List<string?>();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         _store.Update(config => config with { Settings = config.Settings with { Theme = "Dark" } });
@@ -434,7 +443,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task OtherCredentials_ShouldReplaceThePointsOfThePreviousAccount()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         _account.RetrieveEarningsAsync().Returns(new EarningsData(new double[24], new double[31], new double[12], 0, 0, 0));
 
         _store.Update(config => config with { Settings = config.Settings.WithApiCredentials("OtherUser", "other-secret") });
@@ -450,7 +459,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task FailedRetrieval_ShouldKeepTheLastPointsAndSayThatTheRetrievalFailed()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         string daySum = sut.EarningsThisDaySum;
         _account.RetrieveEarningsAsync().Returns((EarningsData?)null);
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 11, 5, 0, TimeSpan.Zero));
@@ -470,8 +479,8 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task LoadedData_ShouldRefreshTheChartTitle()
     {
-        var sut = Create();
-        var changedProperties = new List<string?>();
+        ViewModelGeneralOverview sut = Create();
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         await _dispatcher.RunNextAsync();
@@ -482,7 +491,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Tick_ShouldReloadTheEarnings_FiveMinutesAfterTheFullHour()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 10, 11, 5, 0, TimeSpan.Zero));
 
         Timer.Fire();
@@ -495,7 +504,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Tick_ShouldEmptyTheChartBeforeReloading_AtMidnight()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 11, 0, 5, 0, TimeSpan.Zero));
 
         Timer.Fire();
@@ -542,7 +551,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public async Task Tick_ShouldEmptyTheChartBeforeReloading_WhenTheFirstRefreshOfANewDayComesLate()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelGeneralOverview sut = await CreateLoadedAsync();
         _time.SetUtcNow(new DateTimeOffset(2026, 3, 11, 8, 0, 0, TimeSpan.Zero));
 
         Timer.Fire();
@@ -555,7 +564,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void Dispose_ShouldStopTheTimer()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         sut.Dispose();
 
@@ -565,20 +574,20 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void ApplyChartPalette_ShouldColorTheColumnsTheSeparatorsAndEveryAxis()
     {
-        var sut = Create();
-        var palette = new ChartPalette(SeriesColor: 0xFF112233, LabelColor: 0xFF445566, SeparatorColor: 0xFF778899);
+        ViewModelGeneralOverview sut = Create();
+        ChartPalette palette = new(SeriesColor: 0xFF112233, LabelColor: 0xFF445566, SeparatorColor: 0xFF778899);
 
         sut.ApplyChartPalette(palette);
 
         ColorOf(Column(sut).Fill).ShouldBe(new SKColor(0xFF112233));
-        var yAxis = sut.YAxes.ShouldHaveSingleItem().ShouldBeOfType<Axis>();
+        Axis yAxis = sut.YAxes.ShouldHaveSingleItem().ShouldBeOfType<Axis>();
         ColorOf(yAxis.SeparatorsPaint).ShouldBe(new SKColor(0xFF778899));
         yAxis.SeparatorsPaint.ShouldBeOfType<SolidColorPaint>().StrokeThickness.ShouldBe(1);
         ColorOf(yAxis.LabelsPaint).ShouldBe(new SKColor(0xFF445566));
         ColorOf(yAxis.NamePaint).ShouldBe(new SKColor(0xFF445566));
         foreach (int view in new[] { HourView, DayView, MonthView })
         {
-            var xAxis = XAxis(sut, view);
+            Axis xAxis = XAxis(sut, view);
             ColorOf(xAxis.LabelsPaint).ShouldBe(new SKColor(0xFF445566));
             ColorOf(xAxis.NamePaint).ShouldBe(new SKColor(0xFF445566));
         }
@@ -587,11 +596,11 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void FitXAxisLabels_ShouldMeasureTheLongestMonthLabel()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         sut.FitXAxisLabels(chartWidth: 350);
 
-        var axis = XAxis(sut, MonthView);
+        Axis axis = XAxis(sut, MonthView);
         axis.ForceStepToMin.ShouldBeTrue();
         axis.TextSize.ShouldBe(18 / (3 * 0.55), tolerance: 0.000001);
     }
@@ -599,12 +608,12 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void FitXAxisLabels_ShouldStillLabelEveryColumn_WhenTheLabelsFitExactlyInTheMinimumSize()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         // (422 - 110) / 24 columns = 13; (13 - 2) / (2 characters * 0.55) = exactly 10, the minimum text size.
         sut.FitXAxisLabels(chartWidth: 422);
 
-        var axis = XAxis(sut, HourView);
+        Axis axis = XAxis(sut, HourView);
         axis.ForceStepToMin.ShouldBeTrue();
         axis.TextSize.ShouldBe(10);
     }
@@ -612,7 +621,7 @@ public sealed class ViewModelGeneralOverviewMutationTests
     [Fact]
     public void GoToApiLogin_ShouldOpenTheApiTabOfTheOptions()
     {
-        var sut = Create();
+        ViewModelGeneralOverview sut = Create();
 
         sut.GoToAPILoginCommand.Execute(null);
 

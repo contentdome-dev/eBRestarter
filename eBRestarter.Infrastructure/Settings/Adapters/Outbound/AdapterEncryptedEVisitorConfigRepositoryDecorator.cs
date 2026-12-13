@@ -1,33 +1,40 @@
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
 /// <summary>
 /// Decorator that keeps the API key encrypted on disk while the rest of the application only sees plain text.
 /// </summary>
-public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
-    IOutboundPortEVisitorConfigRepository inner,
-    IOutboundPortEncryption encryption,
-    ILogger<AdapterEncryptedEVisitorConfigRepositoryDecorator> logger)
+public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator
     : IOutboundPortEVisitorConfigRepository
 {
     private const string SaveAbortedExceptionMessage = "The configuration was not saved because the API key could not be encrypted.";
 
-    private readonly IOutboundPortEncryption _encryption = encryption;
-    private readonly IOutboundPortEVisitorConfigRepository _inner = inner;
-    private readonly ILogger<AdapterEncryptedEVisitorConfigRepositoryDecorator> _logger = logger;
+    private readonly IOutboundPortEncryption _encryption;
+    private readonly IOutboundPortEVisitorConfigRepository _inner;
+    private readonly ILogger<AdapterEncryptedEVisitorConfigRepositoryDecorator> _logger;
 
     // A stored key that could not be decrypted (another Windows user, a copied profile). It is written back unchanged
     // until the credentials are replaced or removed, so that saving an unrelated setting does not destroy it.
     private string? _undecryptableKey;
 
+    public AdapterEncryptedEVisitorConfigRepositoryDecorator(
+        IOutboundPortEVisitorConfigRepository inner,
+        IOutboundPortEncryption encryption,
+        ILogger<AdapterEncryptedEVisitorConfigRepositoryDecorator> logger)
+    {
+        _inner = inner;
+        _encryption = encryption;
+        _logger = logger;
+    }
+
     public AppConfig LoadConfig()
     {
-        var config = _inner.LoadConfig();
+        AppConfig config = _inner.LoadConfig();
 
         _undecryptableKey = null;
 
@@ -58,7 +65,7 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
             _undecryptableKey = config.Settings.ApiKey;
         }
 
-        return config with { Settings = config.Settings with { ApiKey = plainKey } };
+        return WithApiKey(config, plainKey);
     }
 
     public void SaveConfig(AppConfig config)
@@ -70,7 +77,7 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
             // Without a user name the credentials were removed; otherwise the key only could not be read.
             if (_undecryptableKey is not null && !string.IsNullOrEmpty(config.Settings.ApiUsername))
             {
-                _inner.SaveConfig(config with { Settings = config.Settings with { ApiKey = _undecryptableKey } });
+                _inner.SaveConfig(WithApiKey(config, _undecryptableKey));
                 return;
             }
 
@@ -95,8 +102,21 @@ public sealed partial class AdapterEncryptedEVisitorConfigRepositoryDecorator(
             throw new InvalidOperationException(SaveAbortedExceptionMessage);
         }
 
-        _inner.SaveConfig(config with { Settings = config.Settings with { ApiKey = cipherText } });
+        _inner.SaveConfig(WithApiKey(config, cipherText));
         _undecryptableKey = null;
+    }
+
+    private static AppConfig WithApiKey(AppConfig config, string apiKey)
+    {
+        GeneralSettings updatedSettings = config.Settings with
+        {
+            ApiKey = apiKey
+        };
+
+        return config with
+        {
+            Settings = updatedSettings
+        };
     }
 
     [LoggerMessage(EventId = LogEventIds.Configuration.ApiKeyNotDecryptable, Level = LogLevel.Warning,

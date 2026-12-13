@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Update;
 
@@ -9,7 +9,7 @@ public sealed class UpdateInfoMutationTests
     [Fact]
     public void Constructor_ShouldDescribeNoAvailableUpdate()
     {
-        var info = new UpdateInfo();
+        UpdateInfo info = new();
 
         info.IsUpdateAvailable.ShouldBeFalse();
         info.CheckFailed.ShouldBeFalse();

@@ -1,21 +1,22 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.ComputerRestart.UseCases;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.ComputerRestart.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.Settings.UseCases;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -69,7 +70,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
             new ConfigureAutoLogonUseCase(
                 _autoLogon,
                 _credentials,
-                Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>(),
+                NullLogger<ConfigureAutoLogonUseCase>.Instance,
                 _systemInfo,
                 _validator),
             _dialogService,
@@ -93,7 +94,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void Constructor_ShouldSelectTheStoredOptions()
     {
-        var sut = Create(new AppConfig
+        ViewModelOptionsGeneral sut = Create(new AppConfig
         {
             Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 7, RestartClockTime = 4 },
             Settings = new GeneralSettings { Language = 1 },
@@ -109,7 +110,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _options.GetAvailableThemes().Returns(new List<ThemeOption> { new("Light", AppTheme.Light) });
 
-        var sut = Create(new AppConfig
+        ViewModelOptionsGeneral sut = Create(new AppConfig
         {
             Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 5 },
             Settings = new GeneralSettings { Language = 7, Theme = "Dark" },
@@ -132,9 +133,9 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void Constructor_ShouldShowTheScheduledRestart()
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
-        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+        ViewModelOptionsGeneral sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
 
         sut.IsRestartSliderVisible.ShouldBeTrue();
         sut.RestartStatusText.ShouldBe("Restart on 03/13/2026 at 04");
@@ -143,7 +144,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void Constructor_ShouldShowThatNoRestartIsScheduled()
     {
-        var sut = Create(WithRestart(0, 4, null));
+        ViewModelOptionsGeneral sut = Create(WithRestart(0, 4, null));
 
         sut.IsRestartSliderVisible.ShouldBeFalse();
         sut.RestartStatusText.ShouldBe("Options_RestartStatus_None");
@@ -154,7 +155,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(true);
 
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         sut.StartWithWindows.ShouldBeTrue();
         _autoStart.DidNotReceive().EnableAutoStartAsync();
@@ -165,7 +166,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void SelectingATheme_ShouldWork_WhileTheAutostartStateIsStillLoading()
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(new TaskCompletionSource<bool>().Task);
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
 
         sut.SelectedThemeOption = sut.ThemeList.Single(option => option.Theme == AppTheme.Light);
 
@@ -179,7 +180,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void ToggleStartWithWindows_ShouldChangeTheAutostart(bool enable)
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(!enable);
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
 
         sut.StartWithWindows = enable;
 
@@ -191,8 +192,8 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void ChangingTheRestartHour_ShouldRescheduleTheRestart()
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelOptionsGeneral sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
 
         sut.ComputerRestartClockTime = 5;
 
@@ -206,7 +207,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [InlineData(0, 1)]
     public void ChangingTheRestartHour_ShouldClampItAndSaveItOnce(int requestedHour, int expectedHour)
     {
-        var sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
+        ViewModelOptionsGeneral sut = Create(WithRestart(3, 4, new DateTime(2026, 3, 13, 4, 0, 0)));
 
         sut.ComputerRestartClockTime = requestedHour;
 
@@ -218,8 +219,8 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void SelectingARestartInterval_ShouldScheduleTheRestartAndShowIt()
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create(WithRestart(0, 4, null));
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelOptionsGeneral sut = Create(WithRestart(0, 4, null));
 
         sut.SelectedComputerRestartOption = sut.ComputerRestartList.Single(option => option.Days == 3);
 
@@ -231,9 +232,9 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void SelectingARestartInterval_ShouldShowTheScheduleBeforeTheSettingsNotificationArrives()
     {
-        using var culture = CultureScope.Invariant();
-        var dispatcher = new QueueingUiDispatcher();
-        var sut = Create(WithRestart(0, 4, null), dispatcher);
+        using CultureScope culture = CultureScope.Invariant();
+        QueueingUiDispatcher dispatcher = new();
+        ViewModelOptionsGeneral sut = Create(WithRestart(0, 4, null), dispatcher);
 
         sut.SelectedComputerRestartOption = sut.ComputerRestartList.Single(option => option.Days == 3);
 
@@ -243,8 +244,8 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void ScheduleChangedElsewhere_ShouldUpdateTheRestartStatus()
     {
-        using var culture = CultureScope.Invariant();
-        var sut = Create(WithRestart(0, 4, null));
+        using CultureScope culture = CultureScope.Invariant();
+        ViewModelOptionsGeneral sut = Create(WithRestart(0, 4, null));
 
         _store.Update(config => config with { Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 1, RestartClockTime = 6, NextRestartDate = new DateTime(2026, 3, 11, 6, 0, 0) } });
 
@@ -255,7 +256,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void ScheduleChangedElsewhere_ShouldBeIgnored_AfterDispose()
     {
-        var sut = Create(WithRestart(0, 4, null));
+        ViewModelOptionsGeneral sut = Create(WithRestart(0, 4, null));
         sut.Dispose();
 
         _store.Update(config => config with { Computer = new ComputerRestartSettings { ComputerRestartIntervalDays = 1, RestartClockTime = 6, NextRestartDate = new DateTime(2026, 3, 11, 6, 0, 0) } });
@@ -266,7 +267,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void SelectingTheLightTheme_ShouldStoreTheLightTheme()
     {
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
 
         sut.SelectedThemeOption = sut.ThemeList.Single(option => option.Theme == AppTheme.Light);
 
@@ -279,7 +280,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void SelectingALanguage_ShouldStoreItForTheNextStartAndOfferARestart(int index)
     {
         _languageHandler.CurrentLanguageCode.Returns(index == 0 ? "en-US" : "de-DE");
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 - index } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 - index } });
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == index);
 
@@ -291,7 +292,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void SelectingALanguage_ShouldNotOfferARestart_WhenTheLanguageCannotBeSaved()
     {
         _languageHandler.CurrentLanguageCode.Returns("de-DE");
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 0 } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 0 } });
         _repository.FailSaves = true;
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
@@ -304,7 +305,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     [Fact]
     public void SelectingTheCurrentLanguage_ShouldOnlyStoreIt()
     {
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { Language = 1 } });
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 0);
 
@@ -318,7 +319,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void SelectingALanguage_ShouldRestartTheApp_OnlyWhenTheUserAgrees(bool restartNow, int expectedRestarts)
     {
         _dialogService.ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>()).Returns(restartNow);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
 
@@ -332,7 +333,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _dialogService.ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>()).Returns(true);
         _appRestarter.TryRestart().Returns(restarted);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         sut.SelectedLanguageOption = sut.LanguageList.Single(option => option.Index == 1);
 
@@ -343,7 +344,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public async Task ConfigureAutoLogon_ShouldDoNothing_WhenTheDialogIsCanceled()
     {
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns((AutoLogonDialogResult?)null);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -355,7 +356,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public async Task ConfigureAutoLogon_ShouldConfirmADeactivation()
     {
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -369,7 +370,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
         _credentials.ValidateCredentials("Surf", "PC", "secret").Returns(true);
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "secret")));
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -382,7 +383,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "wrong")));
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -397,7 +398,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
             .Returns(_ => throw new DomainControllerUnreachableException("The domain controller cannot be reached."));
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "DOMAIN", "secret")));
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -410,7 +411,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
         _autoLogon.IsPasswordlessAuthEnabled().Returns(true);
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(AutoLogonDialogResult.Save(new AutoLogonCredentials("Surf", "PC", "secret")));
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -423,7 +424,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _autoLogon.When(repository => repository.DisableAutoLogon()).Do(_ => throw new UnauthorizedAccessException());
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -435,7 +436,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     {
         _systemInfo.IsUserAdministrator().Returns(false);
         _dialogService.ShowAutoLogonDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(AutoLogonDialogResult.Deactivate());
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         await sut.ConfigureAutoLogonCommand.ExecuteAsync(null);
 
@@ -446,7 +447,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void ToggleStartWithWindows_ShouldShowOff_WhenTheTaskManagerKeepsTheAutostartOff()
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(false);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         sut.StartWithWindows = true;
 
@@ -463,7 +464,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
         _autoStart.IsAutoStartEnabledAsync().Returns(!enable);
         _autoStart.EnableAutoStartAsync().Returns(Task.FromException(new InvalidOperationException("denied")));
         _autoStart.DisableAutoStartAsync().Returns(Task.FromException(new InvalidOperationException("denied")));
-        var sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
+        ViewModelOptionsGeneral sut = Create(new AppConfig { Settings = new GeneralSettings { StartWithWindows = !enable } });
 
         sut.StartWithWindows = enable;
 
@@ -475,7 +476,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void ToggleStartWithWindows_ShouldKeepTheSwitch_AndLeaveTheMessageToTheSettingsStore_WhenTheSettingIsNotSaved()
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(false);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
         _repository.FailSaves = true;
 
         sut.StartWithWindows = true;
@@ -488,7 +489,7 @@ public sealed class ViewModelOptionsGeneralMutationTests
     public void ToggleStartWithWindows_ShouldShowNoMessage_WhenWindowsStartsTheAppAsChosen()
     {
         _autoStart.IsAutoStartEnabledAsync().Returns(false, true);
-        var sut = Create();
+        ViewModelOptionsGeneral sut = Create();
 
         sut.StartWithWindows = true;
 

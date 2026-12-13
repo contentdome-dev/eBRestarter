@@ -1,5 +1,3 @@
-using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
-
 namespace eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 
 public sealed class ApiRequest

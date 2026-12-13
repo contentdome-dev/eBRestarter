@@ -1,33 +1,40 @@
-﻿using System;
-using System.Threading.Tasks;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
-namespace eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
+namespace eBRestarter.Application.SystemInfo.BehavioralComponents.Providers;
 
-public sealed class SystemInformationProvider(
-    IOutboundPortHardwareInfoProvider hardwareInfoProvider,
-    IOutboundPortOsEditionProvider osEditionProvider,
-    IOutboundPortSystemInfoProvider systemInfoProvider) : IInboundPortSystemInformationProvider
+public sealed class SystemInformationProvider : IInboundPortSystemInformationProvider
 {
-    private readonly IOutboundPortHardwareInfoProvider _hardwareInfoProvider = hardwareInfoProvider;
-    private readonly IOutboundPortOsEditionProvider _osEditionProvider = osEditionProvider;
-    private readonly IOutboundPortSystemInfoProvider _systemInfoProvider = systemInfoProvider;
+    private readonly IOutboundPortHardwareInfoProvider _hardwareInfoProvider;
+    private readonly IOutboundPortOsEditionProvider _osEditionProvider;
+    private readonly IOutboundPortSystemInfoProvider _systemInfoProvider;
+
+    public SystemInformationProvider(
+        IOutboundPortHardwareInfoProvider hardwareInfoProvider,
+        IOutboundPortOsEditionProvider osEditionProvider,
+        IOutboundPortSystemInfoProvider systemInfoProvider)
+    {
+        _hardwareInfoProvider = hardwareInfoProvider;
+        _osEditionProvider = osEditionProvider;
+        _systemInfoProvider = systemInfoProvider;
+    }
 
     public async Task<SystemInformationResponse> RetrieveAsync()
     {
-        var hardwareTask = _hardwareInfoProvider.RetrieveHardwareInfoAsync();
-        var editionTask = _osEditionProvider.RetrieveOsEditionAsync();
+        Task<HardwareInfo> hardwareTask = _hardwareInfoProvider.RetrieveHardwareInfoAsync();
+
+        Task<string> editionTask = _osEditionProvider.RetrieveOsEditionAsync();
 
         await Task.WhenAll(hardwareTask, editionTask).ConfigureAwait(false);
 
-        var hardware = await hardwareTask.ConfigureAwait(false);
-        var edition = await editionTask.ConfigureAwait(false);
+        HardwareInfo hardware = await hardwareTask.ConfigureAwait(false);
 
-        var osDisplayVersion = _systemInfoProvider.RetrieveCurrentOsDisplayVersion();
-        var osBuildVersion = _systemInfoProvider.RetrieveCurrentOsBuildVersion();
-        var browserName = _systemInfoProvider.RetrieveCurrentStandardBrowserName();
+        string edition = await editionTask.ConfigureAwait(false);
+
+        string osDisplayVersion = _systemInfoProvider.RetrieveCurrentOsDisplayVersion();
+        string osBuildVersion = _systemInfoProvider.RetrieveCurrentOsBuildVersion();
+        string browserName = _systemInfoProvider.RetrieveCurrentStandardBrowserName();
 
         return new SystemInformationResponse(
             ProcessorName: hardware.ProcessorName,

@@ -29,16 +29,28 @@ public sealed partial class LicenseNoticeTests
     [Fact]
     public void EveryShippedPackage_ShouldBeListedWithItsVersion()
     {
-        var noticeLines = Notices.Split('\n').Select(line => line.TrimEnd()).ToList();
-        using var lockFile = JsonDocument.Parse(DesktopSources.Read("packages.lock.json"));
+        List<string> noticeLines = Notices.Split('\n').Select(line => line.TrimEnd()).ToList();
+        using JsonDocument lockFile = JsonDocument.Parse(DesktopSources.Read("packages.lock.json"));
 
-        var missing = lockFile.RootElement.GetProperty("dependencies").EnumerateObject()
-            .SelectMany(target => target.Value.EnumerateObject())
-            .Where(package => package.Value.GetProperty("type").GetString() != "Project" && !BuildOnlyPackages.Contains(package.Name))
-            .Select(package => $" {package.Name} {package.Value.GetProperty("resolved").GetString()}")
-            .Distinct()
-            .Where(package => !noticeLines.Any(line => line.EndsWith(package, StringComparison.Ordinal)))
-            .ToList();
+        HashSet<string> missing = new(StringComparer.Ordinal);
+        foreach (JsonProperty target in lockFile.RootElement.GetProperty("dependencies").EnumerateObject())
+        {
+            foreach (JsonProperty package in target.Value.EnumerateObject())
+            {
+                string? packageType = package.Value.GetProperty("type").GetString();
+                if (packageType == "Project" || BuildOnlyPackages.Contains(package.Name))
+                {
+                    continue;
+                }
+
+                string? resolvedVersion = package.Value.GetProperty("resolved").GetString();
+                string expectedSuffix = $" {package.Name} {resolvedVersion}";
+                if (!noticeLines.Any(line => line.EndsWith(expectedSuffix, StringComparison.Ordinal)))
+                {
+                    missing.Add(expectedSuffix);
+                }
+            }
+        }
 
         missing.ShouldBeEmpty(UpdateHint);
     }
@@ -46,7 +58,7 @@ public sealed partial class LicenseNoticeTests
     [Fact]
     public void EveryListedLicenseText_ShouldExist()
     {
-        var listed = LicenseTextPath().Matches(Notices).Select(match => match.Value).ToList();
+        List<string> listed = LicenseTextPath().Matches(Notices).Select(match => match.Value).ToList();
 
         listed.ShouldNotBeEmpty();
         listed.Where(path => !File.Exists(Path.Combine(DesktopSources.RepositoryRoot, path))).ShouldBeEmpty(UpdateHint);
@@ -55,7 +67,7 @@ public sealed partial class LicenseNoticeTests
     [Fact]
     public void EveryIcon_ShouldBeCreditedInTheAboutDialogAndInTheNotices()
     {
-        var icons = Directory
+        List<string> icons = Directory
             .EnumerateFiles(Path.Combine(DesktopSources.ProjectDirectory, "Resources", "Visuals", "Icons"), "*", SearchOption.AllDirectories)
             .Select(path => "/" + Path.GetRelativePath(DesktopSources.ProjectDirectory, path).Replace('\\', '/'))
             .ToList();

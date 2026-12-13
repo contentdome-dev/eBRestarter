@@ -16,12 +16,18 @@ public sealed class ProcessWrapper : IProcessWrapper
     {
         ArgumentNullException.ThrowIfNull(info);
 
-        var process = Process.Start(info);
+        Process? process = Process.Start(info);
+        if (process is null)
+        {
+            return null;
+        }
 
-        return process is not null ? new ProcessInstanceWrapper(process) : null;
+        return new ProcessInstanceWrapper(process);
     }
 
-    private static IProcess[] Wrap(Process[] processes) =>
-        Array.ConvertAll(processes, static process => (IProcess)new ProcessInstanceWrapper(process));
+    private static IProcess[] Wrap(Process[] processes)
+    {
+        return Array.ConvertAll(processes, static process => (IProcess)new ProcessInstanceWrapper(process));
+    }
 }
 

@@ -4,19 +4,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Shouldly;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Api.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Update.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
@@ -34,6 +34,7 @@ using eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 using eBRestarter.Infrastructure.Update.Adapters.Outbound;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Common;
 
@@ -91,7 +92,6 @@ public sealed class InfrastructureServiceRegistrationMutationTests
         { typeof(IValidator<DeleteBrowserContentRequest>), typeof(DeleteBrowserContentValidator), ServiceLifetime.Singleton },
         { typeof(IValidator<ManageRestarterCycleRequest>), typeof(ManageRestarterCycleValidator), ServiceLifetime.Singleton },
         { typeof(IOutboundPortApplicationValidator<>), typeof(AdapterFluentValidationWrapper<>), ServiceLifetime.Transient },
-        { typeof(IOutboundPortApplicationLogger<>), typeof(AdapterMicrosoftExtensionsLoggerWrapper<>), ServiceLifetime.Singleton },
     };
 
     public static TheoryData<BrowserType, Type> ExpectedKeyedBrowsers => new()
@@ -113,11 +113,11 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [MemberData(nameof(ExpectedTypeRegistrations))]
     public void AddInfrastructureServices_ShouldRegisterTheImplementation(Type serviceType, Type implementationType, ServiceLifetime lifetime)
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
         services.AddInfrastructureServices();
 
-        var descriptor = services.Where(candidate => candidate.ServiceType == serviceType && !candidate.IsKeyedService).ShouldHaveSingleItem();
+        ServiceDescriptor descriptor = services.Where(candidate => candidate.ServiceType == serviceType && !candidate.IsKeyedService).ShouldHaveSingleItem();
         descriptor.ImplementationType.ShouldBe(implementationType);
         descriptor.Lifetime.ShouldBe(lifetime);
     }
@@ -126,11 +126,11 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [MemberData(nameof(ExpectedKeyedBrowsers))]
     public void AddInfrastructureServices_ShouldRegisterEveryBrowserUnderItsType(BrowserType browserType, Type implementationType)
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
         services.AddInfrastructureServices();
 
-        var descriptor = services
+        ServiceDescriptor descriptor = services
             .Where(candidate => candidate.ServiceType == typeof(IOutboundPortBrowser) && candidate.IsKeyedService && Equals(candidate.ServiceKey, browserType))
             .ShouldHaveSingleItem();
         descriptor.KeyedImplementationType.ShouldBe(implementationType);
@@ -140,7 +140,7 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldRegisterTheSystemTimeProvider()
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
         services.AddInfrastructureServices();
 
@@ -150,9 +150,9 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldReturnTheSameCollection()
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
-        var result = services.AddInfrastructureServices();
+        IServiceCollection result = services.AddInfrastructureServices();
 
         result.ShouldBeSameAs(services);
     }
@@ -160,9 +160,9 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldShareOneExtensionDeploymentProviderForBothPorts()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
-        var deploymentProvider = provider.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>();
+        AdapterWindowsBrowserExtensionDeploymentProvider deploymentProvider = provider.GetRequiredService<AdapterWindowsBrowserExtensionDeploymentProvider>();
 
         provider.GetRequiredService<IOutboundPortBrowserExtensionDeployment>().ShouldBeSameAs(deploymentProvider);
         provider.GetRequiredService<IOutboundPortBrowserExtensionPathProvider>().ShouldBeSameAs(deploymentProvider);
@@ -171,9 +171,9 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldShareOneWmiProviderForHardwareAndOsEdition()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
-        var wmiProvider = provider.GetRequiredService<AdapterWmiHardwareProvider>();
+        AdapterWmiHardwareProvider wmiProvider = provider.GetRequiredService<AdapterWmiHardwareProvider>();
 
         provider.GetRequiredService<IOutboundPortHardwareInfoProvider>().ShouldBeSameAs(wmiProvider);
         provider.GetRequiredService<IOutboundPortOsEditionProvider>().ShouldBeSameAs(wmiProvider);
@@ -182,7 +182,7 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldProvideTheHttpDownloadHandler()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
         provider.GetRequiredService<IOutboundPortHttpDownload>().ShouldBeOfType<AdapterHttpClientDownloadHandler>();
     }
@@ -190,7 +190,7 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldEncryptTheConfigurationRepository()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
         provider.GetRequiredService<IOutboundPortEVisitorConfigRepository>().ShouldBeOfType<AdapterEncryptedEVisitorConfigRepositoryDecorator>();
     }
@@ -198,9 +198,9 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldProvideAnAutomaticallyReplenishingTokenBucket()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
-        var rateLimiter = provider.GetRequiredService<RateLimiter>().ShouldBeOfType<TokenBucketRateLimiter>();
+        TokenBucketRateLimiter rateLimiter = provider.GetRequiredService<RateLimiter>().ShouldBeOfType<TokenBucketRateLimiter>();
 
         rateLimiter.IsAutoReplenishing.ShouldBeTrue();
         rateLimiter.ReplenishmentPeriod.ShouldBe(TimeSpan.FromMinutes(1));
@@ -210,9 +210,9 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [Fact]
     public void AddInfrastructureServices_ShouldLimitTheResponseBufferOfTheApiClient()
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
-        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(RestSharpClient.HttpClientName);
+        using HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(RestSharpClient.HttpClientName);
 
         client.MaxResponseContentBufferSize.ShouldBe(RestSharpClient.MaxAllowedResponseSizeBytes);
     }
@@ -221,16 +221,16 @@ public sealed class InfrastructureServiceRegistrationMutationTests
     [MemberData(nameof(NamedHttpClients))]
     public void AddInfrastructureServices_ShouldRecycleTheHandlersOfTheNamedClientsAfterFiveMinutes(string clientName)
     {
-        using var provider = BuildProvider();
+        using ServiceProvider provider = BuildProvider();
 
-        var options = provider.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(clientName);
+        HttpClientFactoryOptions options = provider.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(clientName);
 
         options.HandlerLifetime.ShouldBe(TimeSpan.FromMinutes(5));
     }
 
     private static ServiceProvider BuildProvider()
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
         services.AddLogging();
         services.AddInfrastructureServices();
 

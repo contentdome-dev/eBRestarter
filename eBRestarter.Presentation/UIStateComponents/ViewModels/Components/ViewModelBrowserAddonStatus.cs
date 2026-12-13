@@ -2,14 +2,15 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -59,7 +60,7 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
         _logger = logger;
         _uiDispatcher = uiDispatcher;
 
-        var description = _browserCatalog.Describe(browserType);
+        BrowserInfo description = _browserCatalog.Describe(browserType);
         BrowserName = description.Name;
         IconPath = description.IconPath;
         AddonStatusColor = NeutralIconHex;
@@ -87,7 +88,7 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
     {
         if (!_browserCatalog.OpenAddonStore(_browserType))
         {
-            _logger.LogWarning(LogEventIds.Browser.BrowserStartFailed, "Could not open the extension store for {BrowserType}; the browser did not start.", _browserType);
+            LogOpenAddonStoreFailed(_browserType);
         }
     }
 
@@ -102,7 +103,11 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
         }
         catch (Exception exception)
         {
-            _logger.LogDebug(LogEventIds.Browser.BrowserProfileDiscoveryFailed, exception, "Probing add-on status for {BrowserType} failed.", _browserType);
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                LogAddonStatusProbeFailed(exception, _browserType);
+            }
+
             return;
         }
 
@@ -141,4 +146,17 @@ public sealed partial class ViewModelBrowserAddonStatus : ObservableObject
             ButtonText = _localization.RetrieveString(KeyAddonBtnInstall);
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserStartFailed,
+        Level = LogLevel.Warning,
+        Message = "Could not open the extension store for {BrowserType}; the browser did not start.")]
+    private partial void LogOpenAddonStoreFailed(BrowserType browserType);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserProfileDiscoveryFailed,
+        Level = LogLevel.Debug,
+        Message = "Probing add-on status for {BrowserType} failed.",
+        SkipEnabledCheck = true)]
+    private partial void LogAddonStatusProbeFailed(Exception exception, BrowserType browserType);
 }

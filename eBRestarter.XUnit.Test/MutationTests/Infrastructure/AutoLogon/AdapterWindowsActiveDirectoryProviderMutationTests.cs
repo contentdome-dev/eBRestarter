@@ -1,9 +1,9 @@
 using System.DirectoryServices.AccountManagement;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
-using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.AutoLogon;
 

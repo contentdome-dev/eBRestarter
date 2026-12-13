@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
@@ -23,13 +23,16 @@ public sealed class ViewModelInfocenterMutationTests
         _localization.RetrieveString(Arg.Any<string>()).Returns(call => call.Arg<string>());
     }
 
-    private ViewModelInfocenter Create() => new(
-        Substitute.For<IClipboardService>(),
-        _dialogService,
-        _localization,
-        NullLogger<ViewModelInfocenter>.Instance,
-        _systemInformation,
-        _urlLauncher);
+    private ViewModelInfocenter Create()
+    {
+        return new(
+            Substitute.For<IClipboardService>(),
+            _dialogService,
+            _localization,
+            NullLogger<ViewModelInfocenter>.Instance,
+            _systemInformation,
+            _urlLauncher);
+    }
 
     private static string[] AllTexts(ViewModelInfocenter sut) =>
         [sut.ProcessorText, sut.GraphicsText, sut.RamText, sut.OsEditionText, sut.OsVersionText, sut.OsBuildText, sut.BrowserText];
@@ -39,7 +42,7 @@ public sealed class ViewModelInfocenterMutationTests
     {
         _systemInformation.RetrieveAsync().Returns(new TaskCompletionSource<SystemInformationResponse>().Task);
 
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         AllTexts(sut).ShouldAllBe(text => text == "Infocenter_Loading");
     }
@@ -49,7 +52,7 @@ public sealed class ViewModelInfocenterMutationTests
     {
         _systemInformation.RetrieveAsync().Returns(new SystemInformationResponse("CPU", "GPU", "32 GB", "Windows 11 Pro", "25H2", "26300", "Edge"));
 
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         AllTexts(sut).ShouldBe(new[] { "CPU", "GPU", "32 GB", "Windows 11 Pro", "25H2", "26300", "Edge" });
     }
@@ -59,7 +62,7 @@ public sealed class ViewModelInfocenterMutationTests
     {
         _systemInformation.RetrieveAsync().ThrowsAsync(new InvalidOperationException("WMI unavailable"));
 
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         AllTexts(sut).ShouldAllBe(text => text == "Infocenter_LoadFailed");
     }
@@ -70,7 +73,7 @@ public sealed class ViewModelInfocenterMutationTests
     [InlineData("   ")]
     public void OpenSupportWebsite_ShouldIgnoreAMissingAddress(string? url)
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         sut.OpenSupportWebsiteCommand.Execute(url);
 
@@ -80,7 +83,7 @@ public sealed class ViewModelInfocenterMutationTests
     [Fact]
     public void OpenSupportWebsite_ShouldOpenTheAddress()
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         sut.OpenSupportWebsiteCommand.Execute("https://support.example/");
 
@@ -90,7 +93,7 @@ public sealed class ViewModelInfocenterMutationTests
     [Fact]
     public async Task ShowAboutInfo_ShouldOpenTheAboutDialog()
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         await sut.ShowAboutInfoCommand.ExecuteAsync(null);
 

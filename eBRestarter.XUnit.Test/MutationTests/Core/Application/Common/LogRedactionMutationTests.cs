@@ -1,6 +1,6 @@
 using Shouldly;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Common;
 
@@ -26,7 +26,7 @@ public sealed class LogRedactionMutationTests
     [InlineData(Username, "M***")]
     public void MaskIdentifier_ShouldKeepOnlyTheFirstCharacter(string identifier, string expected)
     {
-        var masked = LogRedaction.MaskIdentifier(identifier);
+        string masked = LogRedaction.MaskIdentifier(identifier);
 
         masked.ShouldBe(expected);
         if (identifier.Length > 1)
@@ -57,7 +57,7 @@ public sealed class LogRedactionMutationTests
     [Fact]
     public void MaskUrlUserSegment_ShouldHideTheUsername_InTheSurfbarUrl()
     {
-        var masked = LogRedaction.MaskUrlUserSegment(EVisitorLinks.SurfbarFor(Username));
+        string masked = LogRedaction.MaskUrlUserSegment(EVisitorLinks.SurfbarFor(Username));
 
         masked.ShouldBe("https://www.ebesucher.de/surfbar/***");
         masked.ShouldNotContain(Username);
@@ -69,7 +69,7 @@ public sealed class LogRedactionMutationTests
     [InlineData("https://www.ebesucher.de/surfbar/Max.Mustermann#Max.Mustermann")]
     public void MaskUrlUserSegment_ShouldHideTheUsername_WhenTheUrlIsQuotedOrHasAQuery(string url)
     {
-        var masked = LogRedaction.MaskUrlUserSegment(url);
+        string masked = LogRedaction.MaskUrlUserSegment(url);
 
         masked.ShouldBe("https://www.ebesucher.de/surfbar/***");
         masked.ShouldNotContain(Username);
@@ -78,7 +78,7 @@ public sealed class LogRedactionMutationTests
     [Fact]
     public void MaskUrlUserSegment_ShouldHideTheUsername_WhenItIsTheOnlyPathSegment()
     {
-        var masked = LogRedaction.MaskUrlUserSegment("https://www.ebesucher.de/" + Username);
+        string masked = LogRedaction.MaskUrlUserSegment("https://www.ebesucher.de/" + Username);
 
         masked.ShouldBe("https://www.ebesucher.de/***");
     }
@@ -90,7 +90,7 @@ public sealed class LogRedactionMutationTests
     [InlineData("https://www.ebesucher.de/surfbar/", "https://www.ebesucher.de/***")]
     public void MaskUrlUserSegment_ShouldHideTheLastSegment_WhenThePathEndsWithASeparator(string url, string expected)
     {
-        var masked = LogRedaction.MaskUrlUserSegment(url);
+        string masked = LogRedaction.MaskUrlUserSegment(url);
 
         masked.ShouldBe(expected);
         masked.ShouldNotContain(Username);
@@ -108,7 +108,7 @@ public sealed class LogRedactionMutationTests
     [Fact]
     public void MaskUrlUserSegment_ShouldDropTheUserInformation_BeforeTheHost()
     {
-        var masked = LogRedaction.MaskUrlUserSegment("https://Max.Mustermann:secret@www.ebesucher.de/surfbar/Max.Mustermann");
+        string masked = LogRedaction.MaskUrlUserSegment("https://Max.Mustermann:secret@www.ebesucher.de/surfbar/Max.Mustermann");
 
         masked.ShouldBe("https://www.ebesucher.de/surfbar/***");
         masked.ShouldNotContain(Username);

@@ -4,9 +4,9 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
-using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.AutoLogon;
 
@@ -74,10 +74,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void EnableAutoLogon_ShouldReportAWindowsError_AsFailedToEnable()
     {
-        var windowsError = new Win32Exception(5, "Access denied");
+        Win32Exception windowsError = new(5, "Access denied");
         _settings.When(settings => settings.StoreLsaSecret(Arg.Any<string>(), Arg.Any<string?>())).Throw(windowsError);
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
 
         exception.Message.ShouldBe("Failed to enable AutoLogon.");
         exception.InnerException.ShouldBeSameAs(windowsError);
@@ -86,10 +86,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void EnableAutoLogon_ShouldLeaveTheSignInOffAndRemoveTheSecret_WhenAStepAfterThePasswordFails()
     {
-        var missingKey = new InvalidOperationException("Winlogon Registry Key not found.");
+        InvalidOperationException missingKey = new("Winlogon Registry Key not found.");
         _settings.When(settings => settings.SetWinlogonValue("DefaultUserName", Arg.Any<string>())).Throw(missingKey);
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
 
         exception.Message.ShouldBe("Failed to enable AutoLogon.");
         exception.InnerException.ShouldBeSameAs(missingKey);
@@ -105,10 +105,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void EnableAutoLogon_ShouldChangeNothingElse_WhenThePasswordCannotBeStored()
     {
-        var lsaFailure = new System.ComponentModel.Win32Exception(5);
+        Win32Exception lsaFailure = new(5);
         _settings.When(settings => settings.StoreLsaSecret("DefaultPassword", Password)).Throw(lsaFailure);
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
 
         exception.InnerException.ShouldBeSameAs(lsaFailure);
         _settings.DidNotReceive().SetWinlogonValue("AutoAdminLogon", "1");
@@ -120,11 +120,11 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void EnableAutoLogon_ShouldStillReportTheFailure_WhenTheRollbackFailsToo()
     {
-        var missingKey = new InvalidOperationException("Winlogon Registry Key not found.");
+        InvalidOperationException missingKey = new("Winlogon Registry Key not found.");
         _settings.When(settings => settings.SetWinlogonValue(Arg.Any<string>(), Arg.Any<string>())).Throw(missingKey);
         _settings.When(settings => settings.StoreLsaSecret("DefaultPassword", null)).Throw(new System.ComponentModel.Win32Exception(5));
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.EnableAutoLogon(Username, "WORKGROUP", Password));
 
         exception.InnerException.ShouldBeSameAs(missingKey);
         _logger.Collector.GetSnapshot().Count(entry => entry.Id.Id == LogEventIds.Security.AutoLogonConfigurationFailed).ShouldBe(2);
@@ -135,7 +135,7 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     {
         _sut.EnableAutoLogon(Username, "WORKGROUP", Password);
 
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Security.AutoLogonEnabled);
         entry.Message.ShouldNotContain(Username);
         entry.Message.ShouldNotContain(Password);
@@ -157,10 +157,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void DisableAutoLogon_ShouldReportEveryError_AsFailedToDisable()
     {
-        var missingKey = new InvalidOperationException("Winlogon Registry Key not found.");
+        InvalidOperationException missingKey = new("Winlogon Registry Key not found.");
         _settings.When(settings => settings.SetWinlogonValue(Arg.Any<string>(), Arg.Any<string>())).Throw(missingKey);
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.DisableAutoLogon());
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.DisableAutoLogon());
 
         exception.Message.ShouldBe("Failed to disable AutoLogon.");
         exception.InnerException.ShouldBeSameAs(missingKey);
@@ -236,10 +236,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void SetPasswordlessAuth_ShouldReportMissingRights_AsUnauthorizedAccess()
     {
-        var denied = new UnauthorizedAccessException("denied");
+        UnauthorizedAccessException denied = new("denied");
         _settings.TrySetPasswordLessValue(Arg.Any<string>(), Arg.Any<int>()).Throws(denied);
 
-        var exception = Should.Throw<UnauthorizedAccessException>(() => _sut.SetPasswordlessAuth(true));
+        UnauthorizedAccessException exception = Should.Throw<UnauthorizedAccessException>(() => _sut.SetPasswordlessAuth(true));
 
         exception.ShouldNotBeSameAs(denied);
         exception.InnerException.ShouldBeSameAs(denied);
@@ -248,10 +248,10 @@ public sealed class AdapterWindowsAutoLogonRepositoryMutationTests
     [Fact]
     public void SetPasswordlessAuth_ShouldReportOtherErrors_AsInvalidOperation()
     {
-        var failure = new IOException("broken");
+        IOException failure = new("broken");
         _settings.TrySetPasswordLessValue(Arg.Any<string>(), Arg.Any<int>()).Throws(failure);
 
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.SetPasswordlessAuth(false));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.SetPasswordlessAuth(false));
 
         exception.InnerException.ShouldBeSameAs(failure);
     }

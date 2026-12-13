@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -38,18 +38,21 @@ public sealed class ViewModelInfocenterTests
             "Microsoft Edge")));
     }
 
-    private ViewModelInfocenter Create() => new(
-        _clipboard,
-        _dialogService,
-        _localization,
-        NullLogger<ViewModelInfocenter>.Instance,
-        _systemInformation,
-        Substitute.For<IUrlLauncher>());
+    private ViewModelInfocenter Create()
+    {
+        return new(
+            _clipboard,
+            _dialogService,
+            _localization,
+            NullLogger<ViewModelInfocenter>.Instance,
+            _systemInformation,
+            Substitute.For<IUrlLauncher>());
+    }
 
     [Fact]
     public void CopyHardware_ShouldPutOneLabeledLinePerComponentOnTheClipboard()
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         sut.CopyHardwareCommand.Execute(null);
 
@@ -63,7 +66,7 @@ public sealed class ViewModelInfocenterTests
     [Fact]
     public void CopyWindows_ShouldIncludeTheDefaultBrowser()
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         sut.CopyWindowsCommand.Execute(null);
 
@@ -81,7 +84,7 @@ public sealed class ViewModelInfocenterTests
         _clipboard.TrySetText(Arg.Any<string>()).Returns(false);
         _localization.RetrieveString("General_Error").Returns("Error");
         _localization.RetrieveString("General_CopyFailed").Returns("Copy failed");
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         await sut.CopyHardwareCommand.ExecuteAsync(null);
         await sut.CopyWindowsCommand.ExecuteAsync(null);
@@ -92,7 +95,7 @@ public sealed class ViewModelInfocenterTests
     [Fact]
     public async Task Copy_ShouldShowNoMessage_WhenTheTextWasCopied()
     {
-        var sut = Create();
+        ViewModelInfocenter sut = Create();
 
         await sut.CopyHardwareCommand.ExecuteAsync(null);
 

@@ -1,10 +1,10 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Browsers;
 
@@ -35,7 +35,7 @@ public sealed class DownloadBrowserUseCaseMutationTests
         _sut = new DownloadBrowserUseCase(
             _download,
             _fileSystem,
-            Substitute.For<IOutboundPortApplicationLogger<DownloadBrowserUseCase>>(),
+            NullLogger<DownloadBrowserUseCase>.Instance,
             _pathProvider,
             _processControl,
             _signatureVerifier);
@@ -44,7 +44,7 @@ public sealed class DownloadBrowserUseCaseMutationTests
     [Fact]
     public async Task DownloadInstallerAsync_ShouldDownloadIntoTheDownloadsFolderAndReturnThePath()
     {
-        var path = await _sut.DownloadInstallerAsync("Firefox", DownloadUrl, _progress, CancellationToken.None);
+        string path = await _sut.DownloadInstallerAsync("Firefox", DownloadUrl, _progress, CancellationToken.None);
 
         path.ShouldBe(InstallerPath);
         await _download.Received(1).DownloadFileAsync(DownloadUrl, InstallerPath, _progress, CancellationToken.None);

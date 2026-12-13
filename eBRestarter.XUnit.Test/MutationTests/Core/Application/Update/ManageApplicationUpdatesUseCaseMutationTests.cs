@@ -1,10 +1,10 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
-using eBRestarter.Core.Application.Update.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
+using eBRestarter.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Update.UseCases;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Update;
 
@@ -32,7 +32,7 @@ public sealed class ManageApplicationUpdatesUseCaseMutationTests
         _updates.CheckForUpdateAsync(Arg.Any<CancellationToken>())
             .Returns(new UpdateInfo { IsUpdateAvailable = available, LatestVersion = latestVersion, CheckFailed = failed });
 
-        var response = await _sut.CheckForUpdatesAsync();
+        CheckUpdateResponse response = await _sut.CheckForUpdatesAsync();
 
         response.ShouldBe(new CheckUpdateResponse(available, latestVersion, failed));
     }
@@ -43,11 +43,11 @@ public sealed class ManageApplicationUpdatesUseCaseMutationTests
     [InlineData(UpdateInstallOutcome.InstallerNotCompleted)]
     public async Task PerformUpdateAsync_ShouldInstallTheAvailableUpdate_AndReportHowItEnded(UpdateInstallOutcome installOutcome)
     {
-        var update = new UpdateInfo { IsUpdateAvailable = true, LatestVersion = "2.1.0" };
+        UpdateInfo update = new() { IsUpdateAvailable = true, LatestVersion = "2.1.0" };
         _updates.CheckForUpdateAsync(Arg.Any<CancellationToken>()).Returns(update);
         _updates.DownloadAndInstallAsync(update, Arg.Any<CancellationToken>()).Returns(installOutcome);
 
-        var outcome = await _sut.PerformUpdateAsync();
+        UpdateInstallOutcome outcome = await _sut.PerformUpdateAsync();
 
         outcome.ShouldBe(installOutcome);
         await _updates.Received(1).DownloadAndInstallAsync(update, Arg.Any<CancellationToken>());
@@ -58,7 +58,7 @@ public sealed class ManageApplicationUpdatesUseCaseMutationTests
     {
         _updates.CheckForUpdateAsync(Arg.Any<CancellationToken>()).Returns(new UpdateInfo { IsUpdateAvailable = false });
 
-        var outcome = await _sut.PerformUpdateAsync();
+        UpdateInstallOutcome outcome = await _sut.PerformUpdateAsync();
 
         outcome.ShouldBe(UpdateInstallOutcome.NoUpdateAvailable);
         await _updates.DidNotReceiveWithAnyArgs().DownloadAndInstallAsync(default!, default);
@@ -70,7 +70,7 @@ public sealed class ManageApplicationUpdatesUseCaseMutationTests
     {
         _updates.CheckForUpdateAsync(Arg.Any<CancellationToken>()).Returns(new UpdateInfo { CheckFailed = true, IsUpdateAvailable = true });
 
-        var outcome = await _sut.PerformUpdateAsync();
+        UpdateInstallOutcome outcome = await _sut.PerformUpdateAsync();
 
         outcome.ShouldBe(UpdateInstallOutcome.CheckFailed);
         await _updates.DidNotReceiveWithAnyArgs().DownloadAndInstallAsync(default!, default);

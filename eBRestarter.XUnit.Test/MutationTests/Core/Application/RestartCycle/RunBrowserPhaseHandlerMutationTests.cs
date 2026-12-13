@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.RestartCycle;
@@ -63,11 +63,11 @@ public sealed class RunBrowserPhaseHandlerMutationTests
 
     private async Task<BrowserPhaseResult> RunAsync(ManageRestarterCycleRequest request, int seconds)
     {
-        var phase = _sut.ExecuteAsync(request, _browser, Report, CancellationToken.None);
+        Task<BrowserPhaseResult> phase = _sut.ExecuteAsync(request, _browser, Report, CancellationToken.None);
 
-        for (var second = 0; second < seconds; second++)
+        for (int second = 0; second < seconds; second++)
         {
-            var reported = _reported.WaitAsync(WaitTimeout);
+            Task<bool> reported = _reported.WaitAsync(WaitTimeout);
             await Task.WhenAny(reported, phase);
             phase.IsCompleted.ShouldBeFalse($"the phase ended after {second} of {seconds} seconds");
             (await reported).ShouldBeTrue("the phase did not report the remaining seconds");
@@ -85,7 +85,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
     {
         _browser.IsRunning.Returns(true);
 
-        var result = await RunAsync(Request(checkBrowserAlive: true), RuntimeSeconds);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: true), RuntimeSeconds);
 
         result.ShouldBe(BrowserPhaseResult.Completed);
         _reportedSeconds.ShouldBe(CountdownFrom(RuntimeSeconds));
@@ -96,7 +96,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
     {
         _browser.IsRunning.Returns(false);
 
-        var result = await RunAsync(Request(checkBrowserAlive: true), 7);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: true), 7);
 
         result.ShouldBe(BrowserPhaseResult.BrowserClosed);
         _reportedSeconds.ShouldBe(CountdownFrom(RuntimeSeconds, lastReportedSecond: 6));
@@ -107,7 +107,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
     {
         _browser.IsRunning.Returns(false);
 
-        var result = await RunAsync(Request(checkBrowserAlive: false), RuntimeSeconds);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: false), RuntimeSeconds);
 
         result.ShouldBe(BrowserPhaseResult.Completed);
         _reportedSeconds.ShouldBe(CountdownFrom(RuntimeSeconds));
@@ -119,7 +119,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
         _browser.IsRunning.Returns(true);
         ScheduleCleanup(intervalDays: 1, Now.AddDays(-1));
 
-        var result = await RunAsync(Request(checkBrowserAlive: true), 0);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: true), 0);
 
         result.ShouldBe(BrowserPhaseResult.CleanupDue);
         _reportedSeconds.ShouldBeEmpty();
@@ -131,7 +131,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
         _browser.IsRunning.Returns(true);
         ScheduleCleanup(intervalDays: 1, Now.AddSeconds(2));
 
-        var result = await RunAsync(Request(checkBrowserAlive: true), 2);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: true), 2);
 
         result.ShouldBe(BrowserPhaseResult.CleanupDue);
         _reportedSeconds.ShouldBe([RuntimeSeconds, RuntimeSeconds - 1]);
@@ -143,7 +143,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
         _browser.IsRunning.Returns(true);
         ScheduleCleanup(intervalDays: 0, Now.AddDays(-1));
 
-        var result = await RunAsync(Request(checkBrowserAlive: false, runtimeSeconds: 2), 2);
+        BrowserPhaseResult result = await RunAsync(Request(checkBrowserAlive: false, runtimeSeconds: 2), 2);
 
         result.ShouldBe(BrowserPhaseResult.Completed);
         _reportedSeconds.ShouldBe([2, 1, 0]);
@@ -152,7 +152,7 @@ public sealed class RunBrowserPhaseHandlerMutationTests
     [Fact]
     public async Task ExecuteAsync_ShouldThrowWithoutReporting_WhenAlreadyCancelled()
     {
-        using var cancellation = new CancellationTokenSource();
+        using CancellationTokenSource cancellation = new();
         await cancellation.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => _sut.ExecuteAsync(Request(checkBrowserAlive: false), _browser, Report, cancellation.Token));

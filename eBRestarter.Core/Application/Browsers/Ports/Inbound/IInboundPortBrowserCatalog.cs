@@ -1,8 +1,8 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Inbound;
+namespace eBRestarter.Application.Browsers.Ports.Inbound;
 
 /// <summary>
 /// The supported browsers as the UI shows them.

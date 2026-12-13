@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 
 /// <summary>
 /// State of the restarter cycle. Contains no texts; the UI formats them from state, notice and counters.

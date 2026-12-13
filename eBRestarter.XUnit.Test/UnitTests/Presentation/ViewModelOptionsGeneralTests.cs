@@ -2,16 +2,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.ComputerRestart.UseCases;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.ComputerRestart.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.Settings.UseCases;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -37,14 +37,14 @@ public sealed class ViewModelOptionsGeneralTests
 
     private (ViewModelOptionsGeneral Sut, InMemoryAppConfigRepository Repository) Create(AppConfig config)
     {
-        var (store, repository) = InMemoryAppConfigRepository.CreateStore(config);
+        (Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository? repository) = InMemoryAppConfigRepository.CreateStore(config);
 
-        var sut = new ViewModelOptionsGeneral(
+        ViewModelOptionsGeneral sut = new(
             Substitute.For<IAppRestarter>(),
             new ConfigureAutoLogonUseCase(
                 Substitute.For<IOutboundPortOsAutoLogonRepository>(),
                 Substitute.For<IOutboundPortCredentialValidationProvider>(),
-                Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>(),
+                NullLogger<ConfigureAutoLogonUseCase>.Instance,
                 Substitute.For<IOutboundPortSystemInfoProvider>(),
                 Substitute.For<IOutboundPortApplicationValidator<ConfigureAutoLogonRequest>>()),
             Substitute.For<IDialogService>(),
@@ -65,7 +65,7 @@ public sealed class ViewModelOptionsGeneralTests
     [Fact]
     public void Constructor_ShouldSelectTheStoredTheme_WithoutApplyingIt()
     {
-        var (sut, _) = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
+        (ViewModelOptionsGeneral? sut, InMemoryAppConfigRepository _) = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Dark" } });
 
         sut.SelectedThemeOption.Theme.ShouldBe(AppTheme.Dark);
         _themeHandler.DidNotReceive().SetTheme(Arg.Any<AppTheme>());
@@ -74,7 +74,7 @@ public sealed class ViewModelOptionsGeneralTests
     [Fact]
     public void SelectingATheme_ShouldApplyAndStoreIt()
     {
-        var (sut, repository) = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Light" } });
+        (ViewModelOptionsGeneral? sut, InMemoryAppConfigRepository? repository) = Create(new AppConfig { Settings = new GeneralSettings { Theme = "Light" } });
 
         sut.SelectedThemeOption = sut.ThemeList.Single(option => option.Theme == AppTheme.Dark);
 

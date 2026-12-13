@@ -1,8 +1,8 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -35,7 +35,7 @@ public sealed class ViewModelOptionsApiMutationTests
     [Fact]
     public async Task RemoveApiCredentials_ShouldRemoveThemAndConfirmIt()
     {
-        var sut = Create();
+        ViewModelOptionsApi sut = Create();
 
         await sut.RemoveApiCredentialsCommand.ExecuteAsync(null);
 
@@ -46,7 +46,7 @@ public sealed class ViewModelOptionsApiMutationTests
     [Fact]
     public async Task ShowActivateApiDialog_ShouldOpenTheDialog()
     {
-        var sut = Create();
+        ViewModelOptionsApi sut = Create();
 
         await sut.ShowActivateApiDialogCommand.ExecuteAsync(null);
 
@@ -56,7 +56,7 @@ public sealed class ViewModelOptionsApiMutationTests
     [Fact]
     public void Dispose_ShouldStopFollowingTheSettings()
     {
-        var sut = Create();
+        ViewModelOptionsApi sut = Create();
 
         sut.Dispose();
         _store.Update(config => config with { Settings = config.Settings.WithApiCredentials("SurfUser", "secret") });
@@ -67,7 +67,7 @@ public sealed class ViewModelOptionsApiMutationTests
     [Fact]
     public void AddedCredentials_ShouldShowTheApiAsConnected()
     {
-        var sut = Create();
+        ViewModelOptionsApi sut = Create();
 
         _store.Update(config => config with { Settings = config.Settings.WithApiCredentials("SurfUser", "secret") });
 

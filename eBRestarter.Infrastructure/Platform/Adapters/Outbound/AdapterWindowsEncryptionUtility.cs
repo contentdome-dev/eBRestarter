@@ -1,15 +1,14 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
-public sealed class AdapterWindowsEncryptionUtility(
-    ILogger<AdapterWindowsEncryptionUtility> logger) : IOutboundPortEncryption
+public sealed partial class AdapterWindowsEncryptionUtility : IOutboundPortEncryption
 {
     private const string EncryptionFailedExceptionMessage = "The value could not be encrypted with Windows DPAPI. It was deliberately NOT persisted unprotected.";
 
@@ -19,8 +18,16 @@ public sealed class AdapterWindowsEncryptionUtility(
     // next save protects it with the current value.
     private static readonly byte[] LegacyEntropy = "eBRestarter_Secure_Entropy_2024"u8.ToArray();
 
+    private const string InvalidCipherTextBase64LogMessage = "The stored cipher text is not valid Base64 and could not be decrypted.";
+    private const string DpapiUnprotectFailedLogMessage = "DPAPI could not unprotect the stored value; the profile was most likely copied from another machine or user.";
+    private const string UnexpectedDecryptionFailureLogMessage = "Unexpected failure while decrypting a protected value.";
 
-    private readonly ILogger<AdapterWindowsEncryptionUtility> _logger = logger;
+    private readonly ILogger<AdapterWindowsEncryptionUtility> _logger;
+
+    public AdapterWindowsEncryptionUtility(ILogger<AdapterWindowsEncryptionUtility> logger)
+    {
+        _logger = logger;
+    }
 
 
     public string Decrypt(string cipherText)
@@ -33,9 +40,7 @@ public sealed class AdapterWindowsEncryptionUtility(
         ReadOnlySpan<char> cipherSpan = cipherText.AsSpan().Trim();
         if (!Base64.IsValid(cipherSpan, out int decodedLength))
         {
-            _logger.LogWarning(
-                LogEventIds.Configuration.ApiKeyDecryptionFailed,
-                "The stored cipher text is not valid Base64 and could not be decrypted.");
+            LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
 
             return string.Empty;
         }
@@ -43,9 +48,7 @@ public sealed class AdapterWindowsEncryptionUtility(
         byte[] encryptedBytes = new byte[decodedLength];
         if (!Convert.TryFromBase64Chars(cipherSpan, encryptedBytes, out int bytesWritten) || bytesWritten != decodedLength)
         {
-            _logger.LogWarning(
-                LogEventIds.Configuration.ApiKeyDecryptionFailed,
-                "The stored cipher text is not valid Base64 and could not be decrypted.");
+            LogApiKeyDecryptionFailed(LogLevel.Warning, null, InvalidCipherTextBase64LogMessage);
 
             return string.Empty;
         }
@@ -58,19 +61,13 @@ public sealed class AdapterWindowsEncryptionUtility(
                 return Encoding.UTF8.GetString(plainBytes);
             }
 
-            _logger.LogWarning(
-                LogEventIds.Configuration.ApiKeyDecryptionFailed,
-                failure,
-                "DPAPI could not unprotect the stored value; the profile was most likely copied from another machine or user.");
+            LogApiKeyDecryptionFailed(LogLevel.Warning, failure, DpapiUnprotectFailedLogMessage);
 
             return string.Empty;
         }
         catch (Exception exception)
         {
-            _logger.LogError(
-                LogEventIds.Configuration.ApiKeyDecryptionFailed,
-                exception,
-                "Unexpected failure while decrypting a protected value.");
+            LogApiKeyDecryptionFailed(LogLevel.Error, exception, UnexpectedDecryptionFailureLogMessage);
 
             return string.Empty;
         }
@@ -85,9 +82,9 @@ public sealed class AdapterWindowsEncryptionUtility(
 
         try
         {
-            var plainBytes = Encoding.UTF8.GetBytes(plainText);
+            byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
 
-            var encryptedBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
+            byte[] encryptedBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
 
             return Convert.ToBase64String(encryptedBytes);
         }
@@ -118,4 +115,9 @@ public sealed class AdapterWindowsEncryptionUtility(
             return false;
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Configuration.ApiKeyDecryptionFailed,
+        Message = "{Reason}")]
+    private partial void LogApiKeyDecryptionFailed(LogLevel level, Exception? exception, string reason);
 }

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -48,7 +48,7 @@ public sealed class AdapterFirefoxBrowserWrapperMutationTests
     {
         RegisterUserAndMachineInstallations();
         _doubles.FileSystem.FileExists(candidate).Returns(true);
-        var sut = CreateFirefox();
+        AdapterFirefoxBrowserWrapper sut = CreateFirefox();
 
         bool started = sut.Start("https://example.com");
 
@@ -103,7 +103,7 @@ public sealed class AdapterFirefoxBrowserWrapperMutationTests
         _doubles.FileSystem.FileExists($@"{Extensions}\other@addon.xpi").Returns(true);
         _doubles.FileSystem.FileExists($@"{Extensions}\{AddOnFileName}").Returns(true);
 
-        var sut = CreateFirefox();
+        AdapterFirefoxBrowserWrapper sut = CreateFirefox();
 
         sut.IsExtensionInstalled("other@addon.xpi").ShouldBeTrue();
         sut.IsExtensionInstalled("missing@addon.xpi").ShouldBeFalse();

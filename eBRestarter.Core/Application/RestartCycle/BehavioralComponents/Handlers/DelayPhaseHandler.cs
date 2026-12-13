@@ -1,12 +1,18 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
 
-public sealed class DelayPhaseHandler(TimeProvider timeProvider) : IDelayPhaseHandler
+public sealed class DelayPhaseHandler : IDelayPhaseHandler
 {
     private static readonly TimeSpan OneSecondInterval = TimeSpan.FromSeconds(1);
 
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly TimeProvider _timeProvider;
+
+    public DelayPhaseHandler(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
 
     public async Task ExecuteAsync(
         RestartTaskState state,
@@ -24,7 +30,7 @@ public sealed class DelayPhaseHandler(TimeProvider timeProvider) : IDelayPhaseHa
             return;
         }
 
-        using var timer = new PeriodicTimer(OneSecondInterval, _timeProvider);
+        using PeriodicTimer timer = new(OneSecondInterval, _timeProvider);
 
         for (int secondsRemaining = totalSeconds; secondsRemaining >= 0; secondsRemaining--)
         {

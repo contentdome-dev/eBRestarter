@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -90,9 +90,9 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
     {
         string first = CreateFolderWithFiles("first", "a.txt");
         string second = CreateFolderWithFiles("second", "b.txt");
-        using var cancellation = new CancellationTokenSource();
+        using CancellationTokenSource cancellation = new();
         List<int> reports = [];
-        var reporter = new SynchronousProgress<int>(report =>
+        SynchronousProgress<int> reporter = new(report =>
         {
             reports.Add(report);
             cancellation.Cancel();
@@ -109,12 +109,12 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
     public async Task DeleteFilesAsync_ShouldStopInsideAFolder_WhenCanceledBetweenTwoFiles()
     {
         string folder = CreateFolderWithFiles("cache", "0_locked.txt", "1_remaining.txt", "2_remaining.txt");
-        using var cancellation = new CancellationTokenSource();
+        using CancellationTokenSource cancellation = new();
 
         // The failed deletion of the locked file is the only point inside a folder where the test can cancel.
-        var logger = new FakeLogger<AdapterWindowsFileDeletionService>(
+        FakeLogger<AdapterWindowsFileDeletionService> logger = new(
             FakeLogCollector.Create(new FakeLogCollectorOptions { OutputSink = _ => cancellation.Cancel() }));
-        var sut = new AdapterWindowsFileDeletionService(logger, _pathProvider);
+        AdapterWindowsFileDeletionService sut = new(logger, _pathProvider);
 
         using (new FileStream(Path.Combine(folder, "0_locked.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
@@ -131,8 +131,8 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
         string missing = Path.Combine(_root, "missing");
         string existing = CreateFolderWithFiles("existing", "a.txt");
         List<int> reports = [];
-        var logger = new FakeLogger<AdapterWindowsFileDeletionService>();
-        var sut = new AdapterWindowsFileDeletionService(logger, _pathProvider);
+        FakeLogger<AdapterWindowsFileDeletionService> logger = new();
+        AdapterWindowsFileDeletionService sut = new(logger, _pathProvider);
 
         int notDeleted = await sut.DeleteFilesAsync(new[] { missing, existing }, new SynchronousProgress<int>(reports.Add), TestContext.Current.CancellationToken);
 
@@ -223,8 +223,8 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
     public async Task DeleteFilesAsync_ShouldCountTheFilesThatAreInUse_AndReportThemAsWarning()
     {
         string folder = CreateFolderWithFiles("cache", "locked.bin", "free.bin");
-        var logger = new FakeLogger<AdapterWindowsFileDeletionService>();
-        var sut = new AdapterWindowsFileDeletionService(logger, _pathProvider);
+        FakeLogger<AdapterWindowsFileDeletionService> logger = new();
+        AdapterWindowsFileDeletionService sut = new(logger, _pathProvider);
         int notDeleted;
 
         using (new FileStream(Path.Combine(folder, "locked.bin"), FileMode.Open, FileAccess.Read, FileShare.None))
@@ -234,7 +234,7 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
 
         notDeleted.ShouldBe(1);
         File.Exists(Path.Combine(folder, "free.bin")).ShouldBeFalse();
-        var warning = logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Warning).ShouldHaveSingleItem();
+        FakeLogRecord warning = logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Warning).ShouldHaveSingleItem();
         warning.Id.Id.ShouldBe(LogEventIds.Browser.BrowserCacheFilesNotDeleted);
         warning.Message.ShouldContain("1 files");
     }
@@ -243,8 +243,8 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
     public async Task DeleteFilesAsync_ShouldReportNothingLeft_WhenEverythingWasDeleted()
     {
         string folder = CreateFolderWithFiles("cache", "a.bin", "b.bin");
-        var logger = new FakeLogger<AdapterWindowsFileDeletionService>();
-        var sut = new AdapterWindowsFileDeletionService(logger, _pathProvider);
+        FakeLogger<AdapterWindowsFileDeletionService> logger = new();
+        AdapterWindowsFileDeletionService sut = new(logger, _pathProvider);
 
         int notDeleted = await sut.DeleteFilesAsync(new[] { folder }, new SynchronousProgress<int>(_ => { }), CancellationToken.None);
 
@@ -340,8 +340,8 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
 
     private void DenyListing(string folder)
     {
-        var directory = new DirectoryInfo(folder);
-        var security = directory.GetAccessControl();
+        DirectoryInfo directory = new(folder);
+        DirectorySecurity security = directory.GetAccessControl();
         security.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny));
         directory.SetAccessControl(security);
         _deniedFolders.Add(folder);
@@ -349,8 +349,8 @@ public sealed class AdapterWindowsFileDeletionServiceMutationTests : IDisposable
 
     private static void AllowListing(string folder)
     {
-        var directory = new DirectoryInfo(folder);
-        var security = directory.GetAccessControl();
+        DirectoryInfo directory = new(folder);
+        DirectorySecurity security = directory.GetAccessControl();
         security.RemoveAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny));
         directory.SetAccessControl(security);
     }

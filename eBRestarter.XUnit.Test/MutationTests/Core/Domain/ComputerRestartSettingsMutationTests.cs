@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Domain;
 
@@ -22,7 +22,7 @@ public sealed class ComputerRestartSettingsMutationTests
     [Fact]
     public void WithSchedule_ShouldScheduleTheRestartIntervalDaysFromTodayAtTheGivenHour()
     {
-        var settings = new ComputerRestartSettings().WithSchedule(3, 4, _timeProvider);
+        ComputerRestartSettings settings = new ComputerRestartSettings().WithSchedule(3, 4, _timeProvider);
 
         settings.ComputerRestartIntervalDays.ShouldBe(3);
         settings.RestartClockTime.ShouldBe(4);
@@ -35,7 +35,7 @@ public sealed class ComputerRestartSettingsMutationTests
     [InlineData(-3)]
     public void WithSchedule_ShouldDisableTheRestart_WhenTheIntervalIsNotPositive(int intervalDays)
     {
-        var settings = new ComputerRestartSettings { NextRestartDate = new DateTime(2027, 1, 16, 4, 0, 0) }
+        ComputerRestartSettings settings = new ComputerRestartSettings { NextRestartDate = new DateTime(2027, 1, 16, 4, 0, 0) }
             .WithSchedule(intervalDays, 4, _timeProvider);
 
         settings.ComputerRestartIntervalDays.ShouldBe(0);
@@ -53,9 +53,9 @@ public sealed class ComputerRestartSettingsMutationTests
     [Fact]
     public void WithNextRestartDate_ShouldOnlyChangeTheDate()
     {
-        var original = new ComputerRestartSettings { ComputerRestartIntervalDays = 2, RestartClockTime = 5 };
+        ComputerRestartSettings original = new() { ComputerRestartIntervalDays = 2, RestartClockTime = 5 };
 
-        var changed = original.WithNextRestartDate(new DateTime(2027, 2, 1, 5, 0, 0));
+        ComputerRestartSettings changed = original.WithNextRestartDate(new DateTime(2027, 2, 1, 5, 0, 0));
 
         changed.ShouldBe(original with { NextRestartDate = new DateTime(2027, 2, 1, 5, 0, 0) });
     }
@@ -75,9 +75,9 @@ public sealed class ComputerRestartSettingsMutationTests
     [InlineData(1, 12, 1, 12)]
     public void Normalize_ShouldMoveIntervalAndHourIntoTheOfferedRanges(int intervalDays, int hour, int expectedInterval, int expectedHour)
     {
-        var nextRestart = new DateTime(2027, 2, 1, 4, 0, 0);
+        DateTime nextRestart = new(2027, 2, 1, 4, 0, 0);
 
-        var normalized = new ComputerRestartSettings
+        ComputerRestartSettings normalized = new ComputerRestartSettings
         {
             ComputerRestartIntervalDays = intervalDays,
             RestartClockTime = hour,

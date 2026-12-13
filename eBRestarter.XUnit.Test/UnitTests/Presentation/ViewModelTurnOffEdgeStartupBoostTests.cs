@@ -1,10 +1,10 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -34,7 +34,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
             _localization,
             new ToggleEdgeStartupBoostUseCase(
                 _browserFactory,
-                Substitute.For<IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase>>(),
+                NullLogger<ToggleEdgeStartupBoostUseCase>.Instance,
                 Substitute.For<IOutboundPortBrowserConfigRepository>(),
                 Substitute.For<IOutboundPortSystemInfoProvider>()));
     }
@@ -43,7 +43,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
     public void CopyLink_ShouldCopyTheLinkAndConfirmItInTheOpenDialog()
     {
         _clipboard.TrySetText(Arg.Any<string>()).Returns(true);
-        var sut = Create(isEdgeInstalled: true);
+        ViewModelTurnOffEdgeStartupBoost sut = Create(isEdgeInstalled: true);
 
         sut.CopyLinkCommand.Execute(null);
 
@@ -56,7 +56,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
     [Fact]
     public void CopyLink_ShouldOnlyShowAnError_WhenEdgeIsNotInstalled()
     {
-        var sut = Create(isEdgeInstalled: false);
+        ViewModelTurnOffEdgeStartupBoost sut = Create(isEdgeInstalled: false);
 
         sut.CopyLinkCommand.Execute(null);
 
@@ -71,7 +71,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostTests
     {
         _clipboard.TrySetText(Arg.Any<string>()).Returns(false);
         _localization.RetrieveString("General_CopyFailed").Returns("Copy failed");
-        var sut = Create(isEdgeInstalled: true);
+        ViewModelTurnOffEdgeStartupBoost sut = Create(isEdgeInstalled: true);
 
         sut.CopyLinkCommand.Execute(null);
 

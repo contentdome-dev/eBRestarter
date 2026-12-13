@@ -6,9 +6,15 @@ namespace eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
 /// </summary>
 internal sealed class InlineSynchronizationContext : SynchronizationContext
 {
-    public override void Post(SendOrPostCallback d, object? state) => d(state);
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        d(state);
+    }
 
-    public override void Send(SendOrPostCallback d, object? state) => d(state);
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        d(state);
+    }
 
     public override SynchronizationContext CreateCopy() => this;
 
@@ -18,13 +24,23 @@ internal sealed class InlineSynchronizationContext : SynchronizationContext
     /// </summary>
     public static IDisposable Install()
     {
-        var previous = Current;
+        SynchronizationContext? previous = Current;
         SetSynchronizationContext(new InlineSynchronizationContext());
         return new Scope(previous);
     }
 
-    private sealed class Scope(SynchronizationContext? previous) : IDisposable
+    private sealed class Scope : IDisposable
     {
-        public void Dispose() => SetSynchronizationContext(previous);
+        private readonly SynchronizationContext? _previous;
+
+        public Scope(SynchronizationContext? previous)
+        {
+            _previous = previous;
+        }
+
+        public void Dispose()
+        {
+            SetSynchronizationContext(_previous);
+        }
     }
 }

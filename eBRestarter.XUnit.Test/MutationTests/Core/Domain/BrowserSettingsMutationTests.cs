@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Domain;
 
@@ -12,7 +12,7 @@ public sealed class BrowserSettingsMutationTests
     [Fact]
     public void Constructor_ShouldSelectNoBrowserAndNoCleanup()
     {
-        var settings = new BrowserSettings();
+        BrowserSettings settings = new();
 
         settings.Selected.ShouldBe(string.Empty);
         settings.RuntimeHours.ShouldBe(1);
@@ -23,7 +23,7 @@ public sealed class BrowserSettingsMutationTests
     [Fact]
     public void WithCleanupInterval_ShouldScheduleTheCleanupIntervalDaysFromToday()
     {
-        var settings = new BrowserSettings().WithCleanupInterval(7, _timeProvider);
+        BrowserSettings settings = new BrowserSettings().WithCleanupInterval(7, _timeProvider);
 
         settings.DeleteBrowserCacheIntervalDays.ShouldBe(7);
         settings.NextBrowserDeleteCacheDate.ShouldBe(new DateTime(2027, 1, 22));
@@ -34,7 +34,7 @@ public sealed class BrowserSettingsMutationTests
     [InlineData(-2)]
     public void WithCleanupInterval_ShouldDisableTheCleanup_WhenTheIntervalIsNotPositive(int intervalDays)
     {
-        var settings = new BrowserSettings { NextBrowserDeleteCacheDate = new DateTime(2027, 1, 20) }
+        BrowserSettings settings = new BrowserSettings { NextBrowserDeleteCacheDate = new DateTime(2027, 1, 20) }
             .WithCleanupInterval(intervalDays, _timeProvider);
 
         settings.DeleteBrowserCacheIntervalDays.ShouldBe(0);
@@ -67,9 +67,9 @@ public sealed class BrowserSettingsMutationTests
     public void Normalize_ShouldMoveTheValuesIntoTheOfferedRanges(
         int runtimeHours, int pauseSeconds, int intervalDays, int expectedHours, int expectedPause, int expectedInterval)
     {
-        var nextCleanup = new DateTime(2027, 1, 20);
+        DateTime nextCleanup = new(2027, 1, 20);
 
-        var normalized = new BrowserSettings
+        BrowserSettings normalized = new BrowserSettings
         {
             Selected = "Brave",
             RuntimeHours = runtimeHours,

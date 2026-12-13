@@ -1,4 +1,4 @@
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 
@@ -12,18 +12,24 @@ public sealed class AutoLogonDialogResult
 
     public AutoLogonCredentials? Credentials { get; set; }
 
-    public static AutoLogonDialogResult Deactivate(bool restorePasswordlessMode = false) => new()
+    public static AutoLogonDialogResult Deactivate(bool restorePasswordlessMode = false)
     {
-        IsDeactivateAction = true,
-        RestorePasswordlessMode = restorePasswordlessMode
-    };
+        return new()
+        {
+            IsDeactivateAction = true,
+            RestorePasswordlessMode = restorePasswordlessMode
+        };
+    }
 
-    public static AutoLogonDialogResult Save(AutoLogonCredentials creds, bool disablePasswordlessMode = false) => new()
+    public static AutoLogonDialogResult Save(AutoLogonCredentials creds, bool disablePasswordlessMode = false)
     {
-        IsDeactivateAction = false,
-        Credentials = creds,
-        DisablePasswordlessMode = disablePasswordlessMode
-    };
+        return new()
+        {
+            IsDeactivateAction = false,
+            Credentials = creds,
+            DisablePasswordlessMode = disablePasswordlessMode
+        };
+    }
 
     public static AutoLogonDialogResult? Cancel() => null;
 }

@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.SystemInfo;
 
@@ -9,7 +9,7 @@ public sealed class HardwareInfoMutationTests
     [Fact]
     public void Constructor_ShouldDescribeUnknownHardware()
     {
-        var info = new HardwareInfo();
+        HardwareInfo info = new();
 
         info.ProcessorName.ShouldBe("Unknown");
         info.GraphicsCardName.ShouldBe("Unknown");

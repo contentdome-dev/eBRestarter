@@ -1,7 +1,8 @@
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
+using FluentValidation.Results;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Cleanup;
 
@@ -13,7 +14,7 @@ public sealed class DeleteBrowserContentValidatorMutationTests
     [Fact]
     public void Validate_ShouldRejectAnUnknownBrowserType()
     {
-        var result = _sut.Validate(new DeleteBrowserContentRequest((BrowserType)99, DeleteCookies: true, DeleteCache: true, ForceCloseProcess: false));
+        ValidationResult result = _sut.Validate(new DeleteBrowserContentRequest((BrowserType)99, DeleteCookies: true, DeleteCache: true, ForceCloseProcess: false));
 
         result.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("A valid browser type must be selected.");
     }
@@ -29,7 +30,7 @@ public sealed class DeleteBrowserContentValidatorMutationTests
     [Fact]
     public void Validate_ShouldRequireADeletionOption()
     {
-        var result = _sut.Validate(new DeleteBrowserContentRequest(BrowserType.Edge, DeleteCookies: false, DeleteCache: false, ForceCloseProcess: true));
+        ValidationResult result = _sut.Validate(new DeleteBrowserContentRequest(BrowserType.Edge, DeleteCookies: false, DeleteCache: false, ForceCloseProcess: true));
 
         result.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("At least one deletion option (Cache or Cookies) must be selected.");
     }

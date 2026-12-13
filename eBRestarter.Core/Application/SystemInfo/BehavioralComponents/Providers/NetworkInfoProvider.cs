@@ -1,34 +1,34 @@
-﻿using System;
-using System.Collections.Generic;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 using System.Net.NetworkInformation;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
 
-namespace eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
+namespace eBRestarter.Application.SystemInfo.BehavioralComponents.Providers;
 
-public sealed class NetworkInfoProvider(
-    IOutboundPortNetworkProvider networkProvider)
-    : IInboundPortNetworkInfoProvider
+public sealed class NetworkInfoProvider : IInboundPortNetworkInfoProvider
 {
+    private readonly IOutboundPortNetworkProvider _networkProvider;
 
-    private readonly IOutboundPortNetworkProvider _networkProvider = networkProvider;
+    public NetworkInfoProvider(IOutboundPortNetworkProvider networkProvider)
+    {
+        _networkProvider = networkProvider;
+    }
 
 
     public bool IsNetworkAvailable() => _networkProvider.CheckIsNetworkAvailable();
 
     public IEnumerable<NetworkStats> RetrieveActiveInterfaces()
     {
-        var interfaces = _networkProvider.RetrieveAllNetworkInterfaces();
+        NetworkInterface[] interfaces = _networkProvider.RetrieveAllNetworkInterfaces();
 
-        foreach (var networkInterface in interfaces)
+        foreach (NetworkInterface networkInterface in interfaces)
         {
             if (networkInterface.OperationalStatus != OperationalStatus.Up || networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
             {
                 continue;
             }
 
-            var ipv4Statistics = networkInterface.GetIPv4Statistics();
+            IPv4InterfaceStatistics ipv4Statistics = networkInterface.GetIPv4Statistics();
 
             if (ipv4Statistics.BytesSent == 0 && ipv4Statistics.BytesReceived == 0)
             {

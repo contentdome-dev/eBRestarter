@@ -4,9 +4,9 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Settings;
 
@@ -79,7 +79,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
         _fileSystem.When(fileSystem => fileSystem.WriteAllTextAtomic(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()))
             .Throw((Exception)Activator.CreateInstance(exceptionType)!);
 
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().SaveConfig(new AppConfig()));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().SaveConfig(new AppConfig()));
 
         exception.Message.ShouldContain(ConfigPath);
         exception.InnerException.ShouldBeOfType(exceptionType);
@@ -90,7 +90,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
     {
         GivenFile(ConfigPath, """{ "Username": null, "Browser": null, "Settings": null, "Computer": null }""");
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.ShouldBe(new AppConfig());
     }
@@ -106,7 +106,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
             }
             """);
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.Browser.ShouldBe(new BrowserSettings { Selected = "Brave", RuntimeHours = 12, RuntimePauseSeconds = 20, DeleteBrowserCacheIntervalDays = 3 });
         config.Settings.Language.ShouldBe(GeneralSettings.GermanLanguageIndex);
@@ -118,7 +118,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
     {
         GivenFile(BackupPath, """{ "Username": "FromBackup" }""");
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.Username.ShouldBe("FromBackup");
         _fileSystem.Received(1).WriteAllTextAtomic(ConfigPath, Arg.Is<string>(json => json.Contains("FromBackup")), BackupPath);
@@ -129,7 +129,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
     {
         GivenFile(ConfigPath, "not json");
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.ShouldBe(new AppConfig());
         _fileSystem.Received(1).MoveFile(ConfigPath, ConfigPath + ".corrupt-20260315-142500", true);
@@ -145,7 +145,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
         _fileSystem.When(fileSystem => fileSystem.MoveFile(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>()))
             .Throw((Exception)Activator.CreateInstance(exceptionType)!);
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.Username.ShouldBe("FromBackup");
     }
@@ -167,7 +167,7 @@ public sealed class AdapterEVRestarterConfigRepositoryMutationTests
             _ => throw new IOException("The file is in use."),
             _ => """{ "Username": "AfterTheLock" }""");
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.Username.ShouldBe("AfterTheLock");
         _fileSystem.Received(2).ReadAllText(ConfigPath);

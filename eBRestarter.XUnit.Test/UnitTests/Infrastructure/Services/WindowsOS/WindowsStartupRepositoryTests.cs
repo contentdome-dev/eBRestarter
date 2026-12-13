@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
@@ -66,7 +66,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 
             Action act = () => _sut.EnableAutoStart();
 
-            var exception = act.ShouldThrow<InvalidOperationException>();
+            InvalidOperationException exception = act.ShouldThrow<InvalidOperationException>();
             exception.InnerException.ShouldBeOfType<UnauthorizedAccessException>();
         }
 
@@ -75,7 +75,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
         [InlineData(false)]
         public async Task IsAutoStartEnabledAsync_ShouldReturnCorrectStatus(bool isEnabledInRegistry)
         {
-            var fakeRegistryEntries = new Dictionary<string, object>();
+            Dictionary<string, object> fakeRegistryEntries = new();
 
             if (isEnabledInRegistry)
             {
@@ -178,7 +178,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 
             Action act = () => _sut.SetAutoLogon(true);
 
-            var exception = act.ShouldThrow<UnauthorizedAccessException>();
+            UnauthorizedAccessException exception = act.ShouldThrow<UnauthorizedAccessException>();
             exception.Message.ShouldContain("Administrator");
         }
     }

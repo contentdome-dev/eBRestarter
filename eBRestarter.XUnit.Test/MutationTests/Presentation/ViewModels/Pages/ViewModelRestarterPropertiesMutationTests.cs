@@ -2,11 +2,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
@@ -36,8 +36,10 @@ public sealed class ViewModelRestarterPropertiesMutationTests
 
     private ImmediateUiDispatcher.ManualTimer Timer => _dispatcher.Timers.ShouldHaveSingleItem();
 
-    private void SetInstalledBrowser(bool isInstalled) =>
+    private void SetInstalledBrowser(bool isInstalled)
+    {
         _browserCatalog.FindBrowsersAsync().Returns(Task.FromResult<IReadOnlyList<BrowserInfo>>(new List<BrowserInfo> { new() { IsInstalled = isInstalled } }));
+    }
 
     private ViewModelRestarterProperties Create(AppConfig? config = null)
     {
@@ -59,7 +61,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     {
         _options.GetBrowserCacheOptions().Returns(new List<BrowserCacheDeleteOption>());
 
-        var exception = Should.Throw<InvalidOperationException>(() => Create());
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => Create());
 
         exception.Message.ShouldContain(nameof(IUIOptionsProvider.GetBrowserCacheOptions));
     }
@@ -70,7 +72,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [InlineData(5, 0)]
     public void Constructor_ShouldSelectTheStoredCleanupInterval_OrTheFirstOption(int storedDays, int expectedDays)
     {
-        var sut = Create(new AppConfig { Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = storedDays } });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = storedDays } });
 
         sut.SelectedDeleteBrowserCacheOption.Days.ShouldBe(expectedDays);
     }
@@ -78,7 +80,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Constructor_ShouldShowAClampedRuntime_WithoutWritingTheSettings()
     {
-        var sut = Create(new AppConfig { Browser = new BrowserSettings { RuntimeHours = 20, RuntimePauseSeconds = 99 } });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Browser = new BrowserSettings { RuntimeHours = 20, RuntimePauseSeconds = 99 } });
 
         sut.RuntimeHours.ShouldBe(12);
         sut.RuntimePauseSeconds.ShouldBe(60);
@@ -99,7 +101,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     {
         _browserCatalog.FindBrowsersAsync().Returns(new TaskCompletionSource<IReadOnlyList<BrowserInfo>>().Task);
 
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
 
         sut.DeleteBrowserContentCommandIsEnabled.ShouldBeTrue();
         sut.InstallEVisitorAddOnCommandIsEnabled.ShouldBeTrue();
@@ -109,7 +111,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Constructor_ShouldStartWithAnEmptyUsernameInput()
     {
-        var sut = Create(new AppConfig { Username = "SurfUser" });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Username = "SurfUser" });
 
         sut.Username.ShouldBeEmpty();
         sut.AddEVisitorUsernameCommand.CanExecute(null).ShouldBeFalse();
@@ -122,7 +124,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [InlineData(true, true, 2)]
     public void ActiveAutomationCount_ShouldCountTheSwitchedOnAutomations(bool startWithProgram, bool checkAlive, int expectedCount)
     {
-        var sut = Create(new AppConfig { Browser = new BrowserSettings { StartBrowserWithProgrammStart = startWithProgram, CheckBrowserAliveRoutine = checkAlive } });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Browser = new BrowserSettings { StartBrowserWithProgrammStart = startWithProgram, CheckBrowserAliveRoutine = checkAlive } });
 
         sut.ActiveAutomationCount.ShouldBe(expectedCount);
     }
@@ -130,7 +132,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void TogglingTheAutomations_ShouldStoreThem()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
 
         sut.StartBrowserWithProgramStart = true;
         sut.CheckBrowserIsAliveIsOn = true;
@@ -145,7 +147,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [InlineData(5, 20)]
     public void ChangingThePause_ShouldStoreItWithinTheAllowedRange(int requestedSeconds, int expectedSeconds)
     {
-        var sut = Create(new AppConfig { Browser = new BrowserSettings { RuntimePauseSeconds = 40 } });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Browser = new BrowserSettings { RuntimePauseSeconds = 40 } });
 
         sut.RuntimePauseSeconds = requestedSeconds;
 
@@ -156,7 +158,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void SelectingACleanupInterval_ShouldScheduleTheCleanup()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
 
         sut.SelectedDeleteBrowserCacheOption = sut.BrowserDeleteCacheOptionList.Single(option => option.Days == 7);
 
@@ -167,7 +169,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Tick_ShouldHideTheBrowserActions_WhenNoBrowserIsInstalledAnyMore()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
         SetInstalledBrowser(false);
 
         Timer.Fire();
@@ -180,7 +182,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Tick_ShouldCheckOnEveryTick()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
         SetInstalledBrowser(false);
         Timer.Fire();
         SetInstalledBrowser(true);
@@ -194,8 +196,8 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Tick_ShouldBeSkipped_WhileThePreviousCheckRuns()
     {
-        var sut = Create();
-        var pendingCheck = new TaskCompletionSource<IReadOnlyList<BrowserInfo>>();
+        ViewModelRestarterProperties sut = Create();
+        TaskCompletionSource<IReadOnlyList<BrowserInfo>> pendingCheck = new();
         _browserCatalog.FindBrowsersAsync().Returns(pendingCheck.Task);
         Timer.Fire();
 
@@ -213,7 +215,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void Dispose_ShouldStopTheChecksAndIgnoreLaterSettingsChanges()
     {
-        var sut = Create(new AppConfig { Username = "OldUser" });
+        ViewModelRestarterProperties sut = Create(new AppConfig { Username = "OldUser" });
 
         sut.Dispose();
         _store.Update(config => config with { Username = "NewUser" });
@@ -225,7 +227,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public void RegisterToEVisitor_ShouldOpenTheRegistrationPage()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
 
         sut.RegisterToEVisitorCommand.Execute(null);
 
@@ -235,7 +237,7 @@ public sealed class ViewModelRestarterPropertiesMutationTests
     [Fact]
     public async Task DialogCommands_ShouldOpenTheirDialogs()
     {
-        var sut = Create();
+        ViewModelRestarterProperties sut = Create();
 
         await sut.OpenStartupBoostDialogCommand.ExecuteAsync(null);
         await sut.ShowBrowserDeleteContentCommand.ExecuteAsync(null);

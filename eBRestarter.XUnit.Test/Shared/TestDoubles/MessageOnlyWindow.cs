@@ -24,9 +24,12 @@ internal sealed partial class MessageOnlyWindow : IDisposable
     {
         IntPtr handle = CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, MessageOnlyParent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
 
-        return handle == IntPtr.Zero
-            ? throw new InvalidOperationException($"The message-only window could not be created (error {Marshal.GetLastPInvokeError()}).")
-            : new MessageOnlyWindow(handle);
+        if (handle == IntPtr.Zero)
+        {
+            throw new InvalidOperationException($"The message-only window could not be created (error {Marshal.GetLastPInvokeError()}).");
+        }
+
+        return new MessageOnlyWindow(handle);
     }
 
     /// <summary>
@@ -34,7 +37,10 @@ internal sealed partial class MessageOnlyWindow : IDisposable
     /// </summary>
     public bool TakeCloseMessage() => PeekMessage(out _, Handle, WindowCloseMessage, WindowCloseMessage, RemoveMessage);
 
-    public void Dispose() => DestroyWindow(Handle);
+    public void Dispose()
+    {
+        DestroyWindow(Handle);
+    }
 
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     private static partial IntPtr CreateWindowEx(

@@ -1,27 +1,14 @@
-﻿using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed class AdapterChromeBrowserWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger<AdapterChromeBrowserWrapper> logger)
-    : AdapterChromiumBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public sealed class AdapterChromeBrowserWrapper
+    : AdapterChromiumBrowserBaseWrapper
 {
-
     private const string DefaultBrowserRegistryName = "Google Chrome";
     private const string DefaultDisplayName = "Chrome";
     private const string DefaultExeFileName = "chrome.exe";
@@ -31,6 +18,23 @@ public sealed class AdapterChromeBrowserWrapper(
     private const string DefaultProgramFilesSubPath = @"Google\Chrome\Application";
     private const string DefaultRegistryKeyVersion = @"Software\Google\Chrome\BLBeacon";
     private const string DefaultUninstallSubKey = "Google Chrome";
+
+    public AdapterChromeBrowserWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger<AdapterChromeBrowserWrapper> logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
 
 
 

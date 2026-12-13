@@ -1,28 +1,15 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public abstract partial class AdapterChromiumBrowserBaseWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger logger)
-    : AdapterBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public abstract partial class AdapterChromiumBrowserBaseWrapper
+    : AdapterBrowserBaseWrapper
 {
-
     private const string AppPathsRegistryKeyPattern = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{0}";
     private const string CacheDataSubPath = "Cache_Data";
     private const string CacheSubPath = "Cache";
@@ -44,6 +31,23 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
     private const string UserUninstallRegistryKeyPattern = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
     private const string Wow64UninstallRegistryKeyPattern = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
 
+    protected AdapterChromiumBrowserBaseWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
+
 
     protected abstract string BrowserRegistryName { get; }
     protected abstract string ExeFileName { get; }
@@ -55,18 +59,18 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
     {
         get
         {
-            var paths = new List<string>();
+            List<string> paths = [];
 
-            var appPathKey = string.Format(CultureInfo.InvariantCulture, AppPathsRegistryKeyPattern, ExeFileName);
-            var appPath = _settingsPort.GetSystemValue(appPathKey, string.Empty)?.ToString();
+            string appPathKey = string.Format(CultureInfo.InvariantCulture, AppPathsRegistryKeyPattern, ExeFileName);
+            string? appPath = _settingsPort.GetSystemValue(appPathKey, string.Empty)?.ToString();
 
             if (!string.IsNullOrEmpty(appPath))
             {
                 paths.Add(appPath);
             }
 
-            var clientKey = string.Format(CultureInfo.InvariantCulture, StartMenuInternetRegistryKeyPattern, BrowserRegistryName);
-            var clientPath = _settingsPort.GetSystemValue(clientKey, string.Empty)?.ToString();
+            string clientKey = string.Format(CultureInfo.InvariantCulture, StartMenuInternetRegistryKeyPattern, BrowserRegistryName);
+            string? clientPath = _settingsPort.GetSystemValue(clientKey, string.Empty)?.ToString();
 
             if (!string.IsNullOrEmpty(clientPath))
             {
@@ -77,7 +81,7 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
             AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, Wow64UninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, true);
             AddPathFromUninstallKey(paths, string.Format(CultureInfo.InvariantCulture, UserUninstallRegistryKeyPattern, UninstallSubKey), ExeFileName, false);
 
-            var pathPart = _fileSystemPort.CombinePaths(ProgramFilesSubPath, ExeFileName);
+            string pathPart = _fileSystemPort.CombinePaths(ProgramFilesSubPath, ExeFileName);
 
             paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesEnvVar), pathPart));
             paths.Add(_fileSystemPort.CombinePaths(_fileSystemPort.ResolveEnvironmentPath(ProgramFilesX86EnvVar), pathPart));
@@ -91,14 +95,14 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
 
     public override bool IsExtensionInstalled(string? extensionId = null)
     {
-        var idToCheck = string.IsNullOrWhiteSpace(extensionId) ? ExtensionId : extensionId;
+        string idToCheck = string.IsNullOrWhiteSpace(extensionId) ? ExtensionId : extensionId;
 
         if (string.IsNullOrWhiteSpace(idToCheck))
         {
             return false;
         }
 
-        var paths = ResolvePaths();
+        BrowserPaths paths = ResolvePaths();
 
         if (paths.ExtensionsDirs is not { Count: > 0 })
         {
@@ -111,14 +115,14 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
 
     public override BrowserPaths ResolvePaths()
     {
-        var userDataRoot = ProfileDirectory;
+        string userDataRoot = ProfileDirectory;
 
         List<string> cacheDirs = [];
         List<string> cookiesDirs = [];
         List<string> extensionsDirs = [];
         List<string> allProfileFolders = [];
 
-        var defaultPath = _fileSystemPort.CombinePaths(userDataRoot, DefaultProfileFolderName);
+        string defaultPath = _fileSystemPort.CombinePaths(userDataRoot, DefaultProfileFolderName);
 
         if (_fileSystemPort.DirectoryExists(defaultPath))
         {
@@ -127,7 +131,7 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
 
         try
         {
-            var dirs = _fileSystemPort.GetDirectories(userDataRoot, ProfileFolderSearchPattern);
+            string[] dirs = _fileSystemPort.GetDirectories(userDataRoot, ProfileFolderSearchPattern);
             allProfileFolders.AddRange(dirs);
         }
         catch (Exception exception)
@@ -135,7 +139,7 @@ public abstract partial class AdapterChromiumBrowserBaseWrapper(
             LogBrowserProfileDiscoveryFailed(_logger, exception, userDataRoot);
         }
 
-        foreach (var profilePath in allProfileFolders)
+        foreach (string profilePath in allProfileFolders)
         {
             cacheDirs.Add(_fileSystemPort.CombinePaths(profilePath, CacheSubPath, CacheDataSubPath));
             cacheDirs.Add(_fileSystemPort.CombinePaths(profilePath, ServiceWorkerSubPath));

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Domain.Services;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.RestartCycle;
@@ -14,16 +14,16 @@ public sealed class RestartTaskDisplayStateHandlerMutationTests
     [Fact]
     public void RetrieveCurrentState_ShouldShowTheTaskSettings()
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
             Username = "TestUser",
             Browser = new BrowserSettings { Selected = "Firefox", RuntimeHours = 2, RuntimePauseSeconds = 45, CheckBrowserAliveRoutine = true },
         });
-        var sut = new RestartTaskDisplayStateHandler(
+        RestartTaskDisplayStateHandler sut = new(
             new BrowserCleanupScheduleService(new FakeTimeProvider(new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero))),
             store);
 
-        var state = sut.RetrieveCurrentState();
+        RestartTaskDisplayState state = sut.RetrieveCurrentState();
 
         state.ShouldBe(new RestartTaskDisplayState
         {

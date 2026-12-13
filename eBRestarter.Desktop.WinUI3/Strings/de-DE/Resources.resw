@@ -528,15 +528,6 @@
   <data name="ActivateApi_SaveError" xml:space="preserve">
     <value>Der API-Schlüssel konnte nicht verschlüsselt werden und wurde deshalb nicht gespeichert. Bitte erneut versuchen.</value>
   </data>
-  <data name="ActivateApi_FileNotFound" xml:space="preserve">
-    <value>Datei nicht gefunden.</value>
-  </data>
-  <data name="ActivateApi_ImportSuccess" xml:space="preserve">
-    <value>Daten importiert. Bitte jetzt 'Aktivieren' klicken.</value>
-  </data>
-  <data name="ActivateApi_ImportError" xml:space="preserve">
-    <value>Fehler: Die Datei hat ein falsches Format.</value>
-  </data>
   <data name="ActivateApiDialog.Title" xml:space="preserve">
     <value>API-Zugang aktivieren</value>
   </data>

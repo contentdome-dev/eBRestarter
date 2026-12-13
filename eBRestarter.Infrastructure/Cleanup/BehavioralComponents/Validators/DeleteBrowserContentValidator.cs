@@ -1,9 +1,9 @@
-﻿using FluentValidation;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using FluentValidation;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
 
-public sealed class DeleteBrowserContentValidator : AbstractValidator<DeleteBrowserContentRequest>
+public sealed partial class DeleteBrowserContentValidator : AbstractValidator<DeleteBrowserContentRequest>
 {
 
     private const string BrowserTypeRequiredErrorMessage = "A valid browser type must be selected.";

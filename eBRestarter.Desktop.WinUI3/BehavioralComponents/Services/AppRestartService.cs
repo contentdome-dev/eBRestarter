@@ -1,14 +1,19 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Windows.ApplicationModel.Core;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
-public sealed partial class AppRestartService(ILogger<AppRestartService> logger) : IAppRestarter
+public sealed partial class AppRestartService : IAppRestarter
 {
-    private readonly ILogger<AppRestartService> _logger = logger;
+    private readonly ILogger<AppRestartService> _logger;
+
+    public AppRestartService(ILogger<AppRestartService> logger)
+    {
+        _logger = logger;
+    }
 
     public bool TryRestart()
     {

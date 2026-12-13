@@ -1,7 +1,6 @@
-using System;
 using System.Text;
 
-namespace eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+namespace eBRestarter.Application.Common.BehavioralComponents.Extensions;
 
 public static class LogRedaction
 {
@@ -35,7 +34,9 @@ public static class LogRedaction
     private static string ReplaceWholeFolder(string text, string folder)
     {
         StringBuilder? builder = null;
+
         int copiedUpTo = 0;
+
         int index = text.IndexOf(folder, StringComparison.OrdinalIgnoreCase);
 
         while (index >= 0)
@@ -44,15 +45,25 @@ public static class LogRedaction
 
             if (end == text.Length || !IsFolderNameCharacter(text[end]))
             {
-                builder ??= new StringBuilder(text.Length);
+                if (builder is null)
+                {
+                    builder = new StringBuilder(text.Length);
+                }
+
                 builder.Append(text, copiedUpTo, index - copiedUpTo).Append(UserProfileMarker);
+
                 copiedUpTo = end;
             }
 
             index = text.IndexOf(folder, end, StringComparison.OrdinalIgnoreCase);
         }
 
-        return builder is null ? text : builder.Append(text, copiedUpTo, text.Length - copiedUpTo).ToString();
+        if (builder is null)
+        {
+            return text;
+        }
+
+        return builder.Append(text, copiedUpTo, text.Length - copiedUpTo).ToString();
     }
 
     private static bool IsFolderNameCharacter(char character) => char.IsLetterOrDigit(character) || character is '.' or '-' or '_';
@@ -80,18 +91,19 @@ public static class LogRedaction
         }
 
         // Scheme, host and port only: user information before the host is dropped, the query is never logged.
-        var schemeAndServer = parsedUrl.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
+        string schemeAndServer = parsedUrl.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
 
         // The user segment is the last segment that is not empty, also when the path ends with a separator.
-        var path = parsedUrl.AbsolutePath.TrimEnd('/');
-        var lastSeparatorIndex = path.LastIndexOf('/');
+        string path = parsedUrl.AbsolutePath.TrimEnd('/');
+
+        int lastSeparatorIndex = path.LastIndexOf('/');
 
         if (lastSeparatorIndex < 0)
         {
             return $"{schemeAndServer}/";
         }
 
-        var pathWithoutLastSegment = path[..(lastSeparatorIndex + 1)];
+        string pathWithoutLastSegment = path[..(lastSeparatorIndex + 1)];
 
         return $"{schemeAndServer}{pathWithoutLastSegment}{RedactedSegmentMarker}";
     }

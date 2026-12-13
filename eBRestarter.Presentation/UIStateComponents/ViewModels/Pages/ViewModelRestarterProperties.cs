@@ -1,20 +1,22 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.Policies;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.Policies;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
+using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -41,7 +43,7 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
 
     private volatile bool _disposed;
     private int _browserCheckInFlight;
-    private bool _isInitializing = true;
+    private readonly bool _isInitializing = true;
 
     public ViewModelRestarterProperties(
         IInboundPortBrowserCatalog browserCatalog,
@@ -70,14 +72,13 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
 
         SavedUsername = _settingsStore.Current.Username;
 
-        var browser = _settingsStore.Current.Browser;
+        BrowserSettings browser = _settingsStore.Current.Browser;
         RuntimePauseSeconds = browser.RuntimePauseSeconds;
         RuntimeHours = browser.RuntimeHours;
         StartBrowserWithProgramStart = browser.StartBrowserWithProgrammStart;
         CheckBrowserIsAliveIsOn = browser.CheckBrowserAliveRoutine;
-        SelectedDeleteBrowserCacheOption =
-            BrowserDeleteCacheOptionList.FirstOrDefault(option => option.Days == browser.DeleteBrowserCacheIntervalDays)
-            ?? BrowserDeleteCacheOptionList[0];
+        BrowserCacheDeleteOption? matchingCleanupOption = BrowserDeleteCacheOptionList.FirstOrDefault(option => option.Days == browser.DeleteBrowserCacheIntervalDays);
+        SelectedDeleteBrowserCacheOption = matchingCleanupOption ?? BrowserDeleteCacheOptionList[0];
 
         _isInitializing = false;
 
@@ -90,9 +91,22 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
         CheckInstalledBrowsersAsync().Forget(_logger, nameof(CheckInstalledBrowsersAsync));
     }
 
-    public int BrowserRuntimeHoursMax => BrowserRuntimeHoursMaximum;
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Bound via WinUI x:Bind on the ViewModel instance.")]
+    public int BrowserRuntimeHoursMax
+    {
+        get
+        {
+            return BrowserRuntimeHoursMaximum;
+        }
+    }
+
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Bound via WinUI x:Bind on the ViewModel instance.")]
     public int BrowserRuntimeHoursMin => BrowserRuntimeHoursMinimum;
+
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Bound via WinUI x:Bind on the ViewModel instance.")]
     public int RuntimePauseSecondsMax => RuntimePauseSecondsMaximum;
+
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Bound via WinUI x:Bind on the ViewModel instance.")]
     public int RuntimePauseSecondsMin => RuntimePauseSecondsMinimum;
 
     public ReadOnlyCollection<BrowserCacheDeleteOption> BrowserDeleteCacheOptionList { get; }
@@ -100,7 +114,25 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
     /// <summary>
     /// How many of the two automations (start with the program, detect a closed browser) are on.
     /// </summary>
-    public int ActiveAutomationCount => (StartBrowserWithProgramStart ? 1 : 0) + (CheckBrowserIsAliveIsOn ? 1 : 0);
+    public int ActiveAutomationCount
+    {
+        get
+        {
+            int count = 0;
+
+            if (StartBrowserWithProgramStart)
+            {
+                count++;
+            }
+
+            if (CheckBrowserIsAliveIsOn)
+            {
+                count++;
+            }
+
+            return count;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveAutomationCount))]
@@ -130,11 +162,15 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
     [NotifyCanExecuteChangedFor(nameof(AddEVisitorUsernameCommand))]
     public partial string Username { get; set; } = string.Empty;
 
-    partial void OnCheckBrowserIsAliveIsOnChanged(bool value) =>
+    partial void OnCheckBrowserIsAliveIsOnChanged(bool value)
+    {
         UpdateBrowserSettings(browser => browser with { CheckBrowserAliveRoutine = value });
+    }
 
-    partial void OnStartBrowserWithProgramStartChanged(bool value) =>
+    partial void OnStartBrowserWithProgramStartChanged(bool value)
+    {
         UpdateBrowserSettings(browser => browser with { StartBrowserWithProgrammStart = value });
+    }
 
     partial void OnRuntimeHoursChanged(int value)
     {
@@ -183,7 +219,10 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
     private Task OpenStartupBoostDialogAsync() => _dialogService.ShowTurnOffEdgeStartupBoostDialogAsync();
 
     [RelayCommand]
-    public void RegisterToEVisitor() => _urlLauncher.OpenUrl(PresentationLinks.EVisitorRegistration);
+    public void RegisterToEVisitor()
+    {
+        _urlLauncher.OpenUrl(PresentationLinks.EVisitorRegistration);
+    }
 
     [RelayCommand]
     private Task ShowBrowserDeleteContentAsync() => _dialogService.ShowDeleteBrowserContentDialogAsync();
@@ -228,12 +267,20 @@ public sealed partial class ViewModelRestarterProperties : ObservableObject, IDi
             return;
         }
 
-        _settingsStore.Update(config => config with { Browser = change(config.Browser) });
+        _settingsStore.Update(config =>
+        {
+            BrowserSettings updatedBrowser = change(config.Browser);
+
+            return config with
+            {
+                Browser = updatedBrowser
+            };
+        });
     }
 
     private async Task CheckInstalledBrowsersAsync()
     {
-        var browsers = await _browserCatalog.FindBrowsersAsync().ConfigureAwait(false);
+        IReadOnlyList<BrowserInfo> browsers = await _browserCatalog.FindBrowsersAsync().ConfigureAwait(false);
         bool hasInstalledBrowsers = browsers.Any(browser => browser.IsInstalled);
 
         _uiDispatcher.TryEnqueue(() =>

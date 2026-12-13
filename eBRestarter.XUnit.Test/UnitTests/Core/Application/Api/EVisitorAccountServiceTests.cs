@@ -1,13 +1,11 @@
-using System.Text;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Api.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Application.Api.BehavioralComponents.Services;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Api;
 
@@ -16,18 +14,17 @@ public sealed class EVisitorAccountServiceTests
 {
     private readonly IOutboundPortApiAuthenticationProvider _authentication = Substitute.For<IOutboundPortApiAuthenticationProvider>();
     private readonly IOutboundPortEVisitorApiProvider _api = Substitute.For<IOutboundPortEVisitorApiProvider>();
-    private readonly IOutboundPortFileSystem _fileSystem = Substitute.For<IOutboundPortFileSystem>();
 
     private (EVisitorAccountService Sut, InMemoryAppConfigRepository Repository) Create(AppConfig? config = null)
     {
-        var (store, repository) = InMemoryAppConfigRepository.CreateStore(config);
-        return (new EVisitorAccountService(_authentication, _api, _fileSystem, store), repository);
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository? repository) = InMemoryAppConfigRepository.CreateStore(config);
+        return (new EVisitorAccountService(_authentication, _api, store), repository);
     }
 
     [Fact]
     public void Credentials_ShouldBeNull_WhenTheApiIsNotActivated()
     {
-        var (sut, _) = Create();
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository _) = Create();
 
         sut.Credentials.ShouldBeNull();
     }
@@ -36,9 +33,9 @@ public sealed class EVisitorAccountServiceTests
     public async Task ActivateAsync_ShouldStoreTheCredentials_WhenTheyAreValid()
     {
         _authentication.VerifyCredentialsAsync("user", "key").Returns(ApiCredentialsCheck.Valid);
-        var (sut, repository) = Create();
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository? repository) = Create();
 
-        var check = await sut.ActivateAsync("user", "key");
+        ApiCredentialsCheck check = await sut.ActivateAsync("user", "key");
 
         check.ShouldBe(ApiCredentialsCheck.Valid);
         repository.Stored.Settings.ApiUsername.ShouldBe("user");
@@ -52,9 +49,9 @@ public sealed class EVisitorAccountServiceTests
     public async Task ActivateAsync_ShouldNotStoreTheCredentials_WhenTheCheckFails(ApiCredentialsCheck failure)
     {
         _authentication.VerifyCredentialsAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(failure);
-        var (sut, repository) = Create();
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository? repository) = Create();
 
-        var check = await sut.ActivateAsync("user", "wrong");
+        ApiCredentialsCheck check = await sut.ActivateAsync("user", "wrong");
 
         check.ShouldBe(failure);
         repository.SaveCount.ShouldBe(0);
@@ -63,7 +60,7 @@ public sealed class EVisitorAccountServiceTests
     [Fact]
     public void RemoveCredentials_ShouldClearOnlyTheCredentials()
     {
-        var (sut, repository) = Create(new AppConfig
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository? repository) = Create(new AppConfig
         {
             Username = "HauptUser",
             Settings = new GeneralSettings { Theme = "Dark", Language = 1, ApiUsername = "api", ApiKey = "secret" },
@@ -81,9 +78,9 @@ public sealed class EVisitorAccountServiceTests
     [Fact]
     public async Task RetrieveEarningsAsync_ShouldNotCallTheApi_WithoutCredentials()
     {
-        var (sut, _) = Create();
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository _) = Create();
 
-        var earnings = await sut.RetrieveEarningsAsync();
+        EarningsData? earnings = await sut.RetrieveEarningsAsync();
 
         earnings.ShouldBeNull();
         await _api.DidNotReceiveWithAnyArgs().RetrieveEarningsAsync(default!);
@@ -92,39 +89,11 @@ public sealed class EVisitorAccountServiceTests
     [Fact]
     public async Task RetrieveEarningsAsync_ShouldPassTheStoredCredentials()
     {
-        var (sut, _) = Create(new AppConfig { Settings = new GeneralSettings { ApiUsername = "api", ApiKey = "secret" } });
+        (EVisitorAccountService? sut, InMemoryAppConfigRepository _) = Create(new AppConfig { Settings = new GeneralSettings { ApiUsername = "api", ApiKey = "secret" } });
 
         await sut.RetrieveEarningsAsync();
 
         await _api.Received(1).RetrieveEarningsAsync(new ApiCredentials("api", "secret"));
-    }
-
-    [Fact]
-    public void ReadLegacyCredentialsFile_ShouldReadUsernameAndKey()
-    {
-        var buffer = new MemoryStream();
-        using (var writer = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true))
-        {
-            writer.Write("legacyUser");
-            writer.Write("legacyKey");
-        }
-
-        buffer.Position = 0;
-        _fileSystem.OpenRead("legacy.dat").Returns(buffer);
-        var (sut, _) = Create();
-
-        var credentials = sut.ReadLegacyCredentialsFile("legacy.dat");
-
-        credentials.ShouldBe(new ApiCredentials("legacyUser", "legacyKey"));
-    }
-
-    [Fact]
-    public void ReadLegacyCredentialsFile_ShouldThrowIOException_ForTruncatedFiles()
-    {
-        _fileSystem.OpenRead("broken.dat").Returns(new MemoryStream([1, 2]));
-        var (sut, _) = Create();
-
-        Should.Throw<IOException>(() => sut.ReadLegacyCredentialsFile("broken.dat"));
     }
 
     [Fact]

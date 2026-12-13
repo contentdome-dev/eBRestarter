@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
@@ -29,7 +29,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     {
         get
         {
-            using var currentProcess = Process.GetCurrentProcess();
+            using Process currentProcess = Process.GetCurrentProcess();
 
             return new TheoryData<string> { "System", "Idle", "explorer", "EXPLORER", currentProcess.ProcessName.ToUpperInvariant() };
         }
@@ -39,7 +39,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [MemberData(nameof(IgnoredProcessNames))]
     public async Task CloseAllOpenProgramsAsync_ShouldOnlyReleaseProtectedProcesses(string processName)
     {
-        var process = CreateProcess(processName);
+        IProcess process = CreateProcess(processName);
         _processWrapper.GetProcesses().Returns([process]);
 
         await CreateSut().CloseAllOpenProgramsAsync(1000);
@@ -52,7 +52,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldReleaseAProgramWithoutWindowWithoutWaitingForIt()
     {
-        var process = CreateProcess("BackgroundService");
+        IProcess process = CreateProcess("BackgroundService");
         _processWrapper.GetProcesses().Returns([process]);
 
         await CreateSut().CloseAllOpenProgramsAsync(1000);
@@ -65,7 +65,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldReleaseAProgram_WhenItsWindowCannotBeRead()
     {
-        var process = Substitute.For<IProcess>();
+        IProcess process = Substitute.For<IProcess>();
         process.ProcessName.Returns("Exited");
         process.MainWindowHandle.Returns(_ => throw new InvalidOperationException("exited"));
         _processWrapper.GetProcesses().Returns([process]);
@@ -79,13 +79,13 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldAskAProgramWithWindowToCloseAndWaitForIt()
     {
-        using var window = MessageOnlyWindow.Create();
-        var process = CreateProcess("Editor");
+        using MessageOnlyWindow window = MessageOnlyWindow.Create();
+        IProcess process = CreateProcess("Editor");
         process.MainWindowHandle.Returns(window.Handle);
         process.WaitForExitAsync().Returns(Task.CompletedTask);
         _processWrapper.GetProcesses().Returns([process]);
 
-        var closing = CreateSut().CloseAllOpenProgramsAsync(5000);
+        Task closing = CreateSut().CloseAllOpenProgramsAsync(5000);
         bool closeRequested = window.TakeCloseMessage();
         await closing;
 
@@ -105,18 +105,18 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [MemberData(nameof(WaitFailures))]
     public async Task CloseAllOpenProgramsAsync_ShouldSkipAProgramThatCannotBeWaitedFor_AndStillWaitForTheOthers(Exception failure)
     {
-        using var window = MessageOnlyWindow.Create();
-        var elevated = CreateProcess("Taskmgr");
+        using MessageOnlyWindow window = MessageOnlyWindow.Create();
+        IProcess elevated = CreateProcess("Taskmgr");
         elevated.MainWindowHandle.Returns(window.Handle);
         elevated.WaitForExitAsync().Returns(Task.FromException(failure));
-        var editor = CreateProcess("Editor");
+        IProcess editor = CreateProcess("Editor");
         editor.MainWindowHandle.Returns(window.Handle);
-        var editorExited = new TaskCompletionSource();
+        TaskCompletionSource editorExited = new();
         editor.WaitForExitAsync().Returns(editorExited.Task);
         _processWrapper.GetProcesses().Returns([elevated, editor]);
 
-        var closing = CreateSut().CloseAllOpenProgramsAsync(5000);
-        var finishedBeforeTheEditorClosed = closing.IsCompleted;
+        Task closing = CreateSut().CloseAllOpenProgramsAsync(5000);
+        bool finishedBeforeTheEditorClosed = closing.IsCompleted;
         editorExited.SetResult();
         await closing;
         while (window.TakeCloseMessage())
@@ -126,7 +126,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
         finishedBeforeTheEditorClosed.ShouldBeFalse();
         elevated.Received(1).Dispose();
         editor.Received(1).Dispose();
-        var warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Warning).ShouldHaveSingleItem();
+        FakeLogRecord warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Warning).ShouldHaveSingleItem();
         warning.Id.Id.ShouldBe(LogEventIds.OperatingSystem.ProcessExitWaitFailed);
         warning.Level.ShouldBe(LogLevel.Warning);
         warning.Message.ShouldContain("Taskmgr");
@@ -136,8 +136,8 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldFail_WhenWaitingFailsUnexpectedly()
     {
-        using var window = MessageOnlyWindow.Create();
-        var process = CreateProcess("Editor");
+        using MessageOnlyWindow window = MessageOnlyWindow.Create();
+        IProcess process = CreateProcess("Editor");
         process.MainWindowHandle.Returns(window.Handle);
         process.WaitForExitAsync().Returns(Task.FromException(new FormatException("bug")));
         _processWrapper.GetProcesses().Returns([process]);
@@ -151,13 +151,13 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public async Task CloseAllOpenProgramsAsync_ShouldReleaseAProgram_WhenItDoesNotCloseInTime()
     {
-        var process = CreateProcess("Editor");
+        IProcess process = CreateProcess("Editor");
         process.WaitForExitAsync().Returns(new TaskCompletionSource().Task);
         _processWrapper.GetProcesses().Returns([process]);
         Task closing;
 
         // The window is destroyed on the thread that created it, before the wait continues elsewhere.
-        using (var window = MessageOnlyWindow.Create())
+        using (MessageOnlyWindow window = MessageOnlyWindow.Create())
         {
             process.MainWindowHandle.Returns(window.Handle);
             closing = CreateSut().CloseAllOpenProgramsAsync(1);
@@ -189,7 +189,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public void RunInstaller_ShouldRedirectTheErrorOutputOfMsiexec()
     {
-        var process = CreateProcess("msiexec");
+        IProcess process = CreateProcess("msiexec");
         process.StandardOutput.Returns(new StreamReader(new MemoryStream()));
         process.StandardError.Returns(new StreamReader(new MemoryStream()));
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(process);
@@ -232,7 +232,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public void ShutdownComputer_ShouldStartShutdownThroughTheShell_AndReportTheAcceptedRestart()
     {
-        var shutdown = CreateProcess("shutdown");
+        IProcess shutdown = CreateProcess("shutdown");
         shutdown.WaitForExit(10000).Returns(true);
         shutdown.ExitCode.Returns(0);
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
@@ -252,14 +252,14 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [InlineData(5)]
     public void ShutdownComputer_ShouldReportARefusedRestart_WithTheExitCode(int exitCode)
     {
-        var shutdown = CreateProcess("shutdown");
+        IProcess shutdown = CreateProcess("shutdown");
         shutdown.WaitForExit(10000).Returns(true);
         shutdown.ExitCode.Returns(exitCode);
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
 
         CreateSut().ShutdownComputer().ShouldBeFalse();
 
-        var error = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Error).ShouldHaveSingleItem();
+        FakeLogRecord error = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Error).ShouldHaveSingleItem();
         error.Id.Id.ShouldBe(LogEventIds.OperatingSystem.ProcessShutdownFailed);
         error.Message.ShouldContain(exitCode.ToString(CultureInfo.InvariantCulture));
     }
@@ -267,7 +267,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [Fact]
     public void ShutdownComputer_ShouldReportARefusedRestart_WhenShutdownDoesNotEndInTime()
     {
-        var shutdown = CreateProcess("shutdown");
+        IProcess shutdown = CreateProcess("shutdown");
         shutdown.WaitForExit(10000).Returns(false);
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(shutdown);
 
@@ -312,13 +312,13 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     [InlineData(2)]
     public async Task StartExecutableAsync_ShouldStartTheFileThroughTheShell_AndReturnTheExitCodeOnceItEnds(int exitCode)
     {
-        var process = CreateProcess("setup");
-        var exited = new TaskCompletionSource();
+        IProcess process = CreateProcess("setup");
+        TaskCompletionSource exited = new();
         process.WaitForExitAsync().Returns(exited.Task);
         process.ExitCode.Returns(exitCode);
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(process);
 
-        var running = CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe");
+        Task<int?> running = CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe");
 
         running.IsCompleted.ShouldBeFalse();
         exited.SetResult();
@@ -340,7 +340,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
     {
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Throws(new InvalidOperationException("denied"));
 
-        var exception = await Should.ThrowAsync<InvalidOperationException>(() => CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe"));
+        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(() => CreateSut().StartExecutableAsync(@"C:\Setup\setup.exe"));
 
         exception.Message.ShouldContain(@"C:\Setup\setup.exe");
         exception.InnerException.ShouldNotBeNull().Message.ShouldBe("denied");
@@ -398,7 +398,7 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
 
     private static IProcess CreateProcess(string name)
     {
-        var process = Substitute.For<IProcess>();
+        IProcess process = Substitute.For<IProcess>();
         process.ProcessName.Returns(name);
         process.MainWindowHandle.Returns(IntPtr.Zero);
 
@@ -409,12 +409,14 @@ public sealed class AdapterWindowsProcessControlWrapperMutationTests
 
     private void StartInstallerWithOutput(string output, string error)
     {
-        var process = CreateProcess("msiexec");
+        IProcess process = CreateProcess("msiexec");
         process.StandardOutput.Returns(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(output))));
         process.StandardError.Returns(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(error))));
         _processWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(process);
     }
 
-    private IEnumerable<FakeLogRecord> InstallerOutputEntries() =>
-        _logger.Collector.GetSnapshot().Where(entry => entry.Id.Id == LogEventIds.OperatingSystem.InstallerOutputReceived);
+    private IEnumerable<FakeLogRecord> InstallerOutputEntries()
+    {
+        return _logger.Collector.GetSnapshot().Where(entry => entry.Id.Id == LogEventIds.OperatingSystem.InstallerOutputReceived);
+    }
 }

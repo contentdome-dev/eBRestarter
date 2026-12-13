@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
 /// <summary>
 /// Reason that accompanies a cycle state. The UI turns it into a localized text.

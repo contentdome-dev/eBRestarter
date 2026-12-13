@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.IO;
 using System.Linq;
-using eBRestarter.Core.Application.Update.UseCases;
+using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;

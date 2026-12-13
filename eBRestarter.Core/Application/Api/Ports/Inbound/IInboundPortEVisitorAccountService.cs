@@ -1,7 +1,7 @@
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Api.Ports.Inbound;
+namespace eBRestarter.Application.Api.Ports.Inbound;
 
 /// <summary>
 /// The user's eBesucher API access: credentials and the statistics that require them.
@@ -18,12 +18,6 @@ public interface IInboundPortEVisitorAccountService
     Task<ApiCredentialsCheck> ActivateAsync(string username, string apiKey);
 
     void RemoveCredentials();
-
-    /// <summary>
-    /// Reads the credentials file written by older eBRestarter versions (username and key as binary strings).
-    /// </summary>
-    /// <exception cref="IOException">The file could not be read or has an unexpected format.</exception>
-    ApiCredentials ReadLegacyCredentialsFile(string filePath);
 
     /// <summary>Earnings statistics; <see langword="null"/> when the API is not activated or the request failed.</summary>
     Task<EarningsData?> RetrieveEarningsAsync();

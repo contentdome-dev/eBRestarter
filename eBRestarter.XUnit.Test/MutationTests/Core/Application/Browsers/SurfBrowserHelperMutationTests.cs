@@ -1,6 +1,6 @@
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.BehavioralComponents.Helpers;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.BehavioralComponents.Helpers;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Browsers;
 
@@ -13,7 +13,7 @@ public sealed class SurfBrowserHelperMutationTests
     [InlineData("   ")]
     public void TryResolve_ShouldUseEdge_AsLongAsNoBrowserIsChosen(string? selected)
     {
-        SurfBrowserHelper.TryResolve(selected, out var browserType).ShouldBeTrue();
+        SurfBrowserHelper.TryResolve(selected, out BrowserType browserType).ShouldBeTrue();
 
         browserType.ShouldBe(BrowserType.Edge);
         SurfBrowserHelper.DefaultBrowser.ShouldBe(BrowserType.Edge);
@@ -27,7 +27,7 @@ public sealed class SurfBrowserHelperMutationTests
     [InlineData("Edge", BrowserType.Edge)]
     public void TryResolve_ShouldUseTheChosenBrowser(string selected, BrowserType expected)
     {
-        SurfBrowserHelper.TryResolve(selected, out var browserType).ShouldBeTrue();
+        SurfBrowserHelper.TryResolve(selected, out BrowserType browserType).ShouldBeTrue();
 
         browserType.ShouldBe(expected);
     }
@@ -39,7 +39,7 @@ public sealed class SurfBrowserHelperMutationTests
     [InlineData("-1")]
     public void TryResolve_ShouldRejectAnUnknownBrowser(string selected)
     {
-        SurfBrowserHelper.TryResolve(selected, out var browserType).ShouldBeFalse();
+        SurfBrowserHelper.TryResolve(selected, out BrowserType browserType).ShouldBeFalse();
 
         browserType.ShouldBe(SurfBrowserHelper.DefaultBrowser);
     }

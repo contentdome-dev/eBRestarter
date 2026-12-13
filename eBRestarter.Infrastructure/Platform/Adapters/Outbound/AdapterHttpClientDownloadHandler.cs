@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Buffers;
 using System.IO;
 using System.Net.Http;
@@ -6,8 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.DependencyInjection;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -116,7 +116,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
     {
         HttpClient httpClient = CreateHttpClient();
 
-        using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+        using HttpResponseMessage response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         // The address after all redirects: a check of the first address alone would let a redirect lead anywhere.
@@ -126,18 +126,18 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
             throw new InvalidOperationException($"{SourceRejectedExceptionMessage}{source}");
         }
 
-        var totalBytes = response.Content.Headers.ContentLength ?? UnknownContentLength;
-        var canReportProgress = totalBytes != UnknownContentLength;
+        long totalBytes = response.Content.Headers.ContentLength ?? UnknownContentLength;
+        bool canReportProgress = totalBytes != UnknownContentLength;
 
         if (totalBytes > MaximumDownloadSizeBytes)
         {
             throw new InvalidOperationException(SizeLimitExceededExceptionMessage);
         }
 
-        var contentStream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
+        Stream contentStream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         await using (contentStream.ConfigureAwait(false))
         {
-            var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, BufferSizeBytes, useAsync: true);
+            FileStream fileStream = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, BufferSizeBytes, useAsync: true);
             await using (fileStream.ConfigureAwait(false))
             {
                 byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSizeBytes);
@@ -168,7 +168,7 @@ public sealed class AdapterHttpClientDownloadHandler : IOutboundPortHttpDownload
                             {
                                 lastUpdate = elapsed;
 
-                                var percentage = (double)totalRead / totalBytes * PercentageMultiplier;
+                                double percentage = (double)totalRead / totalBytes * PercentageMultiplier;
 
                                 progress.Report(new DownloadProgressStatus(totalRead, totalBytes, percentage));
                             }

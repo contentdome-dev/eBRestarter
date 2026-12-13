@@ -13,7 +13,7 @@ public sealed class IconCreditProviderMutationTests
     [Fact]
     public void GetIconCredits_ShouldCreditEveryBrowserIconWithItsSourceAndLink()
     {
-        var credits = new IconCreditProvider().GetIconCredits();
+        List<IconCredit> credits = new IconCreditProvider().GetIconCredits();
 
         credits.ShouldBe(new[]
         {
@@ -25,11 +25,14 @@ public sealed class IconCreditProviderMutationTests
         });
     }
 
-    private static IconCredit Credit(string creator, string fileName, string url) => new()
+    private static IconCredit Credit(string creator, string fileName, string url)
     {
-        IconCreator = creator,
-        IconImageSource = IconFolder + fileName,
-        IconHyperLink = url,
-        IconHyperLinkContent = url,
-    };
+        return new()
+        {
+            IconCreator = creator,
+            IconImageSource = IconFolder + fileName,
+            IconHyperLink = url,
+            IconHyperLinkContent = url,
+        };
+    }
 }

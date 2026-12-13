@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+﻿using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Outbound;
+namespace eBRestarter.Application.Browsers.Ports.Outbound;
 
 public interface IOutboundPortBrowserFactory
 {

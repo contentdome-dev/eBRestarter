@@ -3,9 +3,9 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
@@ -136,7 +136,7 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
 
         CreateChrome().Start("https://www.ebesucher.de/surfbar/SecretSurfer42");
 
-        var records = _logger.Collector.GetSnapshot();
+        IReadOnlyList<FakeLogRecord> records = _logger.Collector.GetSnapshot();
         records.ShouldNotBeEmpty();
         records.ShouldAllBe(record => !record.Message.Contains("SecretSurfer42", StringComparison.OrdinalIgnoreCase));
         records.SelectMany(record => record.StructuredState ?? [])
@@ -146,7 +146,7 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
     [Fact]
     public void AddPathFromUninstallKey_ShouldThrowArgumentNullException_WhenTheListIsNull()
     {
-        var sut = new UninstallKeyBrowser(_doubles);
+        UninstallKeyBrowser sut = new(_doubles);
 
         Should.Throw<ArgumentNullException>(() => sut.AddFromUninstallKey(null!));
     }
@@ -155,7 +155,7 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
     public void AddPathFromUninstallKey_ShouldIgnoreAnEmptyInstallLocation()
     {
         _doubles.Registry.GetSystemValue(@"SOFTWARE\Test", "InstallLocation").Returns(string.Empty);
-        var sut = new UninstallKeyBrowser(_doubles);
+        UninstallKeyBrowser sut = new(_doubles);
         List<string> paths = [];
 
         sut.AddFromUninstallKey(paths);
@@ -166,9 +166,13 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
     private AdapterChromeBrowserWrapper CreateChrome() => new(
         _doubles.ProcessControl, _doubles.Registry, _doubles.FileSystem, _doubles.ProcessService, _doubles.StoragePaths, _logger);
 
-    private sealed class UninstallKeyBrowser(BrowserTestDoubles doubles)
-        : AdapterBrowserBaseWrapper(doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths, Substitute.For<ILogger>())
+    private sealed class UninstallKeyBrowser
+        : AdapterBrowserBaseWrapper
     {
+        public UninstallKeyBrowser(BrowserTestDoubles doubles)
+            : base(doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths, Substitute.For<ILogger>())
+        {
+        }
         public override BrowserType Type => BrowserType.Edge;
         public override string DisplayName => "Test";
         public override string IconPath => string.Empty;
@@ -178,7 +182,10 @@ public sealed class AdapterBrowserBaseWrapperMutationTests
         protected override string RegistryKeyVersion => @"Software\Test";
         protected override List<string> ExecutablePaths => [];
 
-        public void AddFromUninstallKey(List<string> paths) => AddPathFromUninstallKey(paths, @"SOFTWARE\Test", "test.exe", isHklm: true);
+        public void AddFromUninstallKey(List<string> paths)
+        {
+            AddPathFromUninstallKey(paths, @"SOFTWARE\Test", "test.exe", isHklm: true);
+        }
 
         public override bool IsExtensionInstalled(string? extensionId = null) => false;
 

@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Outbound;
+namespace eBRestarter.Application.Browsers.Ports.Outbound;
 
 /// <summary>
 /// The configuration file inside the TabRestarter extension folder.

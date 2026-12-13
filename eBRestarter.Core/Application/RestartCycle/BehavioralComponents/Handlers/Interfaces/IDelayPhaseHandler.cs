@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
 
 public interface IDelayPhaseHandler
 {

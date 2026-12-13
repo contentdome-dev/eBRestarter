@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -22,7 +23,7 @@ public class FirefoxBrowserTests
     [Fact]
     public void ResolvePaths_ShouldPointIntoTheDedicatedProfileOnly()
     {
-        var paths = CreateFirefox().ResolvePaths();
+        BrowserPaths paths = CreateFirefox().ResolvePaths();
 
         paths.CacheDirs.ShouldBe([$@"{Profile}\cache2\entries", $@"{Profile}\startupCache"]);
         paths.CookiesDirs.ShouldBe([$@"{Profile}\storage\default"]);

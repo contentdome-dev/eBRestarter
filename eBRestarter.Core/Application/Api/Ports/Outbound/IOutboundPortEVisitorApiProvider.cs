@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.Api.Ports.Outbound;
+namespace eBRestarter.Application.Api.Ports.Outbound;
 
 public interface IOutboundPortEVisitorApiProvider
 {

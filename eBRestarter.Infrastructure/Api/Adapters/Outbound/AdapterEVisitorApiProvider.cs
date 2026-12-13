@@ -1,80 +1,84 @@
-﻿using System;
-using System.Linq;
-using System.Net.Http;
-using System.Threading.Tasks;
-
-using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
+using Microsoft.Extensions.Logging;
 
 namespace eBRestarter.Infrastructure.Api.Adapters.Outbound;
 
-public sealed partial class AdapterEVisitorApiProvider(
-    ILogger<AdapterEVisitorApiProvider> logger,
-    IRestClient restClientPort,
-    TimeProvider? timeProvider = null) : IOutboundPortEVisitorApiProvider
+public sealed partial class AdapterEVisitorApiProvider : IOutboundPortEVisitorApiProvider
 {
     private const int HoursInDayCount = 24;
     private const int MonthsInYearCount = 12;
 
-    private readonly ILogger<AdapterEVisitorApiProvider> _logger = logger;
-    private readonly IRestClient _restClientPort = restClientPort;
-    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly ILogger<AdapterEVisitorApiProvider> _logger;
+    private readonly IRestClient _restClientPort;
+    private readonly TimeProvider _timeProvider;
+
+    public AdapterEVisitorApiProvider(
+        ILogger<AdapterEVisitorApiProvider> logger,
+        IRestClient restClientPort,
+        TimeProvider? timeProvider = null)
+    {
+        _logger = logger;
+        _restClientPort = restClientPort;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
 
 
     public async Task<EarningsData?> RetrieveEarningsAsync(ApiCredentials credentials)
     {
         ArgumentNullException.ThrowIfNull(credentials);
 
-        var username = credentials.Username;
-        var apiKey = credentials.ApiKey;
-        var now = EVisitorApiClockUtility.Now(_timeProvider);
+        string username = credentials.Username;
+        string apiKey = credentials.ApiKey;
 
-        var startOfMonth = EVisitorApiClockUtility.StartOfDay(now.Year, now.Month, 1);
+        DateTimeOffset now = EVisitorApiClockUtility.Now(_timeProvider);
 
-        var startOfYear = EVisitorApiClockUtility.StartOfDay(now.Year, 1, 1);
+        DateTimeOffset startOfMonth = EVisitorApiClockUtility.StartOfDay(now.Year, now.Month, 1);
+
+        DateTimeOffset startOfYear = EVisitorApiClockUtility.StartOfDay(now.Year, 1, 1);
 
         try
         {
-            var tHourly = RetrieveHourlyEarningsRawAsync(username, apiKey);
+            Task<double[]> tHourly = RetrieveHourlyEarningsRawAsync(username, apiKey);
 
-            var tMonthlyDetails = RetrieveDailyEarningsRawAsync(username, apiKey, startOfMonth, now);
+            Task<double[]> tMonthlyDetails = RetrieveDailyEarningsRawAsync(username, apiKey, startOfMonth, now);
 
-            var tYearlyDetails = RetrieveMonthlyEarningsRawAsync(username, apiKey, startOfYear, now);
+            Task<double[]> tYearlyDetails = RetrieveMonthlyEarningsRawAsync(username, apiKey, startOfYear, now);
 
             await Task.WhenAll(tHourly, tMonthlyDetails, tYearlyDetails).ConfigureAwait(false);
-            var hourlyArray = await tHourly.ConfigureAwait(false);
-            var dailyArray = await tMonthlyDetails.ConfigureAwait(false);
-            var monthlyArray = await tYearlyDetails.ConfigureAwait(false);
 
-            var monthlySum = dailyArray.Sum();
-            var yearlySum = monthlyArray.Sum();
-            var todaySum = hourlyArray.Sum();
+            double[] hourlyArray = await tHourly.ConfigureAwait(false);
+            double[] dailyArray = await tMonthlyDetails.ConfigureAwait(false);
+            double[] monthlyArray = await tYearlyDetails.ConfigureAwait(false);
+
+            double monthlySum = dailyArray.Sum();
+            double yearlySum = monthlyArray.Sum();
+            double todaySum = hourlyArray.Sum();
 
             return new EarningsData(hourlyArray, dailyArray, monthlyArray, yearlySum, monthlySum, todaySum);
         }
         catch (Exception exception)
         {
             LogEarningsRetrievalFailed(_logger, exception);
+
             return null;
         }
     }
 
     public async Task<IpInfoData?> RetrieveIpInfoAsync()
     {
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = ApiWebLinks.IpLink,
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET
         };
 
-        var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+        ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
 
         if (!response.IsSuccess || string.IsNullOrEmpty(response.Content))
         {
@@ -88,6 +92,7 @@ public sealed partial class AdapterEVisitorApiProvider(
         catch (Exception exception)
         {
             LogResponseParsingFailed(_logger, exception, "IP data");
+
             return null;
         }
     }
@@ -98,12 +103,12 @@ public sealed partial class AdapterEVisitorApiProvider(
         DateTimeOffset start,
         DateTimeOffset end)
     {
-        var unixStart = start.ToUnixTimeSeconds();
-        var unixEnd = end.ToUnixTimeSeconds();
+        long unixStart = start.ToUnixTimeSeconds();
+        long unixEnd = end.ToUnixTimeSeconds();
 
         string url = $"{ApiWebLinks.EarningsThisMonth}{unixStart}-{unixEnd}";
 
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = url,
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
@@ -111,9 +116,10 @@ public sealed partial class AdapterEVisitorApiProvider(
             Password = apiKey
         };
 
-        var daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
+        int daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
 
-        var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+        ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+
         EnsureSucceeded(response, "daily earnings");
 
         try
@@ -129,7 +135,7 @@ public sealed partial class AdapterEVisitorApiProvider(
 
     private async Task<double[]> RetrieveHourlyEarningsRawAsync(string username, string apiKey)
     {
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = ApiWebLinks.HourlyEarningsOf(DateOnly.FromDateTime(EVisitorApiClockUtility.Now(_timeProvider).DateTime)),
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
@@ -137,7 +143,8 @@ public sealed partial class AdapterEVisitorApiProvider(
             Password = apiKey
         };
 
-        var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+        ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+
         EnsureSucceeded(response, "hourly earnings");
 
         try
@@ -147,6 +154,7 @@ public sealed partial class AdapterEVisitorApiProvider(
         catch (Exception exception)
         {
             LogResponseParsingFailed(_logger, exception, "hourly earnings");
+
             return new double[HoursInDayCount];
         }
     }
@@ -157,12 +165,12 @@ public sealed partial class AdapterEVisitorApiProvider(
         DateTimeOffset start,
         DateTimeOffset end)
     {
-        var unixStart = start.ToUnixTimeSeconds();
-        var unixEnd = end.ToUnixTimeSeconds();
+        long unixStart = start.ToUnixTimeSeconds();
+        long unixEnd = end.ToUnixTimeSeconds();
 
         string url = $"{ApiWebLinks.EarningsThisMonth}{unixStart}-{unixEnd}";
 
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = url,
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET,
@@ -170,7 +178,8 @@ public sealed partial class AdapterEVisitorApiProvider(
             Password = apiKey
         };
 
-        var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+        ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+
         EnsureSucceeded(response, "monthly earnings");
 
         try
@@ -180,6 +189,7 @@ public sealed partial class AdapterEVisitorApiProvider(
         catch (Exception exception)
         {
             LogResponseParsingFailed(_logger, exception, "monthly earnings");
+
             return new double[MonthsInYearCount];
         }
     }

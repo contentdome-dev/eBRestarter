@@ -4,6 +4,7 @@ using Microsoft.Win32;
 using NSubstitute;
 using Shouldly;
 using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.AutoLogon;
 
@@ -56,7 +57,7 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
     [Fact]
     public void GetWinlogonValue_ShouldBeNull_WhenTheKeyOrTheValueIsMissing()
     {
-        var sut = CreateSut();
+        WindowsLogonSettingsWrapper sut = CreateSut();
 
         sut.GetWinlogonValue("AutoAdminLogon").ShouldBeNull();
 
@@ -71,7 +72,7 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
 
         CreateSut().SetWinlogonValue("DefaultUserName", "SurfUser");
 
-        using var key = _sandbox.OpenSubKey(WinlogonPath)!;
+        using RegistryKey key = _sandbox.OpenSubKey(WinlogonPath)!;
         key.GetValue("DefaultUserName").ShouldBe("SurfUser");
         key.GetValueKind("DefaultUserName").ShouldBe(RegistryValueKind.String);
     }
@@ -79,7 +80,7 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
     [Fact]
     public void SetWinlogonValue_ShouldThrowInvalidOperationException_WithoutCreatingTheKey_WhenTheKeyIsMissing()
     {
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetWinlogonValue("DefaultUserName", "SurfUser"));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetWinlogonValue("DefaultUserName", "SurfUser"));
 
         exception.Message.ShouldBe("Winlogon Registry Key not found.");
         _sandbox.GetSubKeyNames().ShouldBeEmpty();
@@ -88,24 +89,24 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
     [Fact]
     public void DeleteWinlogonValue_ShouldRemoveTheValue_AndIgnoreAMissingValue()
     {
-        using (var key = _sandbox.CreateSubKey(WinlogonPath))
+        using (RegistryKey key = _sandbox.CreateSubKey(WinlogonPath))
         {
             key.SetValue("DefaultPassword", "plain");
             key.SetValue("DefaultUserName", "SurfUser");
         }
 
-        var sut = CreateSut();
+        WindowsLogonSettingsWrapper sut = CreateSut();
         sut.DeleteWinlogonValue("DefaultPassword");
         sut.DeleteWinlogonValue("DefaultPassword");
 
-        using var winlogon = _sandbox.OpenSubKey(WinlogonPath)!;
+        using RegistryKey winlogon = _sandbox.OpenSubKey(WinlogonPath)!;
         winlogon.GetValueNames().ShouldBe(new[] { "DefaultUserName" });
     }
 
     [Fact]
     public void DeleteWinlogonValue_ShouldThrowInvalidOperationException_WhenTheKeyIsMissing()
     {
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().DeleteWinlogonValue("DefaultPassword"));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().DeleteWinlogonValue("DefaultPassword"));
 
         exception.Message.ShouldBe("Winlogon Registry Key not found.");
         _sandbox.GetSubKeyNames().ShouldBeEmpty();
@@ -122,7 +123,7 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
     [Fact]
     public void GetPasswordLessValue_ShouldBeNull_WhenTheKeyOrTheValueIsMissing()
     {
-        var sut = CreateSut();
+        WindowsLogonSettingsWrapper sut = CreateSut();
 
         sut.GetPasswordLessValue(PasswordLessValueName).ShouldBeNull();
 
@@ -137,7 +138,7 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
 
         CreateSut().TrySetPasswordLessValue(PasswordLessValueName, 2).ShouldBeTrue();
 
-        using var key = _sandbox.OpenSubKey(PasswordLessPath)!;
+        using RegistryKey key = _sandbox.OpenSubKey(PasswordLessPath)!;
         key.GetValue(PasswordLessValueName).ShouldBe(2);
         key.GetValueKind(PasswordLessValueName).ShouldBe(RegistryValueKind.DWord);
     }
@@ -167,19 +168,19 @@ public sealed class WindowsLogonSettingsWrapperMutationTests : IDisposable
     /// </summary>
     private void CreateReadOnlyKey(string path, string valueName, object value)
     {
-        using (var key = _sandbox.CreateSubKey(path, writable: true))
+        using (RegistryKey key = _sandbox.CreateSubKey(path, writable: true))
         {
             key.SetValue(valueName, value);
         }
 
         _readOnlyKeys.Add(path);
 
-        using var identity = WindowsIdentity.GetCurrent();
-        var readOnly = new RegistrySecurity();
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        RegistrySecurity readOnly = new();
         readOnly.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         readOnly.AddAccessRule(new RegistryAccessRule(identity.User!, RegistryRights.ReadKey | RegistryRights.Delete, AccessControlType.Allow));
 
-        using var permissions = _sandbox.OpenSubKey(path, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ChangePermissions | RegistryRights.ReadPermissions)!;
+        using RegistryKey permissions = _sandbox.OpenSubKey(path, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ChangePermissions | RegistryRights.ReadPermissions)!;
         permissions.SetAccessControl(readOnly);
 
         Should.Throw<System.Security.SecurityException>(() => _sandbox.OpenSubKey(path, writable: true)?.Dispose());

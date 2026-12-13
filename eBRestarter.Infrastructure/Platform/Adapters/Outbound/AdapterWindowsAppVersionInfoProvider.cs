@@ -1,6 +1,6 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -17,6 +17,9 @@ public sealed class AdapterWindowsAppVersionInfoProvider : IOutboundPortAppVersi
     {
     }
 
+    /// <summary>
+    /// Initializes the provider with a custom entry-assembly lookup delegate.
+    /// </summary>
     /// <param name="entryAssemblySource">
     /// Returns the assembly whose version is the version of the app; asked on every call. <see langword="null"/>
     /// (no entry assembly, for example in an unmanaged host) falls back to 1.0.0.0.
@@ -27,6 +30,14 @@ public sealed class AdapterWindowsAppVersionInfoProvider : IOutboundPortAppVersi
     }
 
 
-    public string RetrieveAppVersion() =>
-        _entryAssemblySource()?.GetName().Version?.ToString() ?? FallbackVersion;
+    public string RetrieveAppVersion()
+    {
+        Version? version = _entryAssemblySource()?.GetName().Version;
+        if (version is null)
+        {
+            return FallbackVersion;
+        }
+
+        return version.ToString();
+    }
 }

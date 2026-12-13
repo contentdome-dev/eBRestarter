@@ -1,14 +1,14 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -38,9 +38,11 @@ public sealed class ViewModelRestartTaskMutationTests
 
     private ImmediateUiDispatcher.ManualTimer Timer => _dispatcher.Timers.ShouldHaveSingleItem();
 
-    private void SetInstalledBrowsers(params bool[] installed) =>
+    private void SetInstalledBrowsers(params bool[] installed)
+    {
         _browserCatalog.FindBrowsersAsync().Returns(Task.FromResult<IReadOnlyList<BrowserInfo>>(
             installed.Select((isInstalled, index) => new BrowserInfo { Type = (BrowserType)index, IsInstalled = isInstalled }).ToList()));
+    }
 
     private ViewModelRestartTask Create(AppConfig? config = null)
     {
@@ -57,13 +59,15 @@ public sealed class ViewModelRestartTaskMutationTests
             _dispatcher);
     }
 
-    private void RaiseProgress(RestarterCycleProgress progress) =>
+    private void RaiseProgress(RestarterCycleProgress progress)
+    {
         _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(_cycle, progress);
+    }
 
     [Fact]
     public void Constructor_ShouldMarkTheCycleAsActive_WhenItStartsWithTheProgram()
     {
-        var sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
+        ViewModelRestartTask sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
 
         sut.IsActive.ShouldBeTrue();
         sut.StatusSeverity.ShouldBe(NoticeSeverity.Success);
@@ -84,7 +88,7 @@ public sealed class ViewModelRestartTaskMutationTests
     {
         _browserCatalog.FindBrowsersAsync().Returns(new TaskCompletionSource<IReadOnlyList<BrowserInfo>>().Task);
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.HasInstalledBrowsers.ShouldBeTrue();
     }
@@ -94,7 +98,7 @@ public sealed class ViewModelRestartTaskMutationTests
     {
         SetInstalledBrowsers(false, false);
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.HasInstalledBrowsers.ShouldBeFalse();
     }
@@ -104,7 +108,7 @@ public sealed class ViewModelRestartTaskMutationTests
     {
         SetInstalledBrowsers(false, true, false);
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.HasInstalledBrowsers.ShouldBeTrue();
     }
@@ -114,7 +118,7 @@ public sealed class ViewModelRestartTaskMutationTests
     {
         _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState());
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.Username.ShouldBe("-");
         sut.ChosenBrowser.ShouldBe("Task_DefaultBrowser");
@@ -123,7 +127,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void Constructor_ShouldShowTheCleanupAsDisabled_WhenItIsOff()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.DeleteBrowserContentIsActive.ShouldBeFalse();
         sut.CleanupSeverity.ShouldBe(NoticeSeverity.Informational);
@@ -143,7 +147,7 @@ public sealed class ViewModelRestartTaskMutationTests
             NextCleanupDate = new DateTime(2026, 12, 1),
         });
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.DeleteIsActivatedMessage.ShouldBe("Activate");
         sut.NextDeletionProcessMessage.ShouldBe("NextDeletionProcess");
@@ -152,7 +156,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void SettingsChange_ShouldRefreshTheDisplayedSettings()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState { Username = "NewUser", SelectedBrowser = "Firefox" });
 
         _store.Update(config => config with { Username = "NewUser" });
@@ -164,7 +168,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void SettingsChange_ShouldBeIgnored_AfterDispose()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState { Username = "NewUser" });
         sut.Dispose();
 
@@ -179,7 +183,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [InlineData(null, false)]
     public async Task StartCommand_ShouldStartOrStopTheCycle(bool? isChecked, bool expectedIsActive)
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.IsActive = !expectedIsActive;
 
         await sut.ExecuteStartTimerSchedulerCommand.ExecuteAsync(isChecked);
@@ -193,7 +197,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void Dispose_ShouldStopTheTimerAndIgnoreLaterProgress()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.Dispose();
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 42));
@@ -205,7 +209,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void Dispose_ShouldStopTheBrowserCheck()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.Dispose();
         _browserCatalog.ClearReceivedCalls();
 
@@ -220,7 +224,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [InlineData(0, 0, 0)]
     public void CleaningProgress_ShouldBeTheShareOfCompletedSteps(int completed, int total, double expectedProgress)
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cleaning, 0, CycleNotice.None, completed, total));
 
@@ -231,7 +235,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void CountdownProgress_ShouldStayAtZero_ForAPhaseWithoutDuration()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Running, 0));
 
@@ -242,7 +246,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void CountdownProgress_ShouldRestart_WhenTheNoticeChanges()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 100));
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 60));
 
@@ -255,7 +259,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void CountdownProgress_ShouldRestart_WhenTheRemainingTimeGrows()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 50));
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 80));
@@ -274,7 +278,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [InlineData(RestartTaskState.Running, CycleNotice.Faulted, "Task_NoticeFaulted")]
     public void Progress_ShouldDescribeStateAndNotice(RestartTaskState state, CycleNotice notice, string expectedText)
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         RaiseProgress(new RestarterCycleProgress(state, 30, notice));
 
@@ -284,7 +288,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void Progress_ShouldKeepTheToggle_WhileTheCycleIsNotIdle()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.IsActive = true;
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Running, 30));
@@ -295,7 +299,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void BrowserCheck_ShouldStopAnActiveCycle_WhenNoBrowserIsInstalledAnyMore()
     {
-        var sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
+        ViewModelRestartTask sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
         SetInstalledBrowsers(false);
 
         Timer.Fire();
@@ -308,7 +312,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void BrowserCheck_ShouldNotStopAnInactiveCycle()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         SetInstalledBrowsers(false);
 
         Timer.Fire();
@@ -320,7 +324,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void BrowserCheck_ShouldNotStopTheCycle_WhileBrowsersAreInstalled()
     {
-        var sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
+        ViewModelRestartTask sut = Create(new AppConfig { Username = "SurfUser", Browser = new BrowserSettings { StartBrowserWithProgrammStart = true } });
 
         Timer.Fire();
 
@@ -331,7 +335,7 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void BrowserCheck_ShouldRunOnEveryTick()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         SetInstalledBrowsers(false);
         Timer.Fire();
         SetInstalledBrowsers(true);
@@ -345,8 +349,8 @@ public sealed class ViewModelRestartTaskMutationTests
     [Fact]
     public void BrowserCheck_ShouldSkipATick_WhileThePreviousCheckRuns()
     {
-        var sut = Create();
-        var pendingCheck = new TaskCompletionSource<IReadOnlyList<BrowserInfo>>();
+        ViewModelRestartTask sut = Create();
+        TaskCompletionSource<IReadOnlyList<BrowserInfo>> pendingCheck = new();
         _browserCatalog.FindBrowsersAsync().Returns(pendingCheck.Task);
         Timer.Fire();
 

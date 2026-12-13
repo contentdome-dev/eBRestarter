@@ -1,12 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
@@ -16,13 +16,7 @@ namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 /// <see cref="IOutboundPortOsAppPathProvider.RetrieveBrowserProfilesPath"/>; closing, the running check and the cache
 /// cleanup only ever affect that profile.
 /// </summary>
-public abstract partial class AdapterBrowserBaseWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger logger)
+public abstract partial class AdapterBrowserBaseWrapper
     : IOutboundPortBrowser
 {
     private const string CurrentVersionValueName = "CurrentVersion";
@@ -33,25 +27,54 @@ public abstract partial class AdapterBrowserBaseWrapper(
 
     private static readonly TimeSpan CloseGracePeriod = TimeSpan.FromSeconds(5);
 
-    protected readonly IOutboundPortFileSystem _fileSystemPort = fileSystemPort;
-    protected readonly ILogger _logger = logger;
-    protected readonly IOutboundPortOsProcessControl _processControlPort = processControlPort;
-    protected readonly IOutboundPortSystemConfigurationRepository _settingsPort = settingsPort;
+    protected readonly IOutboundPortFileSystem _fileSystemPort;
+    protected readonly ILogger _logger;
+    protected readonly IOutboundPortOsProcessControl _processControlPort;
+    protected readonly IOutboundPortSystemConfigurationRepository _settingsPort;
 
-    private readonly IBrowserProcessService _processService = processService;
-    private readonly IOutboundPortOsAppPathProvider _storagePaths = storagePaths;
+    private readonly IBrowserProcessService _processService;
+    private readonly IOutboundPortOsAppPathProvider _storagePaths;
 
-    public bool IsInstalled => ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
+    protected AdapterBrowserBaseWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger logger)
+    {
+        _processControlPort = processControlPort;
+        _settingsPort = settingsPort;
+        _fileSystemPort = fileSystemPort;
+        _processService = processService;
+        _storagePaths = storagePaths;
+        _logger = logger;
+    }
+
+    public bool IsInstalled
+    {
+        get
+        {
+            return ExecutablePaths.Any(path => _fileSystemPort.FileExists(path));
+        }
+    }
 
     // Unknown counts as running: otherwise the alive check would start the browser again every few seconds and the
     // cleanup would delete the files of a browser that still uses them.
-    public bool IsRunning => _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory) is not { Count: 0 };
+    public bool IsRunning
+    {
+        get
+        {
+            IReadOnlyList<int>? processes = _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
+            return processes is not { Count: 0 };
+        }
+    }
 
     public virtual string BrowserVersion
     {
         get
         {
-            var rawVersionValue = _settingsPort.GetUserValue(RegistryKeyVersion, VersionValueName)
+            object? rawVersionValue = _settingsPort.GetUserValue(RegistryKeyVersion, VersionValueName)
                                   ?? _settingsPort.GetUserValue(RegistryKeyVersion, CurrentVersionValueName);
 
             return CleanVersionString(rawVersionValue?.ToString());
@@ -78,7 +101,7 @@ public abstract partial class AdapterBrowserBaseWrapper(
 
     public async Task CloseAsync(CancellationToken cancellationToken = default)
     {
-        var processIds = _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
+        IReadOnlyList<int>? processIds = _processService.FindProfileProcesses(ProcessExecutableName, ProfileDirectory);
 
         // Without a list of the processes none can be closed safely: closing by name would hit the user's own windows.
         if (processIds is null or { Count: 0 })
@@ -108,7 +131,8 @@ public abstract partial class AdapterBrowserBaseWrapper(
         {
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                LogStartingBrowser(_logger, Type, LogRedaction.MaskUrlUserSegment(url));
+                string maskedUrl = LogRedaction.MaskUrlUserSegment(url);
+                LogStartingBrowser(_logger, Type, maskedUrl);
             }
 
             string profileDirectory = ProfileDirectory;
@@ -142,17 +166,26 @@ public abstract partial class AdapterBrowserBaseWrapper(
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        var installLocationValue = isHklm
-            ? _settingsPort.GetSystemValue(subKey, InstallLocationValueName)
-            : _settingsPort.GetUserValue(subKey, InstallLocationValueName);
+        object? installLocationValue = ReadRegistryValue(isHklm, subKey, InstallLocationValueName);
 
         if (installLocationValue?.ToString() is not { Length: > 0 } installLocation)
         {
             return;
         }
 
-        var fullPath = _fileSystemPort.CombinePaths(installLocation, exeName);
+        string fullPath = _fileSystemPort.CombinePaths(installLocation, exeName);
+
         paths.Add(fullPath);
+    }
+
+    protected object? ReadRegistryValue(bool isHklm, string subKey, string valueName)
+    {
+        if (isHklm)
+        {
+            return _settingsPort.GetSystemValue(subKey, valueName);
+        }
+
+        return _settingsPort.GetUserValue(subKey, valueName);
     }
 
     protected virtual string CleanVersionString(string? raw)
@@ -162,11 +195,11 @@ public abstract partial class AdapterBrowserBaseWrapper(
             return DefaultVersion;
         }
 
-        var cleanRaw = raw.Trim();
+        string cleanRaw = raw.Trim();
 
         try
         {
-            var match = VersionRegex().Match(cleanRaw);
+            Match match = VersionRegex().Match(cleanRaw);
 
             if (match.Success)
             {
@@ -215,6 +248,8 @@ public abstract partial class AdapterBrowserBaseWrapper(
         Message = "Regex matching timed out while evaluating browser version for {BrowserType}. Falling back to default version.")]
     private static partial void LogBrowserVersionParsingTimedOut(ILogger logger, Exception exception, BrowserType browserType);
 
-    [GeneratedRegex(@"^[\d\.]+", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 100)]
+    // RegexOptions.NonBacktracking is omitted because [GeneratedRegex] cannot source-generate it (SYSLIB1044),
+    // and this single anchored character class cannot backtrack.
+    [GeneratedRegex(@"^[\d\.]+", RegexOptions.None, matchTimeoutMilliseconds: 100)]
     private static partial Regex VersionRegex();
 }

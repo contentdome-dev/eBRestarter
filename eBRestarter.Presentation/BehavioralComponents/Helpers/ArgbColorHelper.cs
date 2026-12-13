@@ -7,8 +7,10 @@ namespace eBRestarter.Presentation.BehavioralComponents.Helpers;
 /// </summary>
 public static class ArgbColorHelper
 {
-    public static uint ToArgb(byte alpha, byte red, byte green, byte blue) =>
-        (uint)alpha << 24 | (uint)red << 16 | (uint)green << 8 | blue;
+    public static uint ToArgb(byte alpha, byte red, byte green, byte blue)
+    {
+        return (uint)alpha << 24 | (uint)red << 16 | (uint)green << 8 | blue;
+    }
 
     public static (byte Alpha, byte Red, byte Green, byte Blue) ToComponents(uint argb)
     {

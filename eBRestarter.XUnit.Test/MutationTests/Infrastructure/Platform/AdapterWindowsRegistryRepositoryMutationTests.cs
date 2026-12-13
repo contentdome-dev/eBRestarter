@@ -77,7 +77,7 @@ public sealed class AdapterWindowsRegistryRepositoryMutationTests : IDisposable
         _sut.SetUserValue(_sandboxKey, "First", "A");
         _sut.SetUserValue(_sandboxKey, "Second", 2);
 
-        var values = _sut.GetUserValues(_sandboxKey);
+        Dictionary<string, object> values = _sut.GetUserValues(_sandboxKey);
 
         values.Count.ShouldBe(2);
         values["FIRST"].ShouldBe("A");

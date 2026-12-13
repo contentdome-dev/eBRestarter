@@ -2,19 +2,19 @@ using System;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Api.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Update.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
@@ -31,6 +31,7 @@ using eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 using eBRestarter.Infrastructure.Update.Adapters.Outbound;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 
@@ -81,10 +82,8 @@ public static class InfrastructureServiceRegistration
         services.AddKeyedTransient<IOutboundPortBrowser, AdapterBraveBrowserWrapper>(BrowserType.Brave);
         services.AddKeyedTransient<IOutboundPortBrowser, AdapterVivaldiBrowserWrapper>(BrowserType.Vivaldi);
 
-        services.AddHttpClient(RestSharpClient.HttpClientName, client =>
-                {
-                    client.MaxResponseContentBufferSize = RestSharpClient.MaxAllowedResponseSizeBytes;
-                })
+        services.AddHttpClient(RestSharpClient.HttpClientName,
+                client => client.MaxResponseContentBufferSize = RestSharpClient.MaxAllowedResponseSizeBytes)
                 .SetHandlerLifetime(TimeSpan.FromMinutes(5))
                 .AddStandardResilienceHandler();
 
@@ -136,7 +135,6 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IValidator<DeleteBrowserContentRequest>, DeleteBrowserContentValidator>();
         services.AddSingleton<IValidator<ManageRestarterCycleRequest>, ManageRestarterCycleValidator>();
         services.AddTransient(typeof(IOutboundPortApplicationValidator<>), typeof(AdapterFluentValidationWrapper<>));
-        services.AddSingleton(typeof(IOutboundPortApplicationLogger<>), typeof(AdapterMicrosoftExtensionsLoggerWrapper<>));
 
         return services;
     }

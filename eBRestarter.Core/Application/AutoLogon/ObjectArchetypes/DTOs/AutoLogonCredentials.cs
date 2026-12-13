@@ -1,9 +1,11 @@
-﻿namespace eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 public sealed record AutoLogonCredentials(string Username, string Domain, string Password)
 {
-#pragma warning disable S2068 // Hard-coded credentials are security-sensitive
+    private static readonly string MaskedValue = new('*', 5);
+
     public override string ToString()
-        => $"{nameof(AutoLogonCredentials)} {{ {nameof(Username)} = {Username}, {nameof(Domain)} = {Domain}, {nameof(Password)} = ***** }}";
-#pragma warning restore S2068
+    {
+        return $"{nameof(AutoLogonCredentials)} {{ {nameof(Username)} = {Username}, {nameof(Domain)} = {Domain}, {nameof(Password)} = {MaskedValue} }}";
+    }
 }

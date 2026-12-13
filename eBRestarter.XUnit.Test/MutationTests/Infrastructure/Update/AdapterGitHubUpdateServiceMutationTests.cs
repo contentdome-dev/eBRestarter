@@ -5,11 +5,11 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
@@ -85,7 +85,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson());
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.CheckFailed.ShouldBeFalse();
@@ -108,13 +108,13 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = false, StatusCode = statusCode, Content = ReleaseJson() });
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
         result.CurrentVersion.ShouldBe(CurrentVersion);
         result.LatestVersion.ShouldBeEmpty();
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Update.UpdateCheckFailed);
         entry.Level.ShouldBe(LogLevel.Warning);
     }
@@ -126,7 +126,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.NotFound, Content = "{}" });
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeFalse();
         result.IsUpdateAvailable.ShouldBeFalse();
@@ -142,7 +142,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
@@ -154,7 +154,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJsonOfLength(MaximumPayloadLength));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.LatestVersion.ShouldBe("99.0.0");
@@ -165,7 +165,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJsonOfLength(MaximumPayloadLength + 1));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
@@ -178,7 +178,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(tagName: null));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeFalse();
         result.LatestVersion.ShouldBe("0.0.0");
@@ -190,7 +190,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(tagName: "vNext"));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeFalse();
         result.CheckFailed.ShouldBeFalse();
@@ -203,7 +203,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(tagName: "v" + CurrentVersion));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeFalse();
         result.LatestVersion.ShouldBe(CurrentVersion);
@@ -214,7 +214,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(tagName: "v0.0.1"));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeFalse();
         result.LatestVersion.ShouldBe("0.0.1");
@@ -233,7 +233,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
             """;
         RespondWith(ReleaseJson(assets: assets));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.DownloadUrl.ShouldBe("https://github.com/eBRestarter.exe", "an .msi package cannot be started as Setup program");
@@ -244,7 +244,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(assets: """[{ "name": "readme.md", "browser_download_url": "https://github.com/readme.md" }, { "name": "Setup.EXE", "browser_download_url": "https://github.com/Setup.EXE" }]"""));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.DownloadUrl.ShouldBe("https://github.com/Setup.EXE");
     }
@@ -258,7 +258,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(assets: assets));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.DownloadUrl.ShouldBe(string.Empty);
@@ -269,7 +269,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(assets: null));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.DownloadUrl.ShouldBe(string.Empty);
@@ -280,7 +280,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(ReleaseJson(body: null));
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.IsUpdateAvailable.ShouldBeTrue();
         result.Changelog.ShouldBe(string.Empty);
@@ -295,7 +295,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         RespondWith(json);
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
@@ -308,7 +308,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         string deeplyNested = new string('[', 40) + new string(']', 40);
         RespondWith($$"""{ "tag_name": "v99.0.0", "assets": [], "body": "x", "published_at": "2026-11-30T12:00:00Z", "extra": {{deeplyNested}} }""");
 
-        var result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        UpdateInfo result = await CreateSut().CheckForUpdateAsync(TestContext.Current.CancellationToken);
 
         result.CheckFailed.ShouldBeTrue();
         result.IsUpdateAvailable.ShouldBeFalse();
@@ -325,7 +325,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     [InlineData("   ")]
     public async Task DownloadAndInstallAsync_ShouldRejectTheDownload_WhenTheDownloadUrlIsMissing(string downloadUrl)
     {
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
         _logger.Collector.GetSnapshot().ShouldHaveSingleItem().Id.Id.ShouldBe(LogEventIds.Update.UpdateDownloadUrlMissing);
@@ -337,7 +337,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     [MemberData(nameof(RejectedDownloadUrls))]
     public async Task DownloadAndInstallAsync_ShouldRejectTheDownload_WhenTheUrlIsNotAnApprovedHttpsGitHubUrl(string downloadUrl)
     {
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(downloadUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
         await _download.DidNotReceiveWithAnyArgs().DownloadFileAsync(default!, default!, default!, default);
@@ -372,7 +372,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(0);
 
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.Installed);
         string downloadedFile = DownloadedFile();
@@ -394,11 +394,11 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(exitCode);
 
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.InstallerNotCompleted);
         _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
-        var warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Warning).ShouldHaveSingleItem();
+        FakeLogRecord warning = _logger.Collector.GetSnapshot().Where(entry => entry.Level == LogLevel.Warning).ShouldHaveSingleItem();
         warning.Id.Id.ShouldBe(LogEventIds.Update.UpdateInstallerNotCompleted);
     }
 
@@ -407,7 +407,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     {
         _signatureVerifier.IsTrustedPublisher(Arg.Any<string>()).Returns(false);
 
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.DownloadRejected);
         _fileSystem.Received(1).DeleteDirectory(Path.GetDirectoryName(DownloadedFile())!);
@@ -445,7 +445,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
     [Fact]
     public async Task DownloadAndInstallAsync_ShouldKeepTheFileOpenFromTheCheckUntilSetupEnded()
     {
-        var lockStream = Substitute.For<Stream>();
+        Stream lockStream = Substitute.For<Stream>();
         _fileSystem.OpenRead(Arg.Any<string>()).Returns(lockStream);
         _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(1);
 
@@ -469,7 +469,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _processControl.StartExecutableAsync(Arg.Any<string>()).Returns(1);
         _fileSystem.When(fileSystem => fileSystem.DeleteDirectory(Arg.Any<string>())).Throw((Exception)Activator.CreateInstance(exceptionType, "locked")!);
 
-        var outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
+        UpdateInstallOutcome outcome = await CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(UpdateInstallOutcome.InstallerNotCompleted);
         _logger.Collector.GetSnapshot().ShouldContain(entry => entry.Id.Id == LogEventIds.Update.UpdateStagingCleanupFailed);
@@ -503,7 +503,7 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>(), Arg.Any<Func<Uri, bool>?>())
             .ThrowsAsync(new IOException("disk full"));
 
-        var exception = await Should.ThrowAsync<InvalidOperationException>(
+        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
             () => CreateSut().DownloadAndInstallAsync(Update(SetupUrl), TestContext.Current.CancellationToken));
 
         exception.InnerException.ShouldBeOfType<IOException>();
@@ -511,12 +511,15 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         _applicationLifetime.DidNotReceiveWithAnyArgs().ExitApplication(default);
     }
 
-    private static UpdateInfo Update(string downloadUrl) => new()
+    private static UpdateInfo Update(string downloadUrl)
     {
-        IsUpdateAvailable = true,
-        LatestVersion = "99.0.0",
-        DownloadUrl = downloadUrl,
-    };
+        return new()
+        {
+            IsUpdateAvailable = true,
+            LatestVersion = "99.0.0",
+            DownloadUrl = downloadUrl,
+        };
+    }
 
     private static string ReleaseJson(
         string? tagName = "v99.0.0",
@@ -535,23 +538,28 @@ public sealed class AdapterGitHubUpdateServiceMutationTests
         return ReleaseJson(body: new string('a', paddingLength));
     }
 
-    private AdapterGitHubUpdateService CreateSut() => new(
-        _applicationLifetime,
-        _fileSystem,
-        _download,
-        _logger,
-        _processControl,
-        _restClient,
-        _signatureVerifier);
+    private AdapterGitHubUpdateService CreateSut()
+    {
+        return new(
+            _applicationLifetime,
+            _fileSystem,
+            _download,
+            _logger,
+            _processControl,
+            _restClient,
+            _signatureVerifier);
+    }
 
     private string DownloadedFile()
     {
-        var call = _download.ReceivedCalls().Single(received => received.GetMethodInfo().Name == nameof(IOutboundPortHttpDownload.DownloadFileAsync));
+        NSubstitute.Core.ICall call = _download.ReceivedCalls().Single(received => received.GetMethodInfo().Name == nameof(IOutboundPortHttpDownload.DownloadFileAsync));
 
         return (string)call.GetArguments()[1]!;
     }
 
-    private void RespondWith(string content) =>
+    private void RespondWith(string content)
+    {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
+    }
 }

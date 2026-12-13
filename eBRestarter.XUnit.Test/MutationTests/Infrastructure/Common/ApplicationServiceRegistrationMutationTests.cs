@@ -1,27 +1,28 @@
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
-using eBRestarter.Core.Application.Api.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Browsers.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
-using eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
-using eBRestarter.Core.Application.ComputerRestart.UseCases;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Services;
-using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
-using eBRestarter.Core.Application.Update.UseCases;
-using eBRestarter.Core.Domain.Services;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Browsers.BehavioralComponents.Services;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.ComputerRestart.BehavioralComponents.Services;
+using eBRestarter.Application.ComputerRestart.Ports.Inbound;
+using eBRestarter.Application.ComputerRestart.UseCases;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Services;
+using eBRestarter.Application.RestartCycle.Ports.Inbound;
+using eBRestarter.Application.Settings.BehavioralComponents.Providers;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.UseCases;
+using eBRestarter.Application.SystemInfo.BehavioralComponents.Providers;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
+using eBRestarter.Domain.Services;
+using eBRestarter.Application.Api.BehavioralComponents.Services;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Common;
 
@@ -61,11 +62,11 @@ public sealed class ApplicationServiceRegistrationMutationTests
     [MemberData(nameof(ExpectedRegistrations))]
     public void AddApplicationServices_ShouldRegisterTheImplementation(Type serviceType, Type implementationType, ServiceLifetime lifetime)
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
         services.AddApplicationServices();
 
-        var descriptor = services.Where(candidate => candidate.ServiceType == serviceType).ShouldHaveSingleItem();
+        ServiceDescriptor descriptor = services.Where(candidate => candidate.ServiceType == serviceType).ShouldHaveSingleItem();
         descriptor.ImplementationType.ShouldBe(implementationType);
         descriptor.Lifetime.ShouldBe(lifetime);
     }
@@ -73,9 +74,9 @@ public sealed class ApplicationServiceRegistrationMutationTests
     [Fact]
     public void AddApplicationServices_ShouldReturnTheSameCollection()
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
 
-        var result = services.AddApplicationServices();
+        IServiceCollection result = services.AddApplicationServices();
 
         result.ShouldBeSameAs(services);
     }

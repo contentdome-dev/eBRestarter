@@ -17,8 +17,10 @@ internal sealed class ThreadRecordingLogger : ILogger
 
     public bool IsEnabled(LogLevel logLevel) => true;
 
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
         _entries.Enqueue(new Entry(logLevel, eventId.Id, Environment.CurrentManagedThreadId, exception));
+    }
 
     internal sealed record Entry(LogLevel Level, int EventId, int ThreadId, Exception? Exception);
 }

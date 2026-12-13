@@ -1,6 +1,3 @@
-using System;
-
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
@@ -14,7 +11,7 @@ public sealed partial class InstallAddOnDialog : ContentDialog
     {
         InitializeComponent();
 
-        ViewModelInstallAddOn = App.AppHost!.Services.GetRequiredService<Func<ViewModelInstallAddOn>>()();
+        ViewModelInstallAddOn = App.CreateOwnedViewModel<ViewModelInstallAddOn>();
 
         DataContext = ViewModelInstallAddOn;
 

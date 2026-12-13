@@ -1,15 +1,15 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Runtime.Versioning;
 using System.Security.Principal;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoProvider
+public sealed partial class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoProvider
 {
     private const string BrowserNameBrave = "Brave";
     private const string BrowserNameChrome = "Chrome";
@@ -50,8 +50,8 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
 
     public bool IsUserAdministrator()
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        var principal = new WindowsPrincipal(identity);
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        WindowsPrincipal principal = new(identity);
         return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
@@ -63,7 +63,7 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
     {
         try
         {
-            var ubrObj = _registry.GetSystemValue(RegistryPathCurrentVersion, UbrValueName);
+            object? ubrObj = _registry.GetSystemValue(RegistryPathCurrentVersion, UbrValueName);
 
             string ubr = ubrObj?.ToString() ?? "0";
 
@@ -71,7 +71,7 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
         }
         catch (Exception ex)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.OsVersionReadFailed, ex, ErrorReadingOsBuildVersionLogMessage);
+            LogOsVersionReadFailed(ex, ErrorReadingOsBuildVersionLogMessage);
 
             return ErrorVersionFallback;
         }
@@ -81,15 +81,20 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
     {
         try
         {
-            var versionObj = _registry.GetSystemValue(RegistryPathCurrentVersion, DisplayVersionValueName);
+            object? versionObj = _registry.GetSystemValue(RegistryPathCurrentVersion, DisplayVersionValueName);
 
-            var version = versionObj?.ToString();
+            string? version = versionObj?.ToString();
 
-            return !string.IsNullOrWhiteSpace(version) ? version : UnknownVersionFallback;
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                return UnknownVersionFallback;
+            }
+
+            return version;
         }
         catch (Exception ex)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.OsVersionReadFailed, ex, ErrorReadingOsDisplayVersionLogMessage);
+            LogOsVersionReadFailed(ex, ErrorReadingOsDisplayVersionLogMessage);
 
             return ErrorVersionFallback;
         }
@@ -107,7 +112,7 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
 
         if (!string.Equals(progIdHttp, progIdHttps, StringComparison.OrdinalIgnoreCase) && _logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(LogEventIds.OperatingSystem.DefaultBrowserMismatch, DifferentBrowsersDetectedLogMessage, progIdHttp, progIdHttps);
+            LogDifferentBrowsersDetected(progIdHttp, progIdHttps);
         }
 
         return IdentifyBrowserByProgId(progIdHttp);
@@ -121,7 +126,7 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(LogEventIds.OperatingSystem.RegistryReadFailed, ex, UnableToReadRegistryPathLogMessage, subKey);
+            LogUnableToReadRegistryPath(ex, subKey);
             return null;
         }
     }
@@ -138,4 +143,13 @@ public sealed class AdapterWindowsSystemInfoProvider : IOutboundPortSystemInfoPr
             _ => DefaultBrowserFallbackText
         };
     }
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.OsVersionReadFailed, Level = LogLevel.Error, Message = "{Reason}")]
+    private partial void LogOsVersionReadFailed(Exception exception, string reason);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.DefaultBrowserMismatch, Level = LogLevel.Debug, Message = DifferentBrowsersDetectedLogMessage, SkipEnabledCheck = true)]
+    private partial void LogDifferentBrowsersDetected(string http, string https);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.RegistryReadFailed, Level = LogLevel.Warning, Message = UnableToReadRegistryPathLogMessage)]
+    private partial void LogUnableToReadRegistryPath(Exception exception, string path);
 }

@@ -10,6 +10,6 @@ public sealed class ShellLauncherWrapper : IShellLauncher
 {
     public void Open(string target)
     {
-        using var _ = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        using Process? _ = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
     }
 }

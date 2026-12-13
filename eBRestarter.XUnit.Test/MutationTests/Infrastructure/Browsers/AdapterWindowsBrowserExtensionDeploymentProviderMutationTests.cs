@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -49,7 +49,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
         }
 
         // A read-only file would stop the recursive delete.
-        foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
         {
             File.SetAttributes(file, FileAttributes.Normal);
         }
@@ -142,7 +142,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
     [Fact]
     public void EnsureExtensionIsDeployed_ShouldNotRewriteFilesThatAreUpToDate()
     {
-        var lastWrite = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        DateTime lastWrite = new(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         CreateSourceFile("manifest.json", ManifestContent);
         CreateTargetFile("manifest.json", ManifestContent);
         File.SetLastWriteTimeUtc(Path.Combine(_target, "manifest.json"), lastWrite);
@@ -267,7 +267,7 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
 
         File.Exists(Path.Combine(_target, "a-locked.js")).ShouldBeTrue();
         File.Exists(Path.Combine(_target, "b-old.js")).ShouldBeFalse();
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.UserInterface.ExtensionObsoleteFileNotRemoved);
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Exception.ShouldBeOfType<UnauthorizedAccessException>();
@@ -287,9 +287,15 @@ public sealed class AdapterWindowsBrowserExtensionDeploymentProviderMutationTest
     private AdapterWindowsBrowserExtensionDeploymentProvider CreateSut(bool deploysFromExtensionProject = false) =>
         new(_pathProvider, _logger, _applicationBaseDirectory, deploysFromExtensionProject);
 
-    private void CreateSourceFile(string relativePath, string content) => CreateFile(_source, relativePath, content);
+    private void CreateSourceFile(string relativePath, string content)
+    {
+        CreateFile(_source, relativePath, content);
+    }
 
-    private void CreateTargetFile(string relativePath, string content) => CreateFile(_target, relativePath, content);
+    private void CreateTargetFile(string relativePath, string content)
+    {
+        CreateFile(_target, relativePath, content);
+    }
 
     private static void CreateFile(string folder, string relativePath, string content)
     {

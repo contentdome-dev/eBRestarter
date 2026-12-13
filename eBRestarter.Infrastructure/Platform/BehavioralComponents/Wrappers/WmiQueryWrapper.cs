@@ -10,20 +10,28 @@ public sealed class WmiQueryWrapper : IWmiQueryWrapper
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>The options of every query: limited in time, and read once from start to end.</summary>
-    public static System.Management.EnumerationOptions CreateQueryOptions() =>
-        new() { Timeout = QueryTimeout, ReturnImmediately = true, Rewindable = false };
+    public static System.Management.EnumerationOptions CreateQueryOptions()
+    {
+        return new() { Timeout = QueryTimeout, ReturnImmediately = true, Rewindable = false };
+    }
 
     public IReadOnlyList<IReadOnlyDictionary<string, object?>> Query(string query, IReadOnlyList<string> propertyNames)
     {
-        using var searcher = new ManagementObjectSearcher(new ManagementScope(), new ObjectQuery(query), CreateQueryOptions());
-        using var results = searcher.Get();
+        using ManagementObjectSearcher searcher = new(new ManagementScope(), new ObjectQuery(query), CreateQueryOptions());
+        using ManagementObjectCollection results = searcher.Get();
 
         List<IReadOnlyDictionary<string, object?>> rows = [];
         foreach (ManagementBaseObject result in results)
         {
             using (result)
             {
-                rows.Add(propertyNames.ToDictionary(name => name, name => (object?)result[name], StringComparer.Ordinal));
+                Dictionary<string, object?> row = new(propertyNames.Count, StringComparer.Ordinal);
+                foreach (string propertyName in propertyNames)
+                {
+                    row[propertyName] = result[propertyName];
+                }
+
+                rows.Add(row);
             }
         }
 

@@ -10,6 +10,9 @@ public interface IDialogService
 
     Task<bool> ShowYesNoDialogAsync(string title, string message, DialogIcon icon = DialogIcon.Question);
 
+    /// <summary>
+    /// Shows a confirmation dialog with customizable confirm and cancel button labels.
+    /// </summary>
     /// <param name="yesButtonText">Button text; the localized "Yes" when <see langword="null"/>.</param>
     /// <param name="noButtonText">Button text; the localized "No" when <see langword="null"/>.</param>
     Task<bool> ShowConfirmationAsync(string title, string message, string? yesButtonText = null, string? noButtonText = null);

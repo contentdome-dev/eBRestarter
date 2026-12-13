@@ -1,31 +1,48 @@
-﻿using System;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
-namespace eBRestarter.Core.Application.Browsers.UseCases;
+namespace eBRestarter.Application.Browsers.UseCases;
 
-public sealed class ToggleEdgeStartupBoostUseCase(
-    IOutboundPortBrowserFactory browserFactory,
-    IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase> logger,
-    IOutboundPortBrowserConfigRepository startupService,
-    IOutboundPortSystemInfoProvider osInfoProvider)
+public sealed partial class ToggleEdgeStartupBoostUseCase
 {
-    private readonly IOutboundPortSystemInfoProvider _osInfoProvider = osInfoProvider;
+    private readonly IOutboundPortSystemInfoProvider _osInfoProvider;
+    private readonly IOutboundPortBrowserFactory _browserFactory;
+    private readonly ILogger<ToggleEdgeStartupBoostUseCase> _logger;
+    private readonly IOutboundPortBrowserConfigRepository _startupService;
 
-    private readonly IOutboundPortBrowserFactory _browserFactory = browserFactory;
-    private readonly IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase> _logger = logger;
-    private readonly IOutboundPortBrowserConfigRepository _startupService = startupService;
+    public ToggleEdgeStartupBoostUseCase(
+        IOutboundPortBrowserFactory browserFactory,
+        ILogger<ToggleEdgeStartupBoostUseCase> logger,
+        IOutboundPortBrowserConfigRepository startupService,
+        IOutboundPortSystemInfoProvider osInfoProvider)
+    {
+        _browserFactory = browserFactory;
+        _logger = logger;
+        _startupService = startupService;
+        _osInfoProvider = osInfoProvider;
+    }
 
-    public bool IsEnabled() => _startupService.IsBrowserStartupBoostEnabled();
+    public bool IsEnabled()
+    {
+        return _startupService.IsBrowserStartupBoostEnabled();
+    }
 
-    public bool IsEdgeInstalled() => _browserFactory.Create(BrowserType.Edge).IsInstalled;
+    public bool IsEdgeInstalled()
+    {
+        IOutboundPortBrowser edgeBrowser = _browserFactory.Create(BrowserType.Edge);
+
+        return edgeBrowser.IsInstalled;
+    }
 
     /// <summary>Changing the setting writes to HKLM and therefore requires administrator rights.</summary>
-    public bool IsUserAdministrator() => _osInfoProvider.IsUserAdministrator();
+    public bool IsUserAdministrator()
+    {
+        return _osInfoProvider.IsUserAdministrator();
+    }
 
     public ToggleEdgeStartupBoostResponse Toggle(bool shouldEnable)
     {
@@ -36,13 +53,15 @@ public sealed class ToggleEdgeStartupBoostUseCase(
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                LogEventIds.OperatingSystem.EdgeStartupBoostChanged,
-                ex,
-                "Toggling Edge startup boost to {ShouldEnable} failed.",
-                shouldEnable);
+            LogToggleStartupBoostFailed(_logger, ex, shouldEnable);
 
             return new ToggleEdgeStartupBoostResponse(false, !shouldEnable);
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.OperatingSystem.EdgeStartupBoostChanged,
+        Level = LogLevel.Error,
+        Message = "Toggling Edge startup boost to {ShouldEnable} failed.")]
+    private static partial void LogToggleStartupBoostFailed(ILogger logger, Exception exception, bool shouldEnable);
 }

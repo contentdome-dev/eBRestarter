@@ -1,14 +1,13 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -33,16 +32,16 @@ public sealed class ViewModelInstalledBrowsersTests
 
     private (ViewModelInstalledBrowsers Sut, IInboundPortSettingsStore Store) Create(string selectedBrowser)
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(
+        (Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(
             new AppConfig { Browser = new BrowserSettings { Selected = selectedBrowser } });
 
-        var sut = new ViewModelInstalledBrowsers(
+        ViewModelInstalledBrowsers sut = new(
             _browserCatalog,
             Substitute.For<IDialogService>(),
             new DownloadBrowserUseCase(
                 Substitute.For<IOutboundPortHttpDownload>(),
                 Substitute.For<IOutboundPortFileSystem>(),
-                Substitute.For<IOutboundPortApplicationLogger<DownloadBrowserUseCase>>(),
+                NullLogger<DownloadBrowserUseCase>.Instance,
                 Substitute.For<IOutboundPortOsAppPathProvider>(),
                 Substitute.For<IOutboundPortOsProcessControl>(),
                 Substitute.For<IOutboundPortExecutableSignatureVerifier>()),
@@ -54,13 +53,15 @@ public sealed class ViewModelInstalledBrowsersTests
         return (sut, store);
     }
 
-    private static ViewModelBrowserItem Entry(ViewModelInstalledBrowsers sut, BrowserType type) =>
-        sut.Browsers.Single(browser => browser.BrowserType == type);
+    private static ViewModelBrowserItem Entry(ViewModelInstalledBrowsers sut, BrowserType type)
+    {
+        return sut.Browsers.Single(browser => browser.BrowserType == type);
+    }
 
     [Fact]
     public void Load_ShouldMarkTheStoredBrowserAsInUse()
     {
-        var (sut, _) = Create("Chrome");
+        (ViewModelInstalledBrowsers? sut, IInboundPortSettingsStore _) = Create("Chrome");
 
         sut.BrowserInUseName.ShouldBe("Google Chrome");
         Entry(sut, BrowserType.Chrome).IsInUse.ShouldBeTrue();
@@ -73,7 +74,7 @@ public sealed class ViewModelInstalledBrowsersTests
     [Fact]
     public void ChoosingAnotherBrowser_ShouldMoveTheInUseMark()
     {
-        var (sut, store) = Create("Chrome");
+        (ViewModelInstalledBrowsers? sut, IInboundPortSettingsStore? store) = Create("Chrome");
 
         store.Update(config => config with { Browser = config.Browser with { Selected = "Firefox" } });
 
@@ -85,7 +86,7 @@ public sealed class ViewModelInstalledBrowsersTests
     [Fact]
     public void StoredBrowserNotInstalled_ShouldShowNoBrowserInUse()
     {
-        var (sut, _) = Create("Edge");
+        (ViewModelInstalledBrowsers? sut, IInboundPortSettingsStore _) = Create("Edge");
 
         sut.HasBrowserInUse.ShouldBeFalse();
         Entry(sut, BrowserType.Edge).IsInUse.ShouldBeFalse();

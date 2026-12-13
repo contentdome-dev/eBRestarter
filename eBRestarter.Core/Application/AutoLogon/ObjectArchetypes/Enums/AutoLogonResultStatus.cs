@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
 
 public enum AutoLogonResultStatus
 {

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Api;
@@ -43,7 +43,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("   ")]
     public void ParseDailyEarnings_ShouldReturnZerosForEveryDay_WhenTheContentIsMissing(string? content)
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(content!, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(content!, 2026, 11, _logger);
 
         result.Length.ShouldBe(DaysInNovember);
         result.ShouldAllBe(value => value == 0.0);
@@ -56,8 +56,8 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("\"text\"")]
     public void ParseDailyAndMonthlyEarnings_ShouldReturnZeros_WhenTheContentIsNoList(string content)
     {
-        var daily = EVisitorApiResponseUtility.ParseDailyEarnings(content, 2026, 11, _logger);
-        var monthly = EVisitorApiResponseUtility.ParseMonthlyEarnings(content, 2026, _logger);
+        double[] daily = EVisitorApiResponseUtility.ParseDailyEarnings(content, 2026, 11, _logger);
+        double[] monthly = EVisitorApiResponseUtility.ParseMonthlyEarnings(content, 2026, _logger);
 
         daily.Length.ShouldBe(DaysInNovember);
         daily.ShouldAllBe(value => value == 0.0);
@@ -84,7 +84,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result.Length.ShouldBe(DaysInNovember);
         result[0].ShouldBe(1.23);
@@ -103,7 +103,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[1].ShouldBe(1.5);
         result.Sum().ShouldBe(1.5);
@@ -121,7 +121,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         string json = $$"""[{ "from_w3c": "2026-11-03T08:00:00Z", "value": {{jsonValue}} }]""";
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[2].ShouldBe(expected);
     }
@@ -129,7 +129,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseDailyEarnings_ShouldCountZero_WhenAnEntryHasNoValue()
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings("""[{ "from_w3c": "2026-11-03T08:00:00Z" }]""", 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings("""[{ "from_w3c": "2026-11-03T08:00:00Z" }]""", 2026, 11, _logger);
 
         result.ShouldAllBe(value => value == 0.0);
     }
@@ -141,7 +141,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("42")]
     public void ParseHourlyEarnings_ShouldReturnZerosForEveryHour_WhenTheContentHasNoHours(string? content)
     {
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings(content!, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings(content!, _logger);
 
         result.Length.ShouldBe(24);
         result.ShouldAllBe(value => value == 0.0);
@@ -150,7 +150,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseHourlyEarnings_ShouldMapTheFirstAndTheLastHourOfAnObject()
     {
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings("""{ "1": 1.234, "24": 3 }""", _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings("""{ "1": 1.234, "24": 3 }""", _logger);
 
         result[0].ShouldBe(1.23);
         result[23].ShouldBe(3.0);
@@ -163,7 +163,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("""{ "hour": 9, "2": 2.5 }""")]
     public void ParseHourlyEarnings_ShouldIgnoreKeysThatAreNoHourOfTheDay(string json)
     {
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
 
         result[1].ShouldBe(2.5);
         result.Sum().ShouldBe(2.5);
@@ -174,7 +174,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         string json = "[" + string.Join(",", Enumerable.Range(1, 25)) + "]";
 
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
 
         result.Length.ShouldBe(24);
         result[0].ShouldBe(1.0);
@@ -184,7 +184,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseHourlyEarnings_ShouldRoundTheElementsOfAnArray()
     {
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings("""[1.234, 0, 2.3456]""", _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings("""[1.234, 0, 2.3456]""", _logger);
 
         result[0].ShouldBe(1.23);
         result[1].ShouldBe(0.0);
@@ -199,7 +199,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("""{ "1": 1.5, "2": null, "3": 2.5 }""")]
     public void ParseHourlyEarnings_ShouldCountAnUnreadableHourAsZero_AndKeepReadingTheOthers(string json)
     {
-        var result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseHourlyEarnings(json, _logger);
 
         result[0].ShouldBe(1.5);
         result[1].ShouldBe(0.0);
@@ -218,7 +218,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseIpInfo_ShouldUseTheFallback_WhenAPropertyIsNoString()
     {
-        var result = EVisitorApiResponseUtility.ParseIpInfo("""{ "ip": 123, "host": null, "countryCode": "DE", "countryName": "Germany" }""", _logger);
+        IpInfoData? result = EVisitorApiResponseUtility.ParseIpInfo("""{ "ip": 123, "host": null, "countryCode": "DE", "countryName": "Germany" }""", _logger);
 
         result.ShouldNotBeNull();
         result.IpAddress.ShouldBe("-");
@@ -230,7 +230,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseIpInfo_ShouldUseTheFallback_WhenPropertiesAreMissing()
     {
-        var result = EVisitorApiResponseUtility.ParseIpInfo("""{ "ip": "203.0.113.7" }""", _logger);
+        IpInfoData? result = EVisitorApiResponseUtility.ParseIpInfo("""{ "ip": "203.0.113.7" }""", _logger);
 
         result.ShouldBe(new IpInfoData("203.0.113.7", "-", "-", "-"));
     }
@@ -247,7 +247,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [InlineData("   ")]
     public void ParseMonthlyEarnings_ShouldReturnZerosForEveryMonth_WhenTheContentIsMissing(string? content)
     {
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(content!, 2026, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseMonthlyEarnings(content!, 2026, _logger);
 
         result.Length.ShouldBe(12);
         result.ShouldAllBe(value => value == 0.0);
@@ -264,7 +264,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
 
         result.Length.ShouldBe(12);
         result[0].ShouldBe(1.23);
@@ -284,7 +284,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
 
         result[2].ShouldBe(1.0);
         result.Sum().ShouldBe(1.0);
@@ -301,7 +301,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         string json = $$"""[{ "from_w3c": "2026-11-03T08:00:00Z", "value": {{jsonValue}} }]""";
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[2].ShouldBe(expected);
     }
@@ -320,7 +320,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, 11, _logger);
 
         result[3].ShouldBe(2.0);
         result[4].ShouldBe(3.0);
@@ -335,7 +335,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     {
         string json = $$"""[{ "from_w3c": "{{date}}", "value": 4 }]""";
 
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, month, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings(json, 2026, month, _logger);
 
         result[dayIndex].ShouldBe(4.0);
     }
@@ -343,7 +343,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseDailyEarnings_ShouldReturnZeros_WhenTheJsonIsBroken()
     {
-        var result = EVisitorApiResponseUtility.ParseDailyEarnings("[{ broken", 2026, 11, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseDailyEarnings("[{ broken", 2026, 11, _logger);
 
         result.Length.ShouldBe(30);
         result.ShouldAllBe(value => value == 0.0);
@@ -360,7 +360,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
             ]
             """;
 
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseMonthlyEarnings(json, 2026, _logger);
 
         result[1].ShouldBe(1.0);
         result.Sum().ShouldBe(1.0);
@@ -369,7 +369,7 @@ public sealed class EVisitorApiResponseUtilityMutationTests
     [Fact]
     public void ParseMonthlyEarnings_ShouldBookTheFirstOfAMonthInThatMonth_WhenTheApiWritesTheGermanOffset()
     {
-        var result = EVisitorApiResponseUtility.ParseMonthlyEarnings("""[{ "from_w3c": "2026-03-01T00:00:00+01:00", "value": 6 }]""", 2026, _logger);
+        double[] result = EVisitorApiResponseUtility.ParseMonthlyEarnings("""[{ "from_w3c": "2026-03-01T00:00:00+01:00", "value": 6 }]""", 2026, _logger);
 
         result[2].ShouldBe(6.0);
     }

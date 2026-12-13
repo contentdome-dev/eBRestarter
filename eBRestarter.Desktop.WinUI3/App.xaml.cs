@@ -10,11 +10,11 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.ComputerRestart.Ports.Inbound;
+using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers;
@@ -34,7 +34,7 @@ using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3;
 
-public sealed partial class App : Application
+public sealed partial class App : Microsoft.UI.Xaml.Application
 {
     private const string AppSettingsFileName = "appsettings.json";
     private const string DefaultLanguageCode = "en-US";
@@ -80,7 +80,7 @@ public sealed partial class App : Application
     [ExceptionBoundary(ExceptionBoundaryKind.ProcessEntry, Justification = "Process entry point / launch lifecycle boundary")]
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var logger = AppHost!.Services.GetRequiredService<ILogger<App>>();
+        ILogger<App> logger = AppHost!.Services.GetRequiredService<ILogger<App>>();
 
         // Before the scheduler starts: its first check can already write the settings.
         AppHost.Services.GetRequiredService<UnhandledUiExceptionHandler>().StartReportingFailedSaves();
@@ -105,7 +105,7 @@ public sealed partial class App : Application
 
         try
         {
-            var restartScheduler = AppHost!.Services.GetRequiredService<IInboundPortComputerRestartService>();
+            IInboundPortComputerRestartService restartScheduler = AppHost!.Services.GetRequiredService<IInboundPortComputerRestartService>();
             restartScheduler.StartScheduler();
         }
         catch (Exception ex)
@@ -122,7 +122,7 @@ public sealed partial class App : Application
 
         try
         {
-            var themeService = AppHost!.Services.GetRequiredService<IThemeHandler>();
+            IThemeHandler themeService = AppHost!.Services.GetRequiredService<IThemeHandler>();
             string themeToSet = AppThemeHelper.SelectStartupThemeName(launchConfig?.ThemeName);
 
             themeService.SetTheme(themeToSet);
@@ -171,6 +171,16 @@ public sealed partial class App : Application
         });
     }
 
+    /// <summary>
+    /// Creates a disposable view model owned by a view instead of the root service provider,
+    /// so the container does not keep every created instance alive until shutdown.
+    /// </summary>
+    internal static TViewModel CreateOwnedViewModel<TViewModel>()
+        where TViewModel : class
+    {
+        return ActivatorUtilities.CreateInstance<TViewModel>(AppHost!.Services);
+    }
+
     private static void ApplyLanguage(string languageCode)
     {
         CultureInfo culture = new(languageCode);
@@ -201,7 +211,7 @@ public sealed partial class App : Application
             return;
         }
 
-        var logger = AppHost?.Services.GetService<ILogger<App>>();
+        ILogger<App>? logger = AppHost?.Services.GetService<ILogger<App>>();
         if (logger is not null)
         {
             LogUnhandledUiException(logger, args.Exception);
@@ -210,9 +220,9 @@ public sealed partial class App : Application
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs args)
     {
-        var logger = AppHost?.Services.GetService<ILogger<App>>();
+        ILogger<App>? logger = AppHost?.Services.GetService<ILogger<App>>();
 
-        foreach (var innerException in args.Exception.Flatten().InnerExceptions)
+        foreach (Exception innerException in args.Exception.Flatten().InnerExceptions)
         {
             if (logger is not null)
             {
@@ -225,7 +235,7 @@ public sealed partial class App : Application
 
     private static void OnAppDomainUnhandledException(object sender, System.UnhandledExceptionEventArgs args)
     {
-        var logger = AppHost?.Services.GetService<ILogger<App>>();
+        ILogger<App>? logger = AppHost?.Services.GetService<ILogger<App>>();
 
         if (logger is not null)
         {
@@ -250,7 +260,7 @@ public sealed partial class App : Application
 
     private static void OnMainWindowClosed(object sender, WindowEventArgs args)
     {
-        var logger = AppHost?.Services.GetService<ILogger<App>>();
+        ILogger<App>? logger = AppHost?.Services.GetService<ILogger<App>>();
 
         try
         {

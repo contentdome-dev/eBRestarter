@@ -1,4 +1,4 @@
-﻿using eBRestarter.Core.Application.Platform.Ports.Outbound;
+﻿using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 

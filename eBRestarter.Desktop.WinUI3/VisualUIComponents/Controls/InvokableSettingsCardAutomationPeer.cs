@@ -8,9 +8,13 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 /// Adds the missing <see cref="IInvokeProvider"/> to the peer of the toolkit. Invoking runs the command of the card
 /// like a click does; the clickable cards of this app use commands, not click handlers.
 /// </summary>
-public sealed partial class InvokableSettingsCardAutomationPeer(InvokableSettingsCard owner)
-    : SettingsCardAutomationPeer(owner), IInvokeProvider
+public sealed partial class InvokableSettingsCardAutomationPeer
+    : SettingsCardAutomationPeer, IInvokeProvider
 {
+    public InvokableSettingsCardAutomationPeer(InvokableSettingsCard owner)
+        : base(owner)
+    {
+    }
     public void Invoke()
     {
         if (Owner is SettingsCard { IsClickEnabled: true, IsEnabled: true } card
@@ -21,8 +25,13 @@ public sealed partial class InvokableSettingsCardAutomationPeer(InvokableSetting
         }
     }
 
-    protected override object? GetPatternCore(PatternInterface patternInterface) =>
-        patternInterface == PatternInterface.Invoke && Owner is SettingsCard { IsClickEnabled: true }
-            ? this
-            : base.GetPatternCore(patternInterface);
+    protected override object? GetPatternCore(PatternInterface patternInterface)
+    {
+        if (patternInterface == PatternInterface.Invoke && Owner is SettingsCard { IsClickEnabled: true })
+        {
+            return this;
+        }
+
+        return base.GetPatternCore(patternInterface);
+    }
 }

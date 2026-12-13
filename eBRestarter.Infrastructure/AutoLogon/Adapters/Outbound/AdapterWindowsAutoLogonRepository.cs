@@ -1,15 +1,14 @@
-﻿using Microsoft.Extensions.Logging;
-using System;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
+using Microsoft.Extensions.Logging;
 using System.Runtime.Versioning;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogonRepository
+public sealed partial class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogonRepository
 {
     private const string ActiveStateText = "Active";
     private const string AutoAdminLogonDisabledValue = "0";
@@ -40,6 +39,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
     public AdapterWindowsAutoLogonRepository(ILogger<AdapterWindowsAutoLogonRepository> logger, IWindowsLogonSettingsWrapper logonSettings)
     {
         _logger = logger;
+
         _logonSettings = logonSettings;
     }
 
@@ -55,7 +55,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
 
             _logonSettings.StoreLsaSecret(DefaultPasswordKey, null);
 
-            _logger.LogInformation(LogEventIds.Security.AutoLogonDisabled, AutoLogonDisabledLogMessage);
+            LogAutoLogonDisabled();
         }
         catch (Exception ex)
         {
@@ -75,6 +75,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         try
         {
             _logonSettings.StoreLsaSecret(DefaultPasswordKey, password);
+
             secretStored = true;
 
             // The password is only kept as LSA secret; a plain text value in the registry is removed.
@@ -95,7 +96,9 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
 
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation(LogEventIds.Security.AutoLogonEnabled, AutoLogonEnabledLogMessage, LogRedaction.MaskIdentifier(username));
+                string maskedUsername = LogRedaction.MaskIdentifier(username);
+
+                LogAutoLogonEnabled(maskedUsername);
             }
         }
         catch (Exception ex)
@@ -115,7 +118,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogError(LogEventIds.Security.AutoLogonConfigurationFailed, exception, RollbackFailedLogMessage);
+            LogRollbackFailed(exception);
         }
 
         if (!secretStored)
@@ -129,13 +132,13 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogError(LogEventIds.Security.AutoLogonConfigurationFailed, exception, RollbackFailedLogMessage);
+            LogRollbackFailed(exception);
         }
     }
 
     public bool IsAutoLogonEnabled()
     {
-        var val = _logonSettings.GetWinlogonValue(AutoAdminLogonKey) as string;
+        string? val = _logonSettings.GetWinlogonValue(AutoAdminLogonKey) as string;
 
         return val == AutoAdminLogonEnabledValue;
     }
@@ -151,7 +154,7 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
         }
         catch (Exception ex)
         {
-            _logger.LogError(LogEventIds.Security.PasswordlessReadFailed, ex, ErrorReadingPasswordLessRegistryKeyLogMessage);
+            LogPasswordlessReadFailed(ex);
         }
 
         return false;
@@ -165,11 +168,11 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
 
             if (!_logonSettings.TrySetPasswordLessValue(DevicePasswordLessBuildVersionKey, valueToSet))
             {
-                _logger.LogWarning(LogEventIds.Security.PasswordlessRegistryKeyMissing, PasswordLessKeyNotFoundWarningLogMessage);
+                LogPasswordlessRegistryKeyMissing();
             }
             else if (_logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation(LogEventIds.Security.PasswordlessModeChanged, PasswordLessModeChangedLogMessage, enable ? ActiveStateText : InactiveStateText, valueToSet);
+                LogPasswordlessModeChanged(enable ? ActiveStateText : InactiveStateText, valueToSet);
             }
         }
         catch (UnauthorizedAccessException ex)
@@ -181,4 +184,22 @@ public sealed class AdapterWindowsAutoLogonRepository : IOutboundPortOsAutoLogon
             throw new InvalidOperationException(PasswordLessUnexpectedExceptionMessage, ex);
         }
     }
+
+    [LoggerMessage(EventId = LogEventIds.Security.AutoLogonDisabled, Level = LogLevel.Information, Message = AutoLogonDisabledLogMessage)]
+    private partial void LogAutoLogonDisabled();
+
+    [LoggerMessage(EventId = LogEventIds.Security.AutoLogonEnabled, Level = LogLevel.Information, Message = AutoLogonEnabledLogMessage, SkipEnabledCheck = true)]
+    private partial void LogAutoLogonEnabled(string user);
+
+    [LoggerMessage(EventId = LogEventIds.Security.AutoLogonConfigurationFailed, Level = LogLevel.Error, Message = RollbackFailedLogMessage)]
+    private partial void LogRollbackFailed(Exception exception);
+
+    [LoggerMessage(EventId = LogEventIds.Security.PasswordlessReadFailed, Level = LogLevel.Error, Message = ErrorReadingPasswordLessRegistryKeyLogMessage)]
+    private partial void LogPasswordlessReadFailed(Exception exception);
+
+    [LoggerMessage(EventId = LogEventIds.Security.PasswordlessRegistryKeyMissing, Level = LogLevel.Warning, Message = PasswordLessKeyNotFoundWarningLogMessage)]
+    private partial void LogPasswordlessRegistryKeyMissing();
+
+    [LoggerMessage(EventId = LogEventIds.Security.PasswordlessModeChanged, Level = LogLevel.Information, Message = PasswordLessModeChangedLogMessage, SkipEnabledCheck = true)]
+    private partial void LogPasswordlessModeChanged(string state, int value);
 }

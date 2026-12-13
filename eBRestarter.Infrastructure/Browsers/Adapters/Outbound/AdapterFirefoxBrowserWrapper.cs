@@ -1,29 +1,16 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed partial class AdapterFirefoxBrowserWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger<AdapterFirefoxBrowserWrapper> logger)
-    : AdapterBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public sealed partial class AdapterFirefoxBrowserWrapper
+    : AdapterBrowserBaseWrapper
 {
-
     private const string Cache2EntriesSubPath = @"cache2\entries";
     private const string CookieDatabaseFileName = "cookies.sqlite";
     private const string DefaultDisplayName = "Firefox";
@@ -54,6 +41,23 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
         $"{CookieDatabaseFileName}-shm"
     ];
 
+    public AdapterFirefoxBrowserWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger<AdapterFirefoxBrowserWrapper> logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
+
     public override string DisplayName => DefaultDisplayName;
     public override string DownloadUrl => WebLinks.FirefoxDownloadLink;
     public override string ExtensionInstallUrl => WebLinks.FirefoxEVisitorAddOnLink;
@@ -67,16 +71,16 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
     {
         get
         {
-            var paths = new List<string>();
+            List<string> paths = [];
 
-            var hkcuPath = RetrievePathFromMozillaRegistry(false);
+            string? hkcuPath = RetrievePathFromMozillaRegistry(false);
 
             if (!string.IsNullOrEmpty(hkcuPath))
             {
                 paths.Add(hkcuPath);
             }
 
-            var hklmPath = RetrievePathFromMozillaRegistry(true);
+            string? hklmPath = RetrievePathFromMozillaRegistry(true);
 
             if (!string.IsNullOrEmpty(hklmPath))
             {
@@ -93,33 +97,39 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
 
     public override bool IsExtensionInstalled(string? extensionId = null)
     {
-        var paths = ResolvePaths();
+        BrowserPaths paths = ResolvePaths();
 
         if (paths.ExtensionsDirs is not { Count: > 0 })
         {
             return false;
         }
 
-        var idToCheck = string.IsNullOrWhiteSpace(extensionId)
-            ? EbesucherAddOnNameForFirefox.TrimStart('\\')
-            : extensionId;
+        string idToCheck;
+        if (string.IsNullOrWhiteSpace(extensionId))
+        {
+            idToCheck = EbesucherAddOnNameForFirefox.TrimStart('\\');
+        }
+        else
+        {
+            idToCheck = extensionId;
+        }
 
-        foreach (var extensionsDir in paths.ExtensionsDirs)
+        foreach (string extensionsDir in paths.ExtensionsDirs)
         {
             if (!_fileSystemPort.DirectoryExists(extensionsDir))
             {
                 continue;
             }
 
-            var xpiPath = _fileSystemPort.CombinePaths(extensionsDir, idToCheck);
+            string xpiPath = _fileSystemPort.CombinePaths(extensionsDir, idToCheck);
 
             if (_fileSystemPort.FileExists(xpiPath))
             {
                 return true;
             }
 
-            var folderName = idToCheck.Replace(ProfileDefaultExtension, string.Empty, StringComparison.OrdinalIgnoreCase);
-            var folderPath = _fileSystemPort.CombinePaths(extensionsDir, folderName);
+            string folderName = idToCheck.Replace(ProfileDefaultExtension, string.Empty, StringComparison.OrdinalIgnoreCase);
+            string folderPath = _fileSystemPort.CombinePaths(extensionsDir, folderName);
 
             if (_fileSystemPort.DirectoryExists(folderPath))
             {
@@ -135,7 +145,7 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
     /// </summary>
     public override BrowserPaths ResolvePaths()
     {
-        var profileDirectory = ProfileDirectory;
+        string profileDirectory = ProfileDirectory;
 
         List<string> cacheDirs =
         [
@@ -160,21 +170,17 @@ public sealed partial class AdapterFirefoxBrowserWrapper(
 
     private string? RetrievePathFromMozillaRegistry(bool isHklm)
     {
-        var currentVersionObj = isHklm
-            ? _settingsPort.GetSystemValue(FirefoxRegistryRootKey, FirefoxRegistryCurrentVersionValueName)
-            : _settingsPort.GetUserValue(FirefoxRegistryRootKey, FirefoxRegistryCurrentVersionValueName);
+        object? currentVersionObj = ReadRegistryValue(isHklm, FirefoxRegistryRootKey, FirefoxRegistryCurrentVersionValueName);
 
         if (currentVersionObj is null)
         {
             return null;
         }
 
-        var currentVersion = currentVersionObj.ToString()!;
-        var mainKeyPath = string.Format(CultureInfo.InvariantCulture, FirefoxRegistryMainSubKeyPattern, FirefoxRegistryRootKey, currentVersion);
+        string currentVersion = currentVersionObj.ToString()!;
+        string mainKeyPath = string.Format(CultureInfo.InvariantCulture, FirefoxRegistryMainSubKeyPattern, FirefoxRegistryRootKey, currentVersion);
 
-        var pathToExeObj = isHklm
-            ? _settingsPort.GetSystemValue(mainKeyPath, FirefoxRegistryPathToExeValueName)
-            : _settingsPort.GetUserValue(mainKeyPath, FirefoxRegistryPathToExeValueName);
+        object? pathToExeObj = ReadRegistryValue(isHklm, mainKeyPath, FirefoxRegistryPathToExeValueName);
 
         return pathToExeObj?.ToString();
     }

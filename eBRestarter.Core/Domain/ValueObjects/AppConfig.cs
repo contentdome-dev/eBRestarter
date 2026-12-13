@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Domain.ValueObjects;
+namespace eBRestarter.Domain.ValueObjects;
 
 /// <summary>
 /// Immutable snapshot of all persisted application settings.

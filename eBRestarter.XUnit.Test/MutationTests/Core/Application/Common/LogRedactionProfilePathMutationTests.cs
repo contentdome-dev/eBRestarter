@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Common;
 

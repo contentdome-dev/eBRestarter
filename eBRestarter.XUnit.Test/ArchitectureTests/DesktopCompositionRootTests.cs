@@ -17,7 +17,7 @@ public sealed class DesktopCompositionRootTests
     [Fact]
     public void DesktopCode_ShouldReferenceTheInfrastructureOnlyInTheCompositionRoot()
     {
-        var violations = SourcesOutsideTheCompositionRoot()
+        List<string> violations = SourcesOutsideTheCompositionRoot()
             .Where(path => DesktopSources.Read(path).Contains(InfrastructureNamespace, StringComparison.Ordinal))
             .ToList();
 
@@ -27,14 +27,16 @@ public sealed class DesktopCompositionRootTests
     [Fact]
     public void DesktopCode_ShouldUseOutboundPortsOnlyInTheCompositionRoot()
     {
-        var violations = SourcesOutsideTheCompositionRoot()
+        List<string> violations = SourcesOutsideTheCompositionRoot()
             .Where(path => DesktopSources.Read(path).Contains(OutboundPortsNamespaceSegment, StringComparison.Ordinal))
             .ToList();
 
         violations.ShouldBeEmpty("views and UI services reach outbound ports only through use cases and inbound ports");
     }
 
-    private static IEnumerable<string> SourcesOutsideTheCompositionRoot() =>
-        DesktopSources.RelativePaths()
+    private static IEnumerable<string> SourcesOutsideTheCompositionRoot()
+    {
+        return DesktopSources.RelativePaths()
             .Where(path => !CompositionRoot.Any(root => path.StartsWith(root, StringComparison.OrdinalIgnoreCase)));
+    }
 }

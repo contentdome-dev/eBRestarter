@@ -8,7 +8,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Providers;
 /// </summary>
 public sealed class NavigationRouteProvider
 {
-    private readonly Dictionary<string, Type> _pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Type> _pages = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Registers <paramref name="pageType"/> under <paramref name="key"/>; a key keeps the page it was registered with first.
@@ -28,7 +28,7 @@ public sealed class NavigationRouteProvider
     {
         ArgumentNullException.ThrowIfNull(pageType);
 
-        foreach (var (key, registeredType) in _pages)
+        foreach ((string? key, Type? registeredType) in _pages)
         {
             if (registeredType == pageType)
             {

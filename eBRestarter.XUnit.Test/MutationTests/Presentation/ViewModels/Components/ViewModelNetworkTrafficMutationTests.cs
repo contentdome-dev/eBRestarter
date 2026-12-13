@@ -1,12 +1,14 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
+using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Presentation.ObjectArchetypes.Models.DisplayModels;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Presentation.ViewModels.Components;
 
@@ -28,12 +30,14 @@ public sealed class ViewModelNetworkTrafficMutationTests
         SetAdapters(("Ethernet", 500, 300), ("WLAN", 700, 100));
     }
 
-    private void SetAdapters(params (string Name, long Received, long Sent)[] adapters) =>
+    private void SetAdapters(params (string Name, long Received, long Sent)[] adapters)
+    {
         _network.RetrieveActiveInterfaces().Returns(adapters.Select(adapter => new NetworkStats(adapter.Name, adapter.Received, adapter.Sent, IsActive: true)).ToList());
+    }
 
     private async Task<ViewModelNetworkTraffic> CreateLoadedAsync()
     {
-        var sut = new ViewModelNetworkTraffic(_localization, NullLogger<ViewModelNetworkTraffic>.Instance, _network, _dispatcher);
+        ViewModelNetworkTraffic sut = new(_localization, NullLogger<ViewModelNetworkTraffic>.Instance, _network, _dispatcher);
         sut.StopPolling();
         await _dispatcher.RunNextAsync();
         return sut;
@@ -49,10 +53,10 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Constructor_ShouldPollEverySecond_OnTheUiTimer()
     {
-        using var sut = new ViewModelNetworkTraffic(_localization, NullLogger<ViewModelNetworkTraffic>.Instance, _network, _dispatcher);
+        using ViewModelNetworkTraffic sut = new(_localization, NullLogger<ViewModelNetworkTraffic>.Instance, _network, _dispatcher);
         await _dispatcher.RunNextAsync();
 
-        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        ImmediateUiDispatcher.ManualTimer timer = _dispatcher.Timers.ShouldHaveSingleItem();
         timer.Interval.ShouldBe(TimeSpan.FromSeconds(1));
         timer.IsRunning.ShouldBeTrue();
     }
@@ -60,7 +64,7 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Tick_ShouldRefreshTheCards()
     {
-        using var sut = await CreateLoadedAsync();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
         SetAdapters(("Ethernet", 900, 800), ("WLAN", 700, 100));
 
         _dispatcher.Timers.ShouldHaveSingleItem().Fire();
@@ -73,8 +77,8 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task StartPolling_ShouldRestartTheTimer_AfterStopPolling()
     {
-        using var sut = await CreateLoadedAsync();
-        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
+        ImmediateUiDispatcher.ManualTimer timer = _dispatcher.Timers.ShouldHaveSingleItem();
         timer.IsRunning.ShouldBeFalse();
 
         sut.StartPolling();
@@ -86,10 +90,10 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Dispose_ShouldStopTheTimer_AndIgnoreLaterTicks()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelNetworkTraffic sut = await CreateLoadedAsync();
         sut.StartPolling();
         await _dispatcher.RunNextAsync();
-        var timer = _dispatcher.Timers.ShouldHaveSingleItem();
+        ImmediateUiDispatcher.ManualTimer timer = _dispatcher.Timers.ShouldHaveSingleItem();
         _network.ClearReceivedCalls();
 
         sut.Dispose();
@@ -103,10 +107,10 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Constructor_ShouldShowOneCardPerActiveAdapter()
     {
-        using var sut = await CreateLoadedAsync();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
 
         sut.NetworkCards.Count.ShouldBe(2);
-        var card = sut.NetworkCards[0];
+        NetworkCardDisplayModel card = sut.NetworkCards[0];
         card.AdapterName.ShouldBe("Network_CardPrefix: Ethernet");
         card.ReceivedData.ShouldBe($"Network_Received: {500L.ToSizeSuffix()}");
         card.SentData.ShouldBe($"Network_Sent: {300L.ToSizeSuffix()}");
@@ -117,8 +121,8 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Refresh_ShouldUpdateTheExistingCardsInPlace()
     {
-        using var sut = await CreateLoadedAsync();
-        var ethernetCard = sut.NetworkCards[0];
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
+        NetworkCardDisplayModel ethernetCard = sut.NetworkCards[0];
         SetAdapters(("Ethernet", 900, 800), ("WLAN", 700, 100));
 
         await RefreshAsync(sut);
@@ -132,8 +136,8 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Refresh_ShouldRemoveTheCardsOfAdaptersThatAreGone()
     {
-        using var sut = await CreateLoadedAsync();
-        var ethernetCard = sut.NetworkCards[0];
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
+        NetworkCardDisplayModel ethernetCard = sut.NetworkCards[0];
         SetAdapters(("Ethernet", 900, 800));
 
         await RefreshAsync(sut);
@@ -144,12 +148,12 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task Refresh_ShouldShowASingleOfflineCard_WhenTheNetworkIsUnavailable()
     {
-        using var sut = await CreateLoadedAsync();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
         _network.IsNetworkAvailable().Returns(false);
 
         await RefreshAsync(sut);
 
-        var card = sut.NetworkCards.ShouldHaveSingleItem();
+        NetworkCardDisplayModel card = sut.NetworkCards.ShouldHaveSingleItem();
         card.AdapterName.ShouldBe("Network_CardPrefix: Network_NotAvailable");
         card.ReceivedData.ShouldBe("Network_Received: -");
         card.SentData.ShouldBe("Network_Sent: -");
@@ -161,8 +165,8 @@ public sealed class ViewModelNetworkTrafficMutationTests
     public async Task Refresh_ShouldKeepTheOfflineCard_WhileTheNetworkStaysUnavailable()
     {
         _network.IsNetworkAvailable().Returns(false);
-        using var sut = await CreateLoadedAsync();
-        var offlineCard = sut.NetworkCards.ShouldHaveSingleItem();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
+        NetworkCardDisplayModel offlineCard = sut.NetworkCards.ShouldHaveSingleItem();
 
         await RefreshAsync(sut);
 
@@ -174,7 +178,7 @@ public sealed class ViewModelNetworkTrafficMutationTests
     {
         _network.RetrieveActiveInterfaces().Returns(_ => throw new InvalidOperationException("WMI unavailable"));
 
-        using var sut = await CreateLoadedAsync();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
 
         sut.NetworkCards.ShouldHaveSingleItem().AdapterName.ShouldBe("Network_CardPrefix: Network_NotAvailable");
     }
@@ -183,7 +187,7 @@ public sealed class ViewModelNetworkTrafficMutationTests
     public async Task Refresh_ShouldReplaceTheOfflineCard_WhenTheNetworkIsBack()
     {
         _network.IsNetworkAvailable().Returns(false);
-        using var sut = await CreateLoadedAsync();
+        using ViewModelNetworkTraffic sut = await CreateLoadedAsync();
         _network.IsNetworkAvailable().Returns(true);
 
         await RefreshAsync(sut);
@@ -194,7 +198,7 @@ public sealed class ViewModelNetworkTrafficMutationTests
     [Fact]
     public async Task StartPolling_ShouldDoNothing_AfterDispose()
     {
-        var sut = await CreateLoadedAsync();
+        ViewModelNetworkTraffic sut = await CreateLoadedAsync();
         sut.Dispose();
 
         Should.NotThrow(sut.StartPolling);

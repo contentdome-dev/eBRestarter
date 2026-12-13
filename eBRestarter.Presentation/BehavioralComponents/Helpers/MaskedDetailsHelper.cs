@@ -16,5 +16,13 @@ public static class MaskedDetailsHelper
 
     public static string ToggleGlyph(bool areDetailsVisible) => areDetailsVisible ? HideGlyph : ShowGlyph;
 
-    public static string MaskUnless(string? value, bool isVisible) => isVisible ? value ?? string.Empty : HiddenValueMask;
+    public static string MaskUnless(string? value, bool isVisible)
+    {
+        if (!isVisible)
+        {
+            return HiddenValueMask;
+        }
+
+        return value ?? string.Empty;
+    }
 }

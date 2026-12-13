@@ -8,13 +8,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Shouldly;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
 using Assembly = System.Reflection.Assembly;
 using Type = System.Type;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.ArchitectureTests;
 
@@ -41,35 +41,50 @@ public sealed partial class ClassificationRuleTests
         .LoadAssemblies(DomainAssembly, ApplicationAssembly, InfrastructureAssembly, PresentationAssembly)
         .Build();
 
-    private static IEnumerable<Type> OwnTypes(Assembly assembly) => assembly.GetTypes()
-        .Where(type => !type.IsNested && type.Namespace is not null && !type.IsDefined(typeof(CompilerGeneratedAttribute)));
+    private static IEnumerable<Type> OwnTypes(Assembly assembly)
+    {
+        return assembly.GetTypes()
+            .Where(type => !type.IsNested && type.Namespace is not null && !type.IsDefined(typeof(CompilerGeneratedAttribute)));
+    }
 
-    private static IEnumerable<Type> ImplementedApplicationInterfaces(Type type) => type.GetInterfaces()
-        .Where(contract => contract.Assembly == ApplicationAssembly)
-        .Select(contract => contract.IsGenericType ? contract.GetGenericTypeDefinition() : contract);
+    private static IEnumerable<Type> ImplementedApplicationInterfaces(Type type)
+    {
+        return type.GetInterfaces()
+            .Where(contract => contract.Assembly == ApplicationAssembly)
+            .Select(contract => contract.IsGenericType ? contract.GetGenericTypeDefinition() : contract);
+    }
 
-    private static string BaseName(Type type) => type.IsGenericType ? type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)] : type.Name;
+    private static string BaseName(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return type.Name;
+        }
+
+        int genericArityIndex = type.Name.IndexOf('`', StringComparison.Ordinal);
+        return type.Name[..genericArityIndex];
+    }
 
     [Fact]
     public void ApplicationTypes_ShouldLiveInAFeatureSliceAndAClassification()
     {
-        var misplaced = OwnTypes(ApplicationAssembly)
+        List<string?> misplaced = OwnTypes(ApplicationAssembly)
             .Where(type => !ApplicationNamespace().IsMatch(type.Namespace!))
             .Select(type => type.FullName)
             .ToList();
 
-        misplaced.ShouldBeEmpty("application types belong to eBRestarter.Core.Application.<Feature>.<UseCases|Ports.Inbound|Ports.Outbound|BehavioralComponents.*|ObjectArchetypes.*|Attributes>");
+        misplaced.ShouldBeEmpty("application types belong to eBRestarter.Application.<Feature>.<UseCases|Ports.Inbound|Ports.Outbound|BehavioralComponents.*|ObjectArchetypes.*|Attributes>");
     }
 
     [Fact]
     public void OutboundPorts_ShouldBeTheInterfacesTheInfrastructureImplements()
     {
-        var implementedByInfrastructure = OwnTypes(InfrastructureAssembly)
+        List<Type> implementedByInfrastructure = OwnTypes(InfrastructureAssembly)
             .SelectMany(ImplementedApplicationInterfaces)
             .Distinct()
             .ToList();
 
-        var declaredOutbound = OwnTypes(ApplicationAssembly)
+        List<Type> declaredOutbound = OwnTypes(ApplicationAssembly)
             .Where(type => type.IsInterface && type.Name.StartsWith(OutboundPortPrefix, StringComparison.Ordinal))
             .ToList();
 
@@ -89,12 +104,12 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void InboundPorts_ShouldBeImplementedByTheApplicationItself()
     {
-        var applicationImplementations = OwnTypes(ApplicationAssembly)
+        HashSet<Type> applicationImplementations = OwnTypes(ApplicationAssembly)
             .Where(type => type.IsClass)
             .SelectMany(ImplementedApplicationInterfaces)
             .ToHashSet();
 
-        var inboundPorts = OwnTypes(ApplicationAssembly)
+        List<Type> inboundPorts = OwnTypes(ApplicationAssembly)
             .Where(type => type.IsInterface && type.Name.StartsWith(InboundPortPrefix, StringComparison.Ordinal))
             .ToList();
 
@@ -110,7 +125,7 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void PortFolders_ShouldOnlyContainPortInterfaces()
     {
-        var wrong = OwnTypes(ApplicationAssembly)
+        List<string?> wrong = OwnTypes(ApplicationAssembly)
             .Where(type => type.Namespace!.Contains(".Ports.", StringComparison.Ordinal))
             .Where(type => !type.IsInterface
                 || (type.Namespace!.EndsWith(".Inbound", StringComparison.Ordinal) && !type.Name.StartsWith(InboundPortPrefix, StringComparison.Ordinal))
@@ -124,9 +139,9 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void Adapters_ShouldImplementAnOutboundPort_AndBeNamedAndPlacedAccordingly()
     {
-        var infrastructureClasses = OwnTypes(InfrastructureAssembly).Where(type => type.IsClass).ToList();
+        List<Type> infrastructureClasses = OwnTypes(InfrastructureAssembly).Where(type => type.IsClass).ToList();
 
-        var adapters = infrastructureClasses
+        List<Type> adapters = infrastructureClasses
             .Where(type => ImplementedApplicationInterfaces(type).Any(port => port.Name.StartsWith(OutboundPortPrefix, StringComparison.Ordinal)))
             .ToList();
 
@@ -143,7 +158,7 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void UseCases_ShouldBeNamedAndPlacedAsUseCases()
     {
-        var wrong = OwnTypes(ApplicationAssembly)
+        List<string?> wrong = OwnTypes(ApplicationAssembly)
             .Where(type => type.Name.EndsWith("UseCase", StringComparison.Ordinal) != type.Namespace!.EndsWith(".UseCases", StringComparison.Ordinal))
             .Select(type => type.FullName)
             .ToList();
@@ -154,37 +169,69 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void BehavioralComponents_ShouldBeNamedAfterTheirKind()
     {
-        var classified = new[] { ApplicationAssembly, InfrastructureAssembly, PresentationAssembly }
-            .SelectMany(OwnTypes)
-            .Where(type => type.IsClass)
-            .Select(type => (Type: type, Kind: BehaviorKind().Match(type.Namespace!)))
-            .Where(entry => entry.Kind.Success)
-            .ToList();
+        Assembly[] assemblies = [ApplicationAssembly, InfrastructureAssembly, PresentationAssembly];
+        int classifiedCount = 0;
+        List<string?> wronglyNamed = [];
 
-        classified.ShouldNotBeEmpty();
-        classified.Where(entry => !BaseName(entry.Type).EndsWith(entry.Kind.Groups["kind"].Value, StringComparison.Ordinal))
-            .Select(entry => entry.Type.FullName)
-            .ShouldBeEmpty("classes in BehavioralComponents.Services, .Handlers, .Providers, .Helpers and .Wrappers end with Service, Handler, Provider, Helper or Wrapper; interfaces are named after the capability they offer");
+        foreach (Assembly assembly in assemblies)
+        {
+            foreach (Type type in OwnTypes(assembly))
+            {
+                if (!type.IsClass)
+                {
+                    continue;
+                }
+
+                Match kindMatch = BehaviorKind().Match(type.Namespace!);
+                if (!kindMatch.Success)
+                {
+                    continue;
+                }
+
+                classifiedCount++;
+                string expectedSuffix = kindMatch.Groups["kind"].Value;
+                if (!BaseName(type).EndsWith(expectedSuffix, StringComparison.Ordinal))
+                {
+                    wronglyNamed.Add(type.FullName);
+                }
+            }
+        }
+
+        classifiedCount.ShouldBeGreaterThan(0);
+        wronglyNamed.ShouldBeEmpty("classes in BehavioralComponents.Services, .Handlers, .Providers, .Helpers and .Wrappers end with Service, Handler, Provider, Helper or Wrapper; interfaces are named after the capability they offer");
     }
 
     [Fact]
     public void DesktopBehavioralComponents_ShouldBeNamedAfterTheirKind()
     {
-        var classified = DesktopSources.RelativePaths()
-            .Select(DesktopSources.Read)
-            .Select(source => (Source: source, Namespace: FileNamespace().Match(source).Groups["name"].Value))
-            .Select(file => (file.Source, file.Namespace, Kind: BehaviorKind().Match(file.Namespace)))
-            .Where(file => file.Kind.Success)
-            .SelectMany(file => TopLevelClass().Matches(file.Source).Select(declaration => (
-                FullName: $"{file.Namespace}.{declaration.Groups["name"].Value}",
-                Name: declaration.Groups["name"].Value,
-                Suffix: file.Kind.Groups["kind"].Value)))
-            .ToList();
+        int classifiedCount = 0;
+        List<string> wronglyNamed = [];
 
-        classified.ShouldNotBeEmpty();
-        classified.Where(type => !type.Name.EndsWith(type.Suffix, StringComparison.Ordinal))
-            .Select(type => type.FullName)
-            .ShouldBeEmpty("the same naming rule applies to the desktop project, checked on its sources");
+        foreach (string relativePath in DesktopSources.RelativePaths())
+        {
+            string source = DesktopSources.Read(relativePath);
+            string namespaceName = FileNamespace().Match(source).Groups["name"].Value;
+            Match kindMatch = BehaviorKind().Match(namespaceName);
+
+            if (!kindMatch.Success)
+            {
+                continue;
+            }
+
+            string expectedSuffix = kindMatch.Groups["kind"].Value;
+            foreach (Match declaration in TopLevelClass().Matches(source))
+            {
+                classifiedCount++;
+                string className = declaration.Groups["name"].Value;
+                if (!className.EndsWith(expectedSuffix, StringComparison.Ordinal))
+                {
+                    wronglyNamed.Add($"{namespaceName}.{className}");
+                }
+            }
+        }
+
+        classifiedCount.ShouldBeGreaterThan(0);
+        wronglyNamed.ShouldBeEmpty("the same naming rule applies to the desktop project, checked on its sources");
     }
 
     [Fact]
@@ -209,13 +256,24 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void DomainValueObjects_ShouldBeImmutable()
     {
-        var mutable = OwnTypes(DomainAssembly)
-            .Where(type => type.Namespace!.EndsWith(".ValueObjects", StringComparison.Ordinal))
-            .SelectMany(type => type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
-                .Where(property => property.SetMethod is { IsPublic: true } setter
+        List<string> mutable = [];
+
+        foreach (Type type in OwnTypes(DomainAssembly))
+        {
+            if (!type.Namespace!.EndsWith(".ValueObjects", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (property.SetMethod is { IsPublic: true } setter
                     && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
-                .Select(property => $"{type.Name}.{property.Name}"))
-            .ToList();
+                {
+                    mutable.Add($"{type.Name}.{property.Name}");
+                }
+            }
+        }
 
         mutable.ShouldBeEmpty("value objects change through 'with' expressions, not through setters");
     }
@@ -223,7 +281,7 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void ViewModels_ShouldBeNamedAndPlacedAsViewModels()
     {
-        var types = OwnTypes(PresentationAssembly).Where(type => type.IsClass).ToList();
+        List<Type> types = OwnTypes(PresentationAssembly).Where(type => type.IsClass).ToList();
 
         types.Where(type => type.Name.StartsWith(ViewModelPrefix, StringComparison.Ordinal)
                 != type.Namespace!.Contains(".UIStateComponents.ViewModels", StringComparison.Ordinal))
@@ -238,7 +296,7 @@ public sealed partial class ClassificationRuleTests
     [Fact]
     public void Interfaces_ShouldCarryAPortPrefix_OnlyInTheApplicationLayer()
     {
-        var prefixedOutside = new[] { DomainAssembly, InfrastructureAssembly, PresentationAssembly }
+        List<string?> prefixedOutside = new[] { DomainAssembly, InfrastructureAssembly, PresentationAssembly }
             .SelectMany(OwnTypes)
             .Where(type => type.IsInterface && (BaseName(type).StartsWith(InboundPortPrefix, StringComparison.Ordinal) || BaseName(type).StartsWith(OutboundPortPrefix, StringComparison.Ordinal)))
             .Select(type => type.FullName)
@@ -247,7 +305,7 @@ public sealed partial class ClassificationRuleTests
         prefixedOutside.ShouldBeEmpty("ports are part of the application core");
     }
 
-    [GeneratedRegex(@"^eBRestarter\.Core\.Application\.[A-Za-z]+\.(UseCases|Ports\.(Inbound|Outbound)|BehavioralComponents(\.[A-Za-z]+)+|ObjectArchetypes(\.[A-Za-z]+)+|Attributes)$")]
+    [GeneratedRegex(@"^eBRestarter\.Application\.[A-Za-z]+\.(UseCases|Ports\.(Inbound|Outbound)|BehavioralComponents(\.[A-Za-z]+)+|ObjectArchetypes(\.[A-Za-z]+)+|Attributes)$")]
     private static partial Regex ApplicationNamespace();
 
     [GeneratedRegex(@"\.(UseCases|Ports|BehavioralComponents|Adapters|UIStateComponents)(\.|$)")]

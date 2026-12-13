@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -31,7 +32,7 @@ public class VivaldiBrowserTests
         _doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
         _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
 
-        var paths = CreateVivaldi().ResolvePaths();
+        BrowserPaths paths = CreateVivaldi().ResolvePaths();
 
         paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\Service Worker");
         paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\IndexedDB");

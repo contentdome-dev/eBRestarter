@@ -11,8 +11,8 @@ public sealed class AdapterBraveBrowserWrapperMutationTests
     [Fact]
     public void ExtensionInstallUrl_ShouldPointToTheEBesucherAddOnInTheChromeWebStore()
     {
-        var doubles = new BrowserTestDoubles();
-        var sut = new AdapterBraveBrowserWrapper(
+        BrowserTestDoubles doubles = new();
+        AdapterBraveBrowserWrapper sut = new(
             doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths,
             new FakeLogger<AdapterBraveBrowserWrapper>());
 

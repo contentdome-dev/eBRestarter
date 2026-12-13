@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -34,7 +34,7 @@ public sealed class ViewModelRestartTaskTests
 
     private ViewModelRestartTask Create(AppConfig? config = null)
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(config ?? new AppConfig { Username = "SurfUser" });
+        (Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(config ?? new AppConfig { Username = "SurfUser" });
 
         return new ViewModelRestartTask(
             _browserCatalog,
@@ -50,7 +50,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void Constructor_ShouldShowTheConfiguredUserAndBrowser()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.Username.ShouldBe("SurfUser");
         sut.ChosenBrowser.ShouldBe("Edge");
@@ -68,7 +68,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void Progress_ShouldBeShownAsLocalizedText_IncludingTheNotice()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(
             _cycle, new RestarterCycleProgress(RestartTaskState.Cooldown, 5, CycleNotice.BrowserStartFailed));
@@ -80,7 +80,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void IdleProgress_ShouldUncheckTheStartToggle()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.IsActive = true;
 
         _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(_cycle, new RestarterCycleProgress(RestartTaskState.Idle, 0));
@@ -91,7 +91,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public async Task StartCommand_ShouldShowAnError_WhenNoUsernameIsConfigured()
     {
-        var sut = Create(new AppConfig());
+        ViewModelRestartTask sut = Create(new AppConfig());
 
         await sut.ExecuteStartTimerSchedulerCommand.ExecuteAsync(true);
 
@@ -103,7 +103,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void Status_ShouldBeStopped_UntilTheCycleStarts()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.StatusSeverity.ShouldBe(NoticeSeverity.Informational);
         sut.StatusLabel.ShouldBe("Task_StateStopped {0}");
@@ -116,7 +116,7 @@ public sealed class ViewModelRestartTaskTests
     [InlineData(RestartTaskState.Idle, CycleNotice.None, NoticeSeverity.Informational)]
     public void Progress_ShouldDeriveTheStatusFromStateAndNotice(RestartTaskState state, CycleNotice notice, NoticeSeverity expectedSeverity)
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         sut.IsActive = true;
 
         RaiseProgress(new RestarterCycleProgress(state, 30, notice));
@@ -127,7 +127,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void Progress_ShouldMeasureTheElapsedPartOfThePhase()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 100));
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 25));
@@ -138,7 +138,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void Progress_ShouldStartAtZero_WhenTheNextPhaseBegins()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 100));
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cooldown, 10));
 
@@ -150,7 +150,7 @@ public sealed class ViewModelRestartTaskTests
     [Fact]
     public void CleaningProgress_ShouldFollowTheCompletedSteps()
     {
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         RaiseProgress(new RestarterCycleProgress(RestartTaskState.Cleaning, 0, CycleNotice.None, CleanupCompletedSteps: 1, CleanupTotalSteps: 4));
 
@@ -162,7 +162,7 @@ public sealed class ViewModelRestartTaskTests
     {
         _displayState.RetrieveCurrentState().Returns(new RestartTaskDisplayState { Username = "SurfUser", IsCleanupActive = true, NextCleanupDate = new DateTime(2026, 12, 1) });
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.CleanupSeverity.ShouldBe(NoticeSeverity.Success);
     }
@@ -180,11 +180,13 @@ public sealed class ViewModelRestartTaskTests
             NextCleanupDate = new DateTime(2026, 12, 1),
         });
 
-        var sut = Create();
+        ViewModelRestartTask sut = Create();
 
         sut.NextDeletionProcessDateMessage.ShouldNotBeNull().ShouldStartWith(expectedText);
     }
 
-    private void RaiseProgress(RestarterCycleProgress progress) =>
+    private void RaiseProgress(RestarterCycleProgress progress)
+    {
         _cycle.ProgressChanged += Raise.Event<EventHandler<RestarterCycleProgress>>(_cycle, progress);
+    }
 }

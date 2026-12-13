@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace eBRestarter.Core.Domain.Policies;
+namespace eBRestarter.Domain.Policies;
 
 /// <summary>
 /// Fachliche Richtlinie (Policy) für gültige eVisitor-Benutzernamen in der Domäne.
@@ -22,7 +22,9 @@ public static partial class EVisitorUsernamePolicy
     }
 
     // \z instead of $: $ also matches before a trailing line break, so "user\n" would be valid.
-    [GeneratedRegex(@"^[A-Za-z0-9._-]+\z", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 100)]
+    // RegexOptions.NonBacktracking is omitted because [GeneratedRegex] cannot source-generate it (SYSLIB1044),
+    // and this single anchored character class cannot backtrack.
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+\z", RegexOptions.None, matchTimeoutMilliseconds: 100)]
     private static partial Regex AllowedUsernameRegex();
 }
 

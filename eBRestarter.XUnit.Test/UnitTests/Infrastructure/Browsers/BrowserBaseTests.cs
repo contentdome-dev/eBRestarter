@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 
@@ -16,14 +16,18 @@ public class BrowserBaseTests
 
     private readonly BrowserTestDoubles _doubles = new();
 
-    private sealed class TestDummyBrowser(
-        IOutboundPortOsProcessControl processControl,
-        IOutboundPortSystemConfigurationRepository registry,
-        IOutboundPortFileSystem fileSystem,
-        IBrowserProcessService processService,
-        IOutboundPortOsAppPathProvider storagePaths)
-        : AdapterBrowserBaseWrapper(processControl, registry, fileSystem, processService, storagePaths, Substitute.For<ILogger>())
+    private sealed class TestDummyBrowser
+        : AdapterBrowserBaseWrapper
     {
+        public TestDummyBrowser(
+            IOutboundPortOsProcessControl processControl,
+            IOutboundPortSystemConfigurationRepository registry,
+            IOutboundPortFileSystem fileSystem,
+            IBrowserProcessService processService,
+            IOutboundPortOsAppPathProvider storagePaths)
+            : base(processControl, registry, fileSystem, processService, storagePaths, Substitute.For<ILogger>())
+        {
+        }
         public override BrowserType Type => BrowserType.Firefox;
         public override string DisplayName => "TestBrowser";
         public override string IconPath => "";
@@ -55,7 +59,7 @@ public class BrowserBaseTests
     [InlineData("", "Unknown")]
     public void CleanVersionString_ShouldExtractVersionNumberCorrectly(string? rawVersion, string expectedResult)
     {
-        var result = CreateSut().ExposeCleanVersionString(rawVersion);
+        string result = CreateSut().ExposeCleanVersionString(rawVersion);
 
         result.ShouldBe(expectedResult);
     }
@@ -119,7 +123,7 @@ public class BrowserBaseTests
     [Fact]
     public void IsRunning_ShouldReflectProcessesOfTheDedicatedProfile()
     {
-        var sut = CreateSut();
+        TestDummyBrowser sut = CreateSut();
         sut.IsRunning.ShouldBeFalse();
 
         _doubles.ProcessService

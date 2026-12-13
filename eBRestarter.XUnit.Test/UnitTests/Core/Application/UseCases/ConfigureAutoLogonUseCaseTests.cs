@@ -1,16 +1,18 @@
 using System;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases;
 
@@ -19,7 +21,7 @@ public class ConfigureAutoLogonUseCaseTests
 {
     private readonly IOutboundPortOsAutoLogonRepository _mockAutoLogonPort;
     private readonly IOutboundPortCredentialValidationProvider _mockCredentialValidationPort;
-    private readonly IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase> _mockLogger;
+    private readonly FakeLogger<ConfigureAutoLogonUseCase> _mockLogger;
     private readonly IOutboundPortSystemInfoProvider _mockSystemInfoPort;
     private readonly IOutboundPortApplicationValidator<ConfigureAutoLogonRequest> _mockValidator;
     private readonly ConfigureAutoLogonUseCase _sut;
@@ -28,7 +30,7 @@ public class ConfigureAutoLogonUseCaseTests
     {
         _mockAutoLogonPort = Substitute.For<IOutboundPortOsAutoLogonRepository>();
         _mockCredentialValidationPort = Substitute.For<IOutboundPortCredentialValidationProvider>();
-        _mockLogger = Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>();
+        _mockLogger = new FakeLogger<ConfigureAutoLogonUseCase>();
         _mockSystemInfoPort = Substitute.For<IOutboundPortSystemInfoProvider>();
         _mockValidator = Substitute.For<IOutboundPortApplicationValidator<ConfigureAutoLogonRequest>>();
 
@@ -52,10 +54,10 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnValidationError_WhenValidatorFails()
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true);
+        ConfigureAutoLogonRequest request = new(IsDeactivateAction: true);
         _mockValidator.Validate(request).Returns(ValidationResult.Fail("Field invalid"));
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonValidationError).ShouldBeTrue();
     }
@@ -63,9 +65,9 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnDeactivated_WhenDeactivateActionIsTrue()
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true);
+        ConfigureAutoLogonRequest request = new(IsDeactivateAction: true);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonDeactivated).ShouldBeTrue();
         _mockAutoLogonPort.Received(1).DisableAutoLogon();
@@ -76,10 +78,10 @@ public class ConfigureAutoLogonUseCaseTests
     [InlineData(false)]
     public void Execute_ShouldReturnAdminRequiredAndChangeNothing_WhenUserIsNotAdmin(bool isDeactivateAction)
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: isDeactivateAction, Username: "user", Password: "pass");
+        ConfigureAutoLogonRequest request = new(IsDeactivateAction: isDeactivateAction, Username: "user", Password: "pass");
         _mockSystemInfoPort.IsUserAdministrator().Returns(false);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonAdminRequired).ShouldBeTrue();
         _mockAutoLogonPort.ReceivedCalls().ShouldBeEmpty();
@@ -89,9 +91,9 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldRestorePasswordlessAndDeactivate_WhenRequested()
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true, RestorePasswordlessMode: true);
+        ConfigureAutoLogonRequest request = new(IsDeactivateAction: true, RestorePasswordlessMode: true);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonDeactivated).ShouldBeTrue();
         _mockAutoLogonPort.Received(1).SetPasswordlessAuth(true);
@@ -101,14 +103,14 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnWindowsHelloBlockActive_WhenWindowsHelloIsActiveAndNotDisabled()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             DisablePasswordlessMode: false,
             Username: "user",
             Password: "pass");
         _mockAutoLogonPort.IsPasswordlessAuthEnabled().Returns(true);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonWindowsHelloBlockActive).ShouldBeTrue();
         _mockCredentialValidationPort.DidNotReceive().ValidateCredentials(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
@@ -117,12 +119,12 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnValidationError_WhenCredentialsAreMissing()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             Username: "",
             Password: null);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonValidationError).ShouldBeTrue();
     }
@@ -130,7 +132,7 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnValidationError_WhenCredentialsAreInvalid()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             Username: "User",
             Domain: "DOM",
@@ -138,7 +140,7 @@ public class ConfigureAutoLogonUseCaseTests
         _mockAutoLogonPort.IsPasswordlessAuthEnabled().Returns(false);
         _mockCredentialValidationPort.ValidateCredentials("User", "DOM", "WrongPassword").Returns(false);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonValidationError).ShouldBeTrue();
         _mockAutoLogonPort.DidNotReceive().EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
@@ -147,7 +149,7 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnActivated_WhenCredentialsAreValid()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             Username: "Admin",
             Domain: "Workgroup",
@@ -155,7 +157,7 @@ public class ConfigureAutoLogonUseCaseTests
         _mockAutoLogonPort.IsPasswordlessAuthEnabled().Returns(false);
         _mockCredentialValidationPort.ValidateCredentials("Admin", "Workgroup", "TopSecret").Returns(true);
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonActivated).ShouldBeTrue();
         _mockAutoLogonPort.Received(1).EnableAutoLogon("Admin", "Workgroup", "TopSecret");
@@ -164,7 +166,7 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnDomainError_WhenTheDomainControllerIsUnreachable()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             Username: "u",
             Domain: "d",
@@ -172,7 +174,7 @@ public class ConfigureAutoLogonUseCaseTests
         _mockAutoLogonPort.IsPasswordlessAuthEnabled().Returns(false);
         _mockCredentialValidationPort.ValidateCredentials("u", "d", "p").Returns(_ => throw new DomainControllerUnreachableException());
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonDomainError).ShouldBeTrue();
     }
@@ -180,7 +182,7 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnUnexpectedError_WhenTheSettingsCannotBeWritten()
     {
-        var request = new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonRequest request = new(
             IsDeactivateAction: false,
             Username: "u",
             Domain: "d",
@@ -191,7 +193,7 @@ public class ConfigureAutoLogonUseCaseTests
             .When(x => x.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()))
             .Do(_ => throw new InvalidOperationException("Failed to enable AutoLogon."));
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
     }
@@ -199,19 +201,19 @@ public class ConfigureAutoLogonUseCaseTests
     [Fact]
     public void Execute_ShouldReturnUnexpectedError_OnGeneralException()
     {
-        var request = new ConfigureAutoLogonRequest(IsDeactivateAction: true);
+        ConfigureAutoLogonRequest request = new(IsDeactivateAction: true);
         _mockAutoLogonPort
             .When(x => x.DisableAutoLogon())
             .Do(_ => throw new InvalidCastException("Critical system error"));
 
-        var outcome = _sut.Execute(request);
+        ConfigureAutoLogonResult outcome = _sut.Execute(request);
 
         (outcome is AutoLogonUnexpectedError unexpected &&
          unexpected.Message == "An unexpected error occurred during AutoLogon configuration.").ShouldBeTrue();
 
-        _mockLogger.Received(1).LogError(
-            LogEventIds.Security.AutoLogonConfigurationFailed,
-            Arg.Any<InvalidCastException>(),
-            Arg.Any<string>());
+        FakeLogRecord entry = _mockLogger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Error);
+        entry.Id.Id.ShouldBe(LogEventIds.Security.AutoLogonConfigurationFailed);
+        entry.Exception.ShouldBeOfType<InvalidCastException>();
     }
 }

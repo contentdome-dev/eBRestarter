@@ -73,7 +73,7 @@ public sealed class AdapterWindowsApplicationLifetimeHandlerMutationTests
     public void ExitApplication_ShouldWriteAFailedReleaseToTheTraceOutput()
     {
         _loggerFactory.When(factory => factory.Dispose()).Throw(new ObjectDisposedException("logger factory"));
-        using var listener = new RecordingTraceListener();
+        using RecordingTraceListener listener = new();
         Trace.Listeners.Add(listener);
 
         try
@@ -104,7 +104,7 @@ public sealed class AdapterWindowsApplicationLifetimeHandlerMutationTests
     [Fact]
     public void ExitApplication_ShouldFlushTheLogs_WhenTheServiceProviderCannotBeReleased()
     {
-        var serviceProvider = Substitute.For<IServiceProvider>();
+        IServiceProvider serviceProvider = Substitute.For<IServiceProvider>();
         serviceProvider.GetService(typeof(ILoggerFactory)).Returns(_loggerFactory);
 
         new AdapterWindowsApplicationLifetimeHandler(_environmentExit, serviceProvider).ExitApplication(2);
@@ -136,6 +136,9 @@ public sealed class AdapterWindowsApplicationLifetimeHandlerMutationTests
             }
         }
 
-        public override void WriteLine(string? message) => Write(message);
+        public override void WriteLine(string? message)
+        {
+            Write(message);
+        }
     }
 }

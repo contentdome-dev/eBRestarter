@@ -25,6 +25,14 @@ public sealed partial class UC_RestartTask : UserControl
     /// <summary>
     /// Starting is the call to action (accent); while the cycle runs, stopping is a normal action.
     /// </summary>
-    public static Style StartStopStyle(bool isActive) =>
-        (Style)Application.Current.Resources[isActive ? RunningButtonStyleKey : StoppedButtonStyleKey];
+    public static Style StartStopStyle(bool isActive)
+    {
+        string styleKey = StoppedButtonStyleKey;
+        if (isActive)
+        {
+            styleKey = RunningButtonStyleKey;
+        }
+
+        return (Style)Microsoft.UI.Xaml.Application.Current.Resources[styleKey];
+    }
 }

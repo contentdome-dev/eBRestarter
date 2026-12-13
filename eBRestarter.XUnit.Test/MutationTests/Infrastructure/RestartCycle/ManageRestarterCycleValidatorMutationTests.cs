@@ -1,8 +1,9 @@
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Domain.Policies;
 using eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
+using FluentValidation.Results;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.RestartCycle;
 
@@ -31,7 +32,7 @@ public sealed class ManageRestarterCycleValidatorMutationTests
     [MemberData(nameof(InvalidRequests))]
     public void Validate_ShouldReportExactlyTheViolatedRule(ManageRestarterCycleRequest request, string expectedMessage)
     {
-        var result = _sut.Validate(request);
+        ValidationResult result = _sut.Validate(request);
 
         result.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe(expectedMessage);
     }
@@ -39,7 +40,7 @@ public sealed class ManageRestarterCycleValidatorMutationTests
     [Fact]
     public void Validate_ShouldRequireAUsername()
     {
-        var result = _sut.Validate(ValidRequest with { Username = string.Empty });
+        ValidationResult result = _sut.Validate(ValidRequest with { Username = string.Empty });
 
         result.Errors.Select(error => error.ErrorMessage).ShouldBe(new[] { "A username is required to start the restarter.", EVisitorUsernamePolicy.RuleDescription });
     }

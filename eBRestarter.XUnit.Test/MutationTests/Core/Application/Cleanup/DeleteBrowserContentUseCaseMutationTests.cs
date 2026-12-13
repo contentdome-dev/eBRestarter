@@ -1,14 +1,15 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Cleanup;
@@ -41,7 +42,7 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
             _browserFactory,
             _fileDeletion,
             _validator,
-            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
+            NullLogger<DeleteBrowserContentUseCase>.Instance);
     }
 
     private static DeleteBrowserContentRequest Request(bool cookies, bool cache) =>
@@ -61,7 +62,7 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
     [Fact]
     public async Task ExecuteAsync_ShouldDeleteOnlyTheCookies_WhenTheCacheIsNotSelected()
     {
-        var result = await ExecuteAsync(Request(cookies: true, cache: false));
+        DeleteBrowserContentResult result = await ExecuteAsync(Request(cookies: true, cache: false));
 
         (result is DeleteBrowserContentSuccess).ShouldBeTrue();
         await _fileDeletion.Received(1).DeleteFilesAsync(
@@ -80,7 +81,7 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
         _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()).Returns(itemsLeftInFolders);
         _fileDeletion.DeleteSingleFile(CookieFile).Returns(cookieFileDeleted);
 
-        var result = await ExecuteAsync(Request(cookies: true, cache: true));
+        DeleteBrowserContentResult result = await ExecuteAsync(Request(cookies: true, cache: true));
 
         (result is DeleteBrowserContentSuccess success && success.ItemsNotDeleted == expected).ShouldBeTrue();
     }
@@ -104,11 +105,11 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
             .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
             .Do(call =>
             {
-                var directoryProgress = call.Arg<IProgress<int>>();
+                IProgress<int> directoryProgress = call.Arg<IProgress<int>>();
                 directoryProgress.Report(1);
                 directoryProgress.Report(2);
             });
-        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext? previousContext = SynchronizationContext.Current;
         Task<DeleteBrowserContentResult> cleanup;
 
         SynchronizationContext.SetSynchronizationContext(new BusySynchronizationContext());
@@ -135,7 +136,7 @@ public sealed class DeleteBrowserContentUseCaseMutationTests
     [Fact]
     public async Task ExecuteAsync_ShouldStopAfterTheDirectories_WhenCancelledMeanwhile()
     {
-        using var cancellation = new CancellationTokenSource();
+        using CancellationTokenSource cancellation = new();
         _fileDeletion
             .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
             .Do(_ => cancellation.Cancel());

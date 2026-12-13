@@ -4,9 +4,9 @@ using System;
 using System.Threading.Tasks;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
-using eBRestarter.Core.Application.SystemInfo.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.BehavioralComponents.Providers;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers.SystemInfo
 {
@@ -34,7 +34,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers.SystemInfo
         public async Task ExecuteAsync_ShouldAggregateAndMapAllDataCorrectly()
         {
 
-            var fakeHardware = new HardwareInfo
+            HardwareInfo fakeHardware = new()
             {
                 ProcessorName = "AMD Ryzen 9 5900X",
                 GraphicsCardName = "NVIDIA RTX 3080",
@@ -49,7 +49,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers.SystemInfo
             _mockSystemInfoService.RetrieveCurrentOsBuildVersion().Returns("22631.3296");
             _mockSystemInfoService.RetrieveCurrentStandardBrowserName().Returns("Firefox");
 
-            var result = await _sut.RetrieveAsync();
+            SystemInformationResponse result = await _sut.RetrieveAsync();
 
             result.ShouldNotBeNull();
 
@@ -76,7 +76,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers.SystemInfo
                 .RetrieveHardwareInfoAsync()
                 .Throws(new UnauthorizedAccessException("WMI Access Denied"));
 
-            var exception = await Should.ThrowAsync<UnauthorizedAccessException>(() => _sut.RetrieveAsync());
+            UnauthorizedAccessException exception = await Should.ThrowAsync<UnauthorizedAccessException>(() => _sut.RetrieveAsync());
             exception.Message.ShouldBe("WMI Access Denied");
         }
     }

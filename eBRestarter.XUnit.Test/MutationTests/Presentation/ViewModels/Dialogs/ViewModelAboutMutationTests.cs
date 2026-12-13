@@ -1,8 +1,8 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
-using eBRestarter.Core.Application.Update.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
@@ -31,7 +31,7 @@ public sealed class ViewModelAboutMutationTests
     [Fact]
     public void Constructor_ShouldShowThePrefixedAppVersion()
     {
-        var sut = Create();
+        ViewModelAbout sut = Create();
 
         sut.AppVersion.ShouldBe("Version: 2.0.0.0");
     }
@@ -39,14 +39,14 @@ public sealed class ViewModelAboutMutationTests
     [Fact]
     public void Constructor_ShouldListEveryIconCredit()
     {
-        var credits = new List<IconCredit>
+        List<IconCredit> credits = new()
         {
             new() { IconCreator = "Brave: Font Awesome" },
             new() { IconCreator = "Vivaldi: Vivaldi Technologies" },
         };
         _iconCredits.GetIconCredits().Returns(credits);
 
-        var sut = Create();
+        ViewModelAbout sut = Create();
 
         sut.IconCredits.ShouldBe(credits);
     }
@@ -54,7 +54,7 @@ public sealed class ViewModelAboutMutationTests
     [Fact]
     public void Copyright_ShouldShowTheCopyrightNoticeOfTheBuild()
     {
-        var sut = Create();
+        ViewModelAbout sut = Create();
 
         sut.Copyright.ShouldStartWith("Copyright ");
     }

@@ -1,6 +1,6 @@
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Domain.Policies;
 
-namespace eBRestarter.Core.Domain.ValueObjects;
+namespace eBRestarter.Domain.ValueObjects;
 
 /// <summary>
 /// Settings of the surf browser and its scheduled cache cleanup.
@@ -36,12 +36,18 @@ public sealed record BrowserSettings
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
 
+        DateTime nextCleanupDate = DateTime.MinValue;
+
+        if (intervalDays > 0)
+        {
+            nextCleanupDate = timeProvider.GetLocalNow().Date.AddDays(intervalDays);
+        }
+
         return this with
         {
             DeleteBrowserCacheIntervalDays = Math.Max(intervalDays, 0),
-            NextBrowserDeleteCacheDate = intervalDays > 0
-                ? timeProvider.GetLocalNow().Date.AddDays(intervalDays)
-                : DateTime.MinValue,
+
+            NextBrowserDeleteCacheDate = nextCleanupDate,
         };
     }
 
@@ -50,11 +56,17 @@ public sealed record BrowserSettings
     /// <summary>
     /// Moves the values of an edited or older file into the ranges that the options offer.
     /// </summary>
-    public BrowserSettings Normalize() => this with
+    public BrowserSettings Normalize()
     {
-        Selected = Selected ?? string.Empty,
-        RuntimeHours = Math.Clamp(RuntimeHours, MinimumRuntimeHours, MaximumRuntimeHours),
-        RuntimePauseSeconds = Math.Clamp(RuntimePauseSeconds, MinimumPauseSeconds, MaximumPauseSeconds),
-        DeleteBrowserCacheIntervalDays = ScheduleIntervalPolicy.ToSupported(DeleteBrowserCacheIntervalDays),
-    };
+        return this with
+        {
+            Selected = Selected ?? string.Empty,
+
+            RuntimeHours = Math.Clamp(RuntimeHours, MinimumRuntimeHours, MaximumRuntimeHours),
+
+            RuntimePauseSeconds = Math.Clamp(RuntimePauseSeconds, MinimumPauseSeconds, MaximumPauseSeconds),
+
+            DeleteBrowserCacheIntervalDays = ScheduleIntervalPolicy.ToSupported(DeleteBrowserCacheIntervalDays),
+        };
+    }
 }

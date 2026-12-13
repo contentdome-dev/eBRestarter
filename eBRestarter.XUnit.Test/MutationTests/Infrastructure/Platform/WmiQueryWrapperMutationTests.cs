@@ -18,7 +18,7 @@ public sealed class WmiQueryWrapperMutationTests
     {
         string query = string.Format(CultureInfo.InvariantCulture, "SELECT ProcessId, Name FROM Win32_Process WHERE ProcessId = {0}", Environment.ProcessId);
 
-        var row = _sut.Query(query, new[] { "ProcessId", "Name" }).ShouldHaveSingleItem();
+        IReadOnlyDictionary<string, object?> row = _sut.Query(query, new[] { "ProcessId", "Name" }).ShouldHaveSingleItem();
 
         row.Keys.ShouldBe(new[] { "ProcessId", "Name" }, ignoreOrder: true);
         Convert.ToInt32(row["ProcessId"], CultureInfo.InvariantCulture).ShouldBe(Environment.ProcessId);
@@ -36,7 +36,7 @@ public sealed class WmiQueryWrapperMutationTests
     [Fact]
     public void CreateQueryOptions_ShouldLimitEveryQueryToThirtySeconds_AndReadItOnlyOnce()
     {
-        var options = WmiQueryWrapper.CreateQueryOptions();
+        System.Management.EnumerationOptions options = WmiQueryWrapper.CreateQueryOptions();
 
         options.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
         options.ReturnImmediately.ShouldBeTrue();

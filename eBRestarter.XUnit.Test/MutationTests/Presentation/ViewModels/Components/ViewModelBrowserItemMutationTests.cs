@@ -4,13 +4,12 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -44,33 +43,39 @@ public sealed class ViewModelBrowserItemMutationTests
         _signatureVerifier.IsTrustedPublisher(InstallerPath).Returns(true);
     }
 
-    private static BrowserInfo Chrome(bool isInstalled, string version = "", string downloadUrl = DownloadUrl) => new()
+    private static BrowserInfo Chrome(bool isInstalled, string version = "", string downloadUrl = DownloadUrl)
     {
-        Type = BrowserType.Chrome,
-        Name = "Google Chrome",
-        Version = version,
-        IsInstalled = isInstalled,
-        IconPath = "chrome.png",
-        DownloadUrl = downloadUrl,
-    };
+        return new()
+        {
+            Type = BrowserType.Chrome,
+            Name = "Google Chrome",
+            Version = version,
+            IsInstalled = isInstalled,
+            IconPath = "chrome.png",
+            DownloadUrl = downloadUrl,
+        };
+    }
 
-    private ViewModelBrowserItem Create(BrowserInfo browserInfo, ILogger<ViewModelBrowserItem>? logger = null) => new(
-        browserInfo,
-        new DownloadBrowserUseCase(
-            _download,
-            _fileSystem,
-            Substitute.For<IOutboundPortApplicationLogger<DownloadBrowserUseCase>>(),
-            _paths,
-            _processControl,
-            _signatureVerifier),
-        _browserCatalog,
-        _dialogService,
-        _localization,
-        logger ?? NullLogger<ViewModelBrowserItem>.Instance);
+    private ViewModelBrowserItem Create(BrowserInfo browserInfo, ILogger<ViewModelBrowserItem>? logger = null)
+    {
+        return new(
+            browserInfo,
+            new DownloadBrowserUseCase(
+                _download,
+                _fileSystem,
+                NullLogger<DownloadBrowserUseCase>.Instance,
+                _paths,
+                _processControl,
+                _signatureVerifier),
+            _browserCatalog,
+            _dialogService,
+            _localization,
+            logger ?? NullLogger<ViewModelBrowserItem>.Instance);
+    }
 
     private TaskCompletionSource PendingDownload()
     {
-        var download = new TaskCompletionSource();
+        TaskCompletionSource download = new();
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
             .Returns(download.Task);
         return download;
@@ -79,7 +84,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Constructor_ShouldDescribeAnInstalledBrowser()
     {
-        var sut = Create(Chrome(isInstalled: true, version: "131.0"));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: true, version: "131.0"));
 
         sut.BrowserType.ShouldBe(BrowserType.Chrome);
         sut.HeaderTitleBrowser.ShouldBe("Google Chrome");
@@ -95,7 +100,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Constructor_ShouldOfferTheDownloadOfAMissingBrowser()
     {
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         sut.BrowserVersionText.ShouldBe("Browser_NotInstalled");
         sut.IsNotInstalled.ShouldBeTrue();
@@ -108,7 +113,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void ChooseBrowser_ShouldSelectThisBrowser()
     {
-        var sut = Create(Chrome(isInstalled: true));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: true));
 
         sut.ChooseBrowserCommand.Execute(null);
 
@@ -118,10 +123,10 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public async Task ToggleDownload_ShouldShowTheProgress_WhileTheInstallerDownloads()
     {
-        var download = PendingDownload();
-        var sut = Create(Chrome(isInstalled: false));
+        TaskCompletionSource download = PendingDownload();
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
-        var running = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        Task running = sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         sut.IsDownloadActive.ShouldBeTrue();
         sut.IsDownloading.ShouldBeTrue();
@@ -137,15 +142,15 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public async Task ToggleDownload_ShouldShowTheDownloadedMegabytes()
     {
-        using var culture = CultureScope.Invariant();
-        var download = new TaskCompletionSource();
+        using CultureScope culture = CultureScope.Invariant();
+        TaskCompletionSource download = new();
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 call.Arg<IProgress<DownloadProgressStatus>>().Report(new DownloadProgressStatus(1_572_864, 3_145_728, 50));
                 return download.Task;
             });
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
         Task running;
 
         using (InlineSynchronizationContext.Install())
@@ -167,7 +172,7 @@ public sealed class ViewModelBrowserItemMutationTests
     public async Task ToggleDownload_ShouldResetTheEntry_WhenTheDownloadEnds()
     {
         _dialogService.ShowYesNoDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DialogIcon>()).Returns(false);
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -181,7 +186,7 @@ public sealed class ViewModelBrowserItemMutationTests
     {
         _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
         _processControl.StartExecutableAsync(InstallerPath).Returns(0);
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -196,7 +201,7 @@ public sealed class ViewModelBrowserItemMutationTests
     {
         _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
         _processControl.StartExecutableAsync(InstallerPath).Returns(exitCode);
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -209,7 +214,7 @@ public sealed class ViewModelBrowserItemMutationTests
     {
         _dialogService.ShowYesNoDialogAsync("Install_DialogTitle", "Install_DialogQuestion", Arg.Any<DialogIcon>()).Returns(true);
         _processControl.StartExecutableAsync(InstallerPath).Returns(Task.FromException<int?>(new InvalidOperationException("The operation was canceled by the user.")));
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -220,7 +225,7 @@ public sealed class ViewModelBrowserItemMutationTests
     public async Task ToggleDownload_ShouldNotStartTheInstaller_WhenTheUserDeclines()
     {
         _dialogService.ShowYesNoDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DialogIcon>()).Returns(false);
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -233,7 +238,7 @@ public sealed class ViewModelBrowserItemMutationTests
     public async Task ToggleDownload_ShouldNotAskToInstall_WhenTheDownloadPathIsMissing()
     {
         _fileSystem.CombinePaths(Arg.Any<string[]>()).Returns(string.Empty);
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -246,7 +251,7 @@ public sealed class ViewModelBrowserItemMutationTests
     {
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("connection lost"));
-        var sut = Create(Chrome(isInstalled: false));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -260,8 +265,8 @@ public sealed class ViewModelBrowserItemMutationTests
     [InlineData("   ")]
     public async Task ToggleDownload_ShouldNotStart_WithoutADownloadUrl(string downloadUrl)
     {
-        var sut = Create(Chrome(isInstalled: false, downloadUrl: downloadUrl));
-        var changedProperties = new List<string?>();
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false, downloadUrl: downloadUrl));
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
@@ -281,8 +286,8 @@ public sealed class ViewModelBrowserItemMutationTests
                 downloadToken = call.Arg<CancellationToken>();
                 return Task.Delay(Timeout.Infinite, downloadToken);
             });
-        var sut = Create(Chrome(isInstalled: false));
-        var running = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
+        Task running = sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
         await running.WaitAsync(TimeSpan.FromSeconds(5));
@@ -296,11 +301,11 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public async Task ToggleDownload_ShouldNotLogACancelByTheUserAsAnError()
     {
-        var logger = new FakeLogger<ViewModelBrowserItem>();
+        FakeLogger<ViewModelBrowserItem> logger = new();
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
-        var sut = Create(Chrome(isInstalled: false), logger);
-        var running = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false), logger);
+        Task running = sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
         await running.WaitAsync(TimeSpan.FromSeconds(5));
@@ -312,7 +317,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public async Task ToggleDownload_ShouldKeepANewDownloadRunning_WhenTheCancelledDownloadEndsLater()
     {
-        var cancelledDownload = new TaskCompletionSource();
+        TaskCompletionSource cancelledDownload = new();
         CancellationToken newDownloadToken = default;
         _download.DownloadFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IProgress<DownloadProgressStatus>>(), Arg.Any<CancellationToken>())
             .Returns(
@@ -322,10 +327,10 @@ public sealed class ViewModelBrowserItemMutationTests
                     newDownloadToken = call.Arg<CancellationToken>();
                     return Task.Delay(Timeout.Infinite, newDownloadToken);
                 });
-        var sut = Create(Chrome(isInstalled: false));
-        var firstDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
+        Task firstDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
-        var secondDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        Task secondDownload = sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         cancelledDownload.SetCanceled();
         await firstDownload.WaitAsync(TimeSpan.FromSeconds(5));
@@ -340,9 +345,9 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public async Task ToggleDownload_ShouldResetTheEntryImmediately_WhenTheUserCancels()
     {
-        var download = PendingDownload();
-        var sut = Create(Chrome(isInstalled: false));
-        var running = sut.ToggleDownloadCommand.ExecuteAsync(null);
+        TaskCompletionSource download = PendingDownload();
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
+        Task running = sut.ToggleDownloadCommand.ExecuteAsync(null);
 
         await sut.ToggleDownloadCommand.ExecuteAsync(null);
 
@@ -357,8 +362,8 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Update_ShouldRefreshTheEntry_WhenTheBrowserWasInstalled()
     {
-        var sut = Create(Chrome(isInstalled: false));
-        var changedProperties = new List<string?>();
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: false));
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         sut.Update(Chrome(isInstalled: true, version: ""));
@@ -375,7 +380,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Update_ShouldShowTheNewVersion_WhenOnlyTheVersionChanged()
     {
-        var sut = Create(Chrome(isInstalled: true, version: "131.0"));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: true, version: "131.0"));
 
         sut.Update(Chrome(isInstalled: true, version: "132.0"));
 
@@ -385,8 +390,8 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Update_ShouldChangeNothing_WhenInstallStateAndVersionAreUnchanged()
     {
-        var sut = Create(Chrome(isInstalled: true, version: "131.0"));
-        var changedProperties = new List<string?>();
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: true, version: "131.0"));
+        List<string?> changedProperties = new();
         sut.PropertyChanged += (_, eventArgs) => changedProperties.Add(eventArgs.PropertyName);
 
         sut.Update(Chrome(isInstalled: true, version: "131.0"));
@@ -397,7 +402,7 @@ public sealed class ViewModelBrowserItemMutationTests
     [Fact]
     public void Update_ShouldRejectAMissingBrowserInfo()
     {
-        var sut = Create(Chrome(isInstalled: true));
+        ViewModelBrowserItem sut = Create(Chrome(isInstalled: true));
 
         Should.Throw<ArgumentNullException>(() => sut.Update(null!));
     }

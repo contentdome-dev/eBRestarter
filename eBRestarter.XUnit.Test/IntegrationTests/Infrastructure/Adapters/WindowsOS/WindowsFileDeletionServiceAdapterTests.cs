@@ -3,13 +3,13 @@ using Shouldly;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.WindowsOS
 {
@@ -41,9 +41,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
             File.WriteAllText(normalFile, "bye");
             File.WriteAllText(protectedFile, "stay");
 
-            var progressUpdates = new List<int>();
+            List<int> progressUpdates = new();
 
-            var valueReporter = new SynchronousProgress<int>(progressUpdates.Add);
+            SynchronousProgress<int> valueReporter = new(progressUpdates.Add);
 
             await _sut.DeleteFilesAsync(
                 new List<string> { subDir },
@@ -64,12 +64,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
                 File.WriteAllText(Path.Combine(_baseTestDir, $"file{i}.txt"), "data");
             }
 
-            var cts = new CancellationTokenSource();
-            var valueReporter = new Progress<int>(_ => { });
+            CancellationTokenSource cts = new();
+            Progress<int> valueReporter = new(_ => { });
 
             cts.Cancel();
 
-            var exception = await Record.ExceptionAsync(async () =>
+            Exception? exception = await Record.ExceptionAsync(async () =>
                 await _sut.DeleteFilesAsync(new List<string> { _baseTestDir }, valueReporter, cts.Token)
             );
 
@@ -100,13 +100,13 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Window
         [Fact]
         public async Task DeleteFilesAsync_ShouldHandleUnreadableDirectoryAttributes_WithoutThrowing()
         {
-            var fakeLogger = new Microsoft.Extensions.Logging.Testing.FakeLogger<AdapterWindowsFileDeletionService>();
-            var service = new AdapterWindowsFileDeletionService(fakeLogger, _pathProvider);
+            FakeLogger<AdapterWindowsFileDeletionService> fakeLogger = new();
+            AdapterWindowsFileDeletionService service = new(fakeLogger, _pathProvider);
 
             string testDir = Path.Combine(_baseTestDir, "SafeCleanupDir");
             Directory.CreateDirectory(testDir);
 
-            var progressReporter = new SynchronousProgress<int>(_ => { });
+            SynchronousProgress<int> progressReporter = new(_ => { });
 
             await Should.NotThrowAsync(async () =>
             {

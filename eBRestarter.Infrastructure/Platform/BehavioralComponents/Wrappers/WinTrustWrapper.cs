@@ -28,13 +28,13 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
         IntPtr fileInfoBuffer = IntPtr.Zero;
         IntPtr trustDataBuffer = IntPtr.Zero;
 
-        var actionId = GenericVerifyV2ActionId;
+        Guid actionId = GenericVerifyV2ActionId;
 
         try
         {
             filePathBuffer = Marshal.StringToCoTaskMemUni(filePath);
 
-            var fileInfo = new WinTrustFileInfo
+            WinTrustFileInfo fileInfo = new()
             {
                 StructSize = (uint)Marshal.SizeOf<WinTrustFileInfo>(),
                 FilePath = filePathBuffer,
@@ -45,7 +45,7 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
             fileInfoBuffer = Marshal.AllocCoTaskMem(Marshal.SizeOf<WinTrustFileInfo>());
             Marshal.StructureToPtr(fileInfo, fileInfoBuffer, fDeleteOld: false);
 
-            var trustData = new WinTrustData
+            WinTrustData trustData = new()
             {
                 StructSize = (uint)Marshal.SizeOf<WinTrustData>(),
                 PolicyCallbackData = IntPtr.Zero,
@@ -67,7 +67,7 @@ public sealed partial class WinTrustWrapper : IWinTrustWrapper
 
             int verificationStatus = WinVerifyTrust(NoInteractiveWindowHandle, ref actionId, trustDataBuffer);
 
-            var stateToClose = Marshal.PtrToStructure<WinTrustData>(trustDataBuffer);
+            WinTrustData stateToClose = Marshal.PtrToStructure<WinTrustData>(trustDataBuffer);
             stateToClose.StateAction = StateActionClose;
             Marshal.StructureToPtr(stateToClose, trustDataBuffer, fDeleteOld: false);
 

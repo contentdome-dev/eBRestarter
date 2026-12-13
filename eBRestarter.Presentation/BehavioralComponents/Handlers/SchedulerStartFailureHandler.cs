@@ -8,15 +8,21 @@ namespace eBRestarter.Presentation.BehavioralComponents.Handlers;
 /// Tells the user that the computer restart scheduler could not be started, so scheduled restarts will not run.
 /// The app shows it once the main window is visible.
 /// </summary>
-public sealed class SchedulerStartFailureHandler(
-    IDialogService dialogService,
-    ILocalizationProvider localization)
+public sealed class SchedulerStartFailureHandler
 {
     private const string MessageKey = "Startup_SchedulerError_Message";
     private const string TitleKey = "Startup_SchedulerError_Title";
 
-    private readonly IDialogService _dialogService = dialogService;
-    private readonly ILocalizationProvider _localization = localization;
+    private readonly IDialogService _dialogService;
+    private readonly ILocalizationProvider _localization;
+
+    public SchedulerStartFailureHandler(
+        IDialogService dialogService,
+        ILocalizationProvider localization)
+    {
+        _dialogService = dialogService;
+        _localization = localization;
+    }
 
     public async Task ShowAsync()
     {

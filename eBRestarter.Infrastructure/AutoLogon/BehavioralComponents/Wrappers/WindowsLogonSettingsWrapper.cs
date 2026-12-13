@@ -1,6 +1,6 @@
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
-using System;
 using System.Runtime.Versioning;
 
 namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
@@ -19,11 +19,13 @@ public sealed class WindowsLogonSettingsWrapper : IWindowsLogonSettingsWrapper
 
 
     [ActivatorUtilitiesConstructor]
-    public WindowsLogonSettingsWrapper(ILsaSecretWrapper lsaSecrets)
-        : this(lsaSecrets, RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64), WinLogonPath, PasswordLessDevicePath)
+    public WindowsLogonSettingsWrapper(ILsaSecretWrapper lsaSecrets) : this(lsaSecrets, RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64), WinLogonPath, PasswordLessDevicePath)
     {
     }
 
+    /// <summary>
+    /// Initializes the wrapper with explicit registry root and subkey paths.
+    /// </summary>
     /// <param name="lsaSecrets">Stores the LSA secrets.</param>
     /// <param name="root">
     /// The key both paths are relative to: the 64-bit view of HKEY_LOCAL_MACHINE for the real settings, so that a 32-bit
@@ -42,35 +44,35 @@ public sealed class WindowsLogonSettingsWrapper : IWindowsLogonSettingsWrapper
 
     public object? GetWinlogonValue(string name)
     {
-        using var key = _root.OpenSubKey(_winlogonPath, false);
+        using RegistryKey? key = _root.OpenSubKey(_winlogonPath, false);
 
         return key?.GetValue(name);
     }
 
     public void SetWinlogonValue(string name, string value)
     {
-        using var key = OpenWinlogonKeyForWriting();
+        using RegistryKey key = OpenWinlogonKeyForWriting();
 
         key.SetValue(name, value, RegistryValueKind.String);
     }
 
     public void DeleteWinlogonValue(string name)
     {
-        using var key = OpenWinlogonKeyForWriting();
+        using RegistryKey key = OpenWinlogonKeyForWriting();
 
         key.DeleteValue(name, false);
     }
 
     public object? GetPasswordLessValue(string name)
     {
-        using var key = _root.OpenSubKey(_passwordLessDevicePath, false);
+        using RegistryKey? key = _root.OpenSubKey(_passwordLessDevicePath, false);
 
         return key?.GetValue(name);
     }
 
     public bool TrySetPasswordLessValue(string name, int value)
     {
-        using var key = _root.OpenSubKey(_passwordLessDevicePath, true);
+        using RegistryKey? key = _root.OpenSubKey(_passwordLessDevicePath, true);
 
         if (key is null)
         {
@@ -82,9 +84,20 @@ public sealed class WindowsLogonSettingsWrapper : IWindowsLogonSettingsWrapper
         return true;
     }
 
-    public void StoreLsaSecret(string keyName, string? value) => _lsaSecrets.StoreSecret(keyName, value);
+    public void StoreLsaSecret(string keyName, string? value)
+    {
+        _lsaSecrets.StoreSecret(keyName, value);
+    }
 
-    private RegistryKey OpenWinlogonKeyForWriting() =>
-        _root.OpenSubKey(_winlogonPath, true)
-        ?? throw new InvalidOperationException(WinLogonKeyNotFoundExceptionMessage);
+    private RegistryKey OpenWinlogonKeyForWriting()
+    {
+        RegistryKey? key = _root.OpenSubKey(_winlogonPath, true);
+
+        if (key is null)
+        {
+            throw new InvalidOperationException(WinLogonKeyNotFoundExceptionMessage);
+        }
+
+        return key;
+    }
 }

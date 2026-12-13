@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
+namespace eBRestarter.Application.RestartCycle.Ports.Inbound;
 
 public interface IInboundPortRestartTaskDisplayStateHandler
 {

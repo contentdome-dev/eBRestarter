@@ -6,16 +6,23 @@ using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
 
-public sealed class WinUIFrameWrapper(
-    Frame frame) : INavigationFrame
+public sealed class WinUIFrameWrapper : INavigationFrame
 {
-    private readonly Frame _frame = frame;
+    private readonly Frame _frame;
+
+    public WinUIFrameWrapper(Frame frame)
+    {
+        _frame = frame;
+    }
 
     public bool CanGoBack => _frame.CanGoBack;
 
     public object Content => _frame.Content;
 
-    public void GoBack() => _frame.GoBack();
+    public void GoBack()
+    {
+        _frame.GoBack();
+    }
 
     public bool Navigate(
         Type sourcePageType,

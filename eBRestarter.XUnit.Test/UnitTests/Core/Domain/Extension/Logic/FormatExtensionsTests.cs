@@ -1,7 +1,7 @@
 using Shouldly;
 using System.Globalization;
 using Xunit;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
 {
@@ -19,7 +19,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
         [InlineData(1073741824, "1.0 GB")]
         public void ToSizeSuffix_ShouldFormatCorrectly_WithDefaultSettings(long inputBytes, string expectedResult)
         {
-            var result = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
+            string result = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
 
             result.ShouldBe(expectedResult);
         }
@@ -29,7 +29,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
          [InlineData(-1048576, "-1.0 MB")]
          public void ToSizeSuffix_ShouldHandleNegativeNumbers(long inputBytes, string expectedResult)
          {
-             var result = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
+            string result = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
 
              result.ShouldBe(expectedResult);
          }
@@ -39,9 +39,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
         {
         const long inputBytes = 1310720;
 
-        var oneDecimal = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
-            var twoDecimals = inputBytes.ToSizeSuffix(2, CultureInfo.InvariantCulture);
-            var zeroDecimals = inputBytes.ToSizeSuffix(0, CultureInfo.InvariantCulture);
+            string oneDecimal = inputBytes.ToSizeSuffix(1, CultureInfo.InvariantCulture);
+            string twoDecimals = inputBytes.ToSizeSuffix(2, CultureInfo.InvariantCulture);
+            string zeroDecimals = inputBytes.ToSizeSuffix(0, CultureInfo.InvariantCulture);
 
             oneDecimal.ShouldBe("1.3 MB");
             twoDecimals.ShouldBe("1.25 MB");
@@ -53,11 +53,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
         {
             const long inputBytes = 1536;
 
-            var germanCulture = new CultureInfo("de-DE");
-            var englishCulture = new CultureInfo("en-US");
+            CultureInfo germanCulture = new("de-DE");
+            CultureInfo englishCulture = new("en-US");
 
-            var germanResult = inputBytes.ToSizeSuffix(1, germanCulture);
-            var englishResult = inputBytes.ToSizeSuffix(1, englishCulture);
+            string germanResult = inputBytes.ToSizeSuffix(1, germanCulture);
+            string englishResult = inputBytes.ToSizeSuffix(1, englishCulture);
 
             germanResult.ShouldBe("1,5 KB");
             englishResult.ShouldBe("1.5 KB");
@@ -68,7 +68,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Domain.Extension.Logic
         {
         const long maxLong = long.MaxValue;
 
-        var result = maxLong.ToSizeSuffix(2, CultureInfo.InvariantCulture);
+            string result = maxLong.ToSizeSuffix(2, CultureInfo.InvariantCulture);
 
             result.ShouldEndWith("EB");
 

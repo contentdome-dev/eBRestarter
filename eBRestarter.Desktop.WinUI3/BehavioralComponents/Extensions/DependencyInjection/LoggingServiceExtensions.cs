@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Serilog;
+using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting.Display;
 
@@ -34,17 +35,17 @@ public static class LoggingServiceExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         // Logging starts before the service provider exists, so the path adapters are created here directly.
-        var logDirectory = new AdapterWindowsOsAppPathProvider(new AdapterWindowsAppPathProvider()).RetrieveLogDirectoryPath();
-        var minimumLevel = LogLevelHelper.ParseMinimumLevel(configuration[MinimumLevelConfigurationKey]);
+        string logDirectory = new AdapterWindowsOsAppPathProvider(new AdapterWindowsAppPathProvider()).RetrieveLogDirectoryPath();
+        LogLevel minimumLevel = LogLevelHelper.ParseMinimumLevel(configuration[MinimumLevelConfigurationKey]);
 
-        var loggerConfiguration = new LoggerConfiguration()
+        LoggerConfiguration loggerConfiguration = new LoggerConfiguration()
             .MinimumLevel.Is(ToSerilogLevel(minimumLevel))
             .Enrich.FromLogContext();
 
         // Without a log folder the app still has to start: it must keep surfing and restarting, only without a log file.
         if (TryCreateDirectory(logDirectory))
         {
-            var formatter = new UserProfileMaskingFormatter(
+            UserProfileMaskingFormatter formatter = new(
                 new MessageTemplateTextFormatter(OutputTemplate, CultureInfo.InvariantCulture),
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
@@ -58,7 +59,7 @@ public static class LoggingServiceExtensions
                 shared: true);
         }
 
-        var serilogLogger = loggerConfiguration.CreateLogger();
+        Logger serilogLogger = loggerConfiguration.CreateLogger();
 
         services.AddLogging(builder =>
         {
@@ -85,13 +86,16 @@ public static class LoggingServiceExtensions
         }
     }
 
-    private static LogEventLevel ToSerilogLevel(LogLevel level) => level switch
+    private static LogEventLevel ToSerilogLevel(LogLevel level)
     {
-        LogLevel.Trace => LogEventLevel.Verbose,
-        LogLevel.Debug => LogEventLevel.Debug,
-        LogLevel.Warning => LogEventLevel.Warning,
-        LogLevel.Error => LogEventLevel.Error,
-        LogLevel.Critical => LogEventLevel.Fatal,
-        _ => LogEventLevel.Information
-    };
+        return level switch
+        {
+            LogLevel.Trace => LogEventLevel.Verbose,
+            LogLevel.Debug => LogEventLevel.Debug,
+            LogLevel.Warning => LogEventLevel.Warning,
+            LogLevel.Error => LogEventLevel.Error,
+            LogLevel.Critical => LogEventLevel.Fatal,
+            _ => LogEventLevel.Information
+        };
+    }
 }

@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
 
 public enum CleanupFailureReason
 {

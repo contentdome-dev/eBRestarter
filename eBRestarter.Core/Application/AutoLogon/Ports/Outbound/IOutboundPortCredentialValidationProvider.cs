@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+﻿namespace eBRestarter.Application.AutoLogon.Ports.Outbound;
 
 public interface IOutboundPortCredentialValidationProvider
 {

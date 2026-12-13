@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Domain.Services;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Handlers;
@@ -17,7 +17,7 @@ public sealed class RestartTaskDisplayStateHandlerTests
 
     private RestartTaskDisplayState RetrieveState(int intervalDays, DateTime nextCleanup)
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
             Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = intervalDays, NextBrowserDeleteCacheDate = nextCleanup },
         });
@@ -33,9 +33,9 @@ public sealed class RestartTaskDisplayStateHandlerTests
     [InlineData(1, false)]
     public void NextCleanup_ShouldBeDue_FromThePlannedDayOn(int daysFromToday, bool expectedDue)
     {
-        var plannedDay = Today.AddDays(daysFromToday);
+        DateTime plannedDay = Today.AddDays(daysFromToday);
 
-        var state = RetrieveState(intervalDays: 7, plannedDay);
+        RestartTaskDisplayState state = RetrieveState(intervalDays: 7, plannedDay);
 
         state.IsCleanupActive.ShouldBeTrue();
         state.IsCleanupDue.ShouldBe(expectedDue);
@@ -45,7 +45,7 @@ public sealed class RestartTaskDisplayStateHandlerTests
     [Fact]
     public void NextCleanup_ShouldBeEmpty_WhenTheCleanupIsDisabled()
     {
-        var state = RetrieveState(intervalDays: 0, DateTime.MinValue);
+        RestartTaskDisplayState state = RetrieveState(intervalDays: 0, DateTime.MinValue);
 
         state.IsCleanupActive.ShouldBeFalse();
         state.IsCleanupDue.ShouldBeFalse();

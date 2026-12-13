@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.Api.ObjectArchetypes.Enums;
 
 public enum ApiCredentialsCheck
 {

@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.Settings.ObjectArchetypes.DTOs;
+﻿using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.Settings.Ports.Inbound;
+namespace eBRestarter.Application.Settings.Ports.Inbound;
 
 public interface IInboundPortStartupConfigProvider
 {

@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 using eBRestarter.Presentation.ObjectArchetypes.Models.DisplayModels;
@@ -12,7 +12,7 @@ public sealed class PresentationModelsMutationTests
     [Fact]
     public void IconCredit_ShouldStartEmpty()
     {
-        var credit = new IconCredit();
+        IconCredit credit = new();
 
         credit.IconCreator.ShouldBeEmpty();
         credit.IconImageSource.ShouldBeEmpty();
@@ -23,7 +23,7 @@ public sealed class PresentationModelsMutationTests
     [Fact]
     public void NetworkCard_ShouldStartEmptyInBlack()
     {
-        var card = new NetworkCardDisplayModel();
+        NetworkCardDisplayModel card = new();
 
         card.AdapterName.ShouldBeEmpty();
         card.ReceivedData.ShouldBeEmpty();
@@ -34,7 +34,7 @@ public sealed class PresentationModelsMutationTests
     [Fact]
     public void NetworkCard_ShouldBeIdentifiedByItsAdapterName()
     {
-        var card = new NetworkCardDisplayModel { AdapterName = "Adapter: Ethernet" };
+        NetworkCardDisplayModel card = new() { AdapterName = "Adapter: Ethernet" };
 
         card.Id.ShouldBe("Adapter: Ethernet");
     }
@@ -44,7 +44,7 @@ public sealed class PresentationModelsMutationTests
     [InlineData(true)]
     public void AutoLogonDeactivate_ShouldDescribeADeactivation(bool restorePasswordlessMode)
     {
-        var result = AutoLogonDialogResult.Deactivate(restorePasswordlessMode);
+        AutoLogonDialogResult result = AutoLogonDialogResult.Deactivate(restorePasswordlessMode);
 
         result.IsDeactivateAction.ShouldBeTrue();
         result.RestorePasswordlessMode.ShouldBe(restorePasswordlessMode);
@@ -54,9 +54,9 @@ public sealed class PresentationModelsMutationTests
     [Fact]
     public void AutoLogonSave_ShouldDescribeAnActivationWithTheCredentials()
     {
-        var credentials = new AutoLogonCredentials("SurfUser", "WORKGROUP", "secret");
+        AutoLogonCredentials credentials = new("SurfUser", "WORKGROUP", "secret");
 
-        var result = AutoLogonDialogResult.Save(credentials, disablePasswordlessMode: true);
+        AutoLogonDialogResult result = AutoLogonDialogResult.Save(credentials, disablePasswordlessMode: true);
 
         result.IsDeactivateAction.ShouldBeFalse();
         result.Credentials.ShouldBe(credentials);

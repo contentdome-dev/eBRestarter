@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+﻿namespace eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
 public sealed record HardwareInfo
 {

@@ -1,7 +1,5 @@
-﻿using System;
-using System.Threading.Tasks;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
@@ -33,7 +31,7 @@ public sealed class AdapterEVisitorApiAuthenticationProvider : IOutboundPortApiA
 
     private async Task<ApiCredentialsCheck> VerifyCredentialsCoreAsync(string username, string apiKey)
     {
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = ApiWebLinks.HourlyEarningsOf(DateOnly.FromDateTime(EVisitorApiClockUtility.Now(TimeProvider.System).DateTime)),
             Username = username,
@@ -41,7 +39,7 @@ public sealed class AdapterEVisitorApiAuthenticationProvider : IOutboundPortApiA
             TimeoutSeconds = RequestTimeoutSeconds
         };
 
-        var response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
+        ApiResponse response = await _restClientPort.ExecuteGetAsync(request).ConfigureAwait(false);
 
         return response switch
         {

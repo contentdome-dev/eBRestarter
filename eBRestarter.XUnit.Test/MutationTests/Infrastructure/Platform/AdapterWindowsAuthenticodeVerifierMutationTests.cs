@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
@@ -55,7 +55,7 @@ public sealed class AdapterWindowsAuthenticodeVerifierMutationTests : IDisposabl
 
         CreateSut().IsTrustedPublisher(FilePath).ShouldBeFalse();
 
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Security.SignatureVerificationRejected);
         entry.Level.ShouldBe(LogLevel.Error);
         entry.Message.ShouldContain(FilePath);
@@ -65,12 +65,12 @@ public sealed class AdapterWindowsAuthenticodeVerifierMutationTests : IDisposabl
     [Fact]
     public void IsTrustedPublisher_ShouldRejectTheFileAndLogTheError_WhenTheVerificationThrows()
     {
-        var failure = new InvalidOperationException("WinVerifyTrust failed");
+        InvalidOperationException failure = new("WinVerifyTrust failed");
         _winTrust.VerifyFileSignature(FilePath).Throws(failure);
 
         CreateSut().IsTrustedPublisher(FilePath).ShouldBeFalse();
 
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Security.SignatureVerificationErrored);
         entry.Level.ShouldBe(LogLevel.Error);
         entry.Exception.ShouldBeSameAs(failure);

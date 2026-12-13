@@ -6,7 +6,10 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Pages;
 
 public sealed partial class P_Options : Page
 {
-    public P_Options() => InitializeComponent();
+    public P_Options()
+    {
+        InitializeComponent();
+    }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {

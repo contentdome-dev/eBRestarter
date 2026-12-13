@@ -4,7 +4,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
@@ -14,11 +14,7 @@ namespace eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 /// so that only the eBRestarter browser instance is closed and the user's own browser windows stay open.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed partial class WindowsBrowserProcessService(
-    ILogger<WindowsBrowserProcessService> logger,
-    IProcessWrapper processWrapper,
-    IWmiQueryWrapper wmiQuery,
-    TimeProvider timeProvider) : IBrowserProcessService
+public sealed partial class WindowsBrowserProcessService : IBrowserProcessService
 {
     private const string CommandLineProperty = "CommandLine";
     private const string ProcessIdProperty = "ProcessId";
@@ -29,10 +25,22 @@ public sealed partial class WindowsBrowserProcessService(
     // Kill only starts the termination; the cleanup checks right afterwards whether the browser still runs.
     private static readonly TimeSpan TerminationWaitTime = TimeSpan.FromSeconds(5);
 
-    private readonly ILogger<WindowsBrowserProcessService> _logger = logger;
-    private readonly IProcessWrapper _processWrapper = processWrapper;
-    private readonly TimeProvider _timeProvider = timeProvider;
-    private readonly IWmiQueryWrapper _wmiQuery = wmiQuery;
+    private readonly ILogger<WindowsBrowserProcessService> _logger;
+    private readonly IProcessWrapper _processWrapper;
+    private readonly TimeProvider _timeProvider;
+    private readonly IWmiQueryWrapper _wmiQuery;
+
+    public WindowsBrowserProcessService(
+        ILogger<WindowsBrowserProcessService> logger,
+        IProcessWrapper processWrapper,
+        IWmiQueryWrapper wmiQuery,
+        TimeProvider timeProvider)
+    {
+        _logger = logger;
+        _processWrapper = processWrapper;
+        _wmiQuery = wmiQuery;
+        _timeProvider = timeProvider;
+    }
 
     public IReadOnlyList<int>? FindProfileProcesses(string executableName, string profileDirectory)
     {
@@ -50,11 +58,18 @@ public sealed partial class WindowsBrowserProcessService(
 
         try
         {
-            return _wmiQuery.Query(query, QueriedProperties)
-                .Where(process => process[CommandLineProperty] is string commandLine
-                    && NamesProfile(commandLine, normalizedProfile))
-                .Select(process => Convert.ToInt32(process[ProcessIdProperty], CultureInfo.InvariantCulture))
-                .ToList();
+            List<int> matchingProcessIds = [];
+            foreach (IReadOnlyDictionary<string, object?> process in _wmiQuery.Query(query, QueriedProperties))
+            {
+                object? rawCommandLine = process[CommandLineProperty];
+                if (rawCommandLine is string commandLine && NamesProfile(commandLine, normalizedProfile))
+                {
+                    int processId = Convert.ToInt32(process[ProcessIdProperty], CultureInfo.InvariantCulture);
+                    matchingProcessIds.Add(processId);
+                }
+            }
+
+            return matchingProcessIds;
         }
         catch (Exception exception) when (exception is ManagementException or COMException or UnauthorizedAccessException)
         {
@@ -82,30 +97,39 @@ public sealed partial class WindowsBrowserProcessService(
 
         try
         {
-            foreach (var process in processes)
+            foreach (IProcess process in processes)
             {
                 TryRequestClose(process);
             }
 
-            using var gracePeriodCts = new CancellationTokenSource(gracePeriod, _timeProvider);
-            using var graceCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, gracePeriodCts.Token);
+            using CancellationTokenSource gracePeriodCts = new(gracePeriod, _timeProvider);
+            using CancellationTokenSource graceCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, gracePeriodCts.Token);
 
             try
             {
-                await Task.WhenAll(processes.Select(process => process.WaitForExitAsync(graceCts.Token))).ConfigureAwait(false);
+                IEnumerable<Task> exitTasks = processes.Select(process => process.WaitForExitAsync(graceCts.Token));
+                await Task.WhenAll(exitTasks).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 // Grace period elapsed - the remaining processes are terminated below.
             }
 
-            List<IProcess> terminated = [.. processes.Where(TryKill)];
+            List<IProcess> terminated = [];
+            foreach (IProcess process in processes)
+            {
+                bool wasTerminated = TryKill(process);
+                if (wasTerminated)
+                {
+                    terminated.Add(process);
+                }
+            }
 
             await WaitForTerminationAsync(terminated, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            foreach (var process in processes)
+            foreach (IProcess process in processes)
             {
                 process.Dispose();
             }
@@ -135,14 +159,18 @@ public sealed partial class WindowsBrowserProcessService(
         return false;
     }
 
-    private static bool IsEndOfPath(char character) =>
-        character is '"' or '\'' || char.IsWhiteSpace(character)
-        || character == Path.DirectorySeparatorChar || character == Path.AltDirectorySeparatorChar;
+    private static bool IsEndOfPath(char character)
+    {
+        return character is '"' or '\''
+            || char.IsWhiteSpace(character)
+            || character == Path.DirectorySeparatorChar
+            || character == Path.AltDirectorySeparatorChar;
+    }
 
     private bool IsAnyProcessRunning(string processName)
     {
-        var processes = _processWrapper.GetProcessesByName(processName);
-        foreach (var process in processes)
+        IProcess[] processes = _processWrapper.GetProcessesByName(processName);
+        foreach (IProcess process in processes)
         {
             process.Dispose();
         }
@@ -165,6 +193,9 @@ public sealed partial class WindowsBrowserProcessService(
         }
     }
 
+    /// <summary>
+    /// Forcefully terminates the process tree if the process is still running.
+    /// </summary>
     /// <returns><see langword="true"/> if the process was told to terminate.</returns>
     private bool TryKill(IProcess process)
     {
@@ -192,12 +223,13 @@ public sealed partial class WindowsBrowserProcessService(
 
     private async Task WaitForTerminationAsync(List<IProcess> terminated, CancellationToken cancellationToken)
     {
-        using var waitCts = new CancellationTokenSource(TerminationWaitTime, _timeProvider);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waitCts.Token);
+        using CancellationTokenSource waitCts = new(TerminationWaitTime, _timeProvider);
+        using CancellationTokenSource linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waitCts.Token);
 
         try
         {
-            await Task.WhenAll(terminated.Select(process => process.WaitForExitAsync(linkedCts.Token))).ConfigureAwait(false);
+            IEnumerable<Task> exitTasks = terminated.Select(process => process.WaitForExitAsync(linkedCts.Token));
+            await Task.WhenAll(exitTasks).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

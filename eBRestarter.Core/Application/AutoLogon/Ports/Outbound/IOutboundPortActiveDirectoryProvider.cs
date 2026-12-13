@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
+﻿using eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+namespace eBRestarter.Application.AutoLogon.Ports.Outbound;
 
 public interface IOutboundPortActiveDirectoryProvider
 {

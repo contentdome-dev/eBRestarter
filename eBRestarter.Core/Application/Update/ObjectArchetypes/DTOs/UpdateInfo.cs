@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
+﻿namespace eBRestarter.Application.Update.ObjectArchetypes.DTOs;
 
 public sealed record UpdateInfo
 {

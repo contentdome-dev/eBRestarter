@@ -17,7 +17,7 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var child in _children)
+        foreach (Process child in _children)
         {
             try
             {
@@ -38,9 +38,9 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void Properties_ShouldDescribeARunningProcessWithoutWindow()
     {
-        var child = StartChild("ping.exe", "-n 30 127.0.0.1");
+        Process child = StartChild("ping.exe", "-n 30 127.0.0.1");
 
-        using var sut = WrapSecondHandle(child);
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         sut.Id.ShouldBe(child.Id);
         sut.ProcessName.ShouldBe(child.ProcessName);
@@ -53,8 +53,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void Kill_ShouldTerminateTheProcess()
     {
-        var child = StartChild("ping.exe", "-n 30 127.0.0.1");
-        using var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 30 127.0.0.1");
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         sut.Kill(entireProcessTree: false);
 
@@ -65,8 +65,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void WaitForExit_ShouldReturnAfterTheProcessHasExited()
     {
-        var child = StartChild("ping.exe", "-n 2 127.0.0.1");
-        using var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 2 127.0.0.1");
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         sut.WaitForExit();
 
@@ -76,8 +76,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public async Task WaitForExitAsync_ShouldCompleteAfterTheProcessHasExited()
     {
-        var child = StartChild("ping.exe", "-n 2 127.0.0.1");
-        using var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 2 127.0.0.1");
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         await sut.WaitForExitAsync();
 
@@ -87,8 +87,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public async Task WaitForExitAsync_ShouldCompleteAfterTheProcessHasExited_WhenItCanBeCancelled()
     {
-        var child = StartChild("ping.exe", "-n 2 127.0.0.1");
-        using var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 2 127.0.0.1");
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         await sut.WaitForExitAsync(TestContext.Current.CancellationToken);
 
@@ -98,8 +98,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public async Task WaitForExitAsync_ShouldStopWaiting_WhenItIsCancelled()
     {
-        var child = StartChild("ping.exe", "-n 30 127.0.0.1");
-        using var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 30 127.0.0.1");
+        using ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         await Should.ThrowAsync<OperationCanceledException>(() => sut.WaitForExitAsync(new CancellationToken(canceled: true)));
 
@@ -109,7 +109,7 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void StandardOutput_ShouldReadWhatTheProcessWrites()
     {
-        using var sut = new ProcessInstanceWrapper(StartChild("cmd.exe", "/c echo eBRestarter"));
+        using ProcessInstanceWrapper sut = new(StartChild("cmd.exe", "/c echo eBRestarter"));
 
         sut.StandardOutput.ReadToEnd().Trim().ShouldBe("eBRestarter");
     }
@@ -117,7 +117,7 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void StandardError_ShouldReadTheErrorsOfTheProcess()
     {
-        using var sut = new ProcessInstanceWrapper(StartChild("cmd.exe", "/c echo eBRestarter 1>&2"));
+        using ProcessInstanceWrapper sut = new(StartChild("cmd.exe", "/c echo eBRestarter 1>&2"));
 
         sut.StandardError.ReadToEnd().Trim().ShouldBe("eBRestarter");
     }
@@ -125,8 +125,8 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
     [Fact]
     public void Dispose_ShouldReleaseTheProcess()
     {
-        var child = StartChild("ping.exe", "-n 30 127.0.0.1");
-        var sut = WrapSecondHandle(child);
+        Process child = StartChild("ping.exe", "-n 30 127.0.0.1");
+        ProcessInstanceWrapper sut = WrapSecondHandle(child);
 
         sut.Dispose();
 
@@ -141,7 +141,7 @@ public sealed class ProcessInstanceWrapperMutationTests : IDisposable
 
     private Process StartChild(string program, string arguments)
     {
-        var child = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, program), arguments)
+        Process child = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, program), arguments)
         {
             CreateNoWindow = true,
             UseShellExecute = false,

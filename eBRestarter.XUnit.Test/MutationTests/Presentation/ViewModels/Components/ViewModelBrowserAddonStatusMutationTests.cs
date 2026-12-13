@@ -2,10 +2,10 @@ using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
@@ -36,7 +36,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
 
     private async Task<ViewModelBrowserAddonStatus> CreateRefreshedAsync(BrowserAddonState state)
     {
-        var sut = Create(state);
+        ViewModelBrowserAddonStatus sut = Create(state);
         await _dispatcher.RunNextAsync();
         return sut;
     }
@@ -44,7 +44,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     [Fact]
     public void Constructor_ShouldShowTheBrowserAndThatTheCheckIsRunning()
     {
-        var sut = Create(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: true));
+        ViewModelBrowserAddonStatus sut = Create(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: true));
 
         sut.BrowserName.ShouldBe("Mozilla Firefox");
         sut.IconPath.ShouldBe("firefox.png");
@@ -60,7 +60,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     [Fact]
     public async Task Refresh_ShouldDisableTheStoreButton_WhenTheBrowserIsMissing()
     {
-        var sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: false, IsAddonInstalled: false));
+        ViewModelBrowserAddonStatus sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: false, IsAddonInstalled: false));
 
         sut.InstallStatusText.ShouldBe(string.Format(CultureInfo.CurrentCulture, "{0} is missing", "Mozilla Firefox"));
         sut.InstallStatusColor.ShouldBe("#BA224D");
@@ -74,7 +74,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     [Fact]
     public async Task Refresh_ShouldOfferToManageAnInstalledAddon()
     {
-        var sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: true));
+        ViewModelBrowserAddonStatus sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: true));
 
         sut.InstallStatusText.ShouldBe(string.Format(CultureInfo.CurrentCulture, "{0} is installed", "Mozilla Firefox"));
         sut.InstallStatusColor.ShouldBe("#2e7d32");
@@ -88,7 +88,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     [Fact]
     public async Task Refresh_ShouldOfferToInstallAMissingAddon()
     {
-        var sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: false));
+        ViewModelBrowserAddonStatus sut = await CreateRefreshedAsync(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: false));
 
         sut.IsButtonEnabled.ShouldBeTrue();
         sut.AddonStatusText.ShouldBe("Addon_ExtensionNotInstalled");
@@ -101,7 +101,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     public async Task Refresh_ShouldKeepTheCheckingState_WhenTheProbeFails()
     {
         _browserCatalog.RetrieveAddonState(BrowserType.Firefox).Returns(_ => throw new InvalidOperationException("profile locked"));
-        var sut = new ViewModelBrowserAddonStatus(BrowserType.Firefox, _browserCatalog, _localization, NullLogger<ViewModelBrowserAddonStatus>.Instance, _dispatcher);
+        ViewModelBrowserAddonStatus sut = new(BrowserType.Firefox, _browserCatalog, _localization, NullLogger<ViewModelBrowserAddonStatus>.Instance, _dispatcher);
 
         await sut.RefreshStatusAsync();
 
@@ -112,7 +112,7 @@ public sealed class ViewModelBrowserAddonStatusMutationTests
     [Fact]
     public void OpenStore_ShouldOpenTheAddonStoreOfTheBrowser()
     {
-        var sut = Create(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: false));
+        ViewModelBrowserAddonStatus sut = Create(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: false));
 
         sut.OpenStoreCommand.Execute(null);
 

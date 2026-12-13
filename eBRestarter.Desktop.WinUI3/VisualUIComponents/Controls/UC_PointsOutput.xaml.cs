@@ -41,11 +41,20 @@ public sealed partial class UC_PointsOutput : UserControl
     private void ApplyChartPalette()
     {
         bool isDark = ActualTheme == ElementTheme.Dark;
-        var themeColors = (ResourceDictionary)Resources.ThemeDictionaries[isDark ? DarkThemeKey : LightThemeKey];
+        string themeKey = LightThemeKey;
+        string accentColorKey = LightThemeAccentColorKey;
 
-        if (!Application.Current.Resources.TryGetValue(isDark ? DarkThemeAccentColorKey : LightThemeAccentColorKey, out object accent))
+        if (isDark)
         {
-            accent = Application.Current.Resources[AccentColorKey];
+            themeKey = DarkThemeKey;
+            accentColorKey = DarkThemeAccentColorKey;
+        }
+
+        ResourceDictionary themeColors = (ResourceDictionary)Resources.ThemeDictionaries[themeKey];
+
+        if (!Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(accentColorKey, out object accent))
+        {
+            accent = Microsoft.UI.Xaml.Application.Current.Resources[AccentColorKey];
         }
 
         ViewModelGeneralOverview.ApplyChartPalette(new ChartPalette(

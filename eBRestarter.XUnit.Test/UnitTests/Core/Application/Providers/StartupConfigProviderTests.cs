@@ -1,10 +1,11 @@
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.BehavioralComponents.Providers;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Providers;
 
@@ -14,17 +15,17 @@ public class StartupConfigProviderTests
     [Fact]
     public void RetrieveStartupPreferences_ReturnsCorrectPreferences_WithoutSaving()
     {
-        var config = new AppConfig
+        AppConfig config = new()
         {
             Settings = new GeneralSettings { Language = 0, Theme = "Dark" }
         };
 
-        var mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
+        IOutboundPortEVisitorConfigRepository mockConfigService = Substitute.For<IOutboundPortEVisitorConfigRepository>();
         mockConfigService.LoadConfig().Returns(config);
 
-        var sut = new StartupConfigProvider(new SettingsStoreService(mockConfigService));
+        StartupConfigProvider sut = new(new SettingsStoreService(mockConfigService));
 
-        var prefs = sut.RetrieveStartupPreferences();
+        StartupDisplayPreferences prefs = sut.RetrieveStartupPreferences();
 
         prefs.LanguageCode.ShouldBe("de-DE");
         prefs.ThemeName.ShouldBe("Dark");

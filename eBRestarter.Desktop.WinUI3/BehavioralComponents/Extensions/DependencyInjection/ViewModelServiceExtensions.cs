@@ -1,5 +1,3 @@
-using System;
-
 using Microsoft.Extensions.DependencyInjection;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
@@ -26,12 +24,6 @@ public static class ViewModelServiceExtensions
         services.AddTransient<ViewModelDeleteBrowserContent>();
         services.AddTransient<ViewModelActivateApi>();
         services.AddTransient<ViewModelTurnOffEdgeStartupBoost>();
-
-        services.AddSingleton<Func<ViewModelNetworkTraffic>>(
-            static serviceProvider => () => ActivatorUtilities.CreateInstance<ViewModelNetworkTraffic>(serviceProvider));
-
-        services.AddSingleton<Func<ViewModelInstallAddOn>>(
-            static serviceProvider => () => ActivatorUtilities.CreateInstance<ViewModelInstallAddOn>(serviceProvider));
 
         return services;
     }

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+namespace eBRestarter.Application.Common.BehavioralComponents.Extensions;
 
 public static class Int64Extensions
 {
@@ -25,13 +25,20 @@ public static class Int64Extensions
 
     public static string ToSizeSuffix(this long value, int decimalPlaces = 1, IFormatProvider? formatProvider = null)
     {
-        formatProvider ??= CultureInfo.CurrentCulture;
+        if (formatProvider is null)
+        {
+            formatProvider = CultureInfo.CurrentCulture;
+        }
 
         if (value < 0)
+        {
             return NegativeSign + ToSizeSuffix(-value, decimalPlaces, formatProvider);
+        }
 
         if (value == 0)
+        {
             return ZeroBytesFormatted;
+        }
 
         int magnitudeIndex = Math.Min((int)Math.Log(value, ByteMagnitudeBase), _sizeSuffixes.Length - 1);
 
@@ -43,6 +50,7 @@ public static class Int64Extensions
         double adjustedSize = value / _magnitudeDivisors[magnitudeIndex];
 
         int effectiveDecimalPlaces = Math.Clamp(decimalPlaces, 0, _numberFormats.Length - 1);
+
         string numberFormat = _numberFormats[effectiveDecimalPlaces];
 
         adjustedSize = Math.Round(adjustedSize, effectiveDecimalPlaces, MidpointRounding.AwayFromZero);

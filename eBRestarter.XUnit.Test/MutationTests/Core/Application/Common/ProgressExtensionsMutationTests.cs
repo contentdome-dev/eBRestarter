@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Common;
@@ -10,8 +10,8 @@ public sealed class ProgressExtensionsMutationTests
     [Fact]
     public void Convert_ShouldPassEveryReportOnRightAway_InItsOrder()
     {
-        var received = new List<int>();
-        var progress = new SynchronousProgress<int>(received.Add).Convert<int, int>(value => value * 10);
+        List<int> received = new();
+        IProgress<int> progress = new SynchronousProgress<int>(received.Add).Convert<int, int>(value => value * 10);
 
         progress.Report(1);
         progress.Report(2);
@@ -30,7 +30,7 @@ public sealed class ProgressExtensionsMutationTests
     [Fact]
     public void Convert_ShouldThrowArgumentNullException_WhenTheConversionIsMissing()
     {
-        var target = new SynchronousProgress<int>(_ => { });
+        SynchronousProgress<int> target = new(_ => { });
 
         Should.Throw<ArgumentNullException>(() => target.Convert<int, int>(null!));
     }

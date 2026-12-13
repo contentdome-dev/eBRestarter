@@ -2,7 +2,7 @@ using NSubstitute;
 using Shouldly;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
@@ -16,12 +16,12 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
         [Fact]
         public async Task VerifyCredentialsAsync_ShouldReturnTrue_WhenApiCallIsSuccessful()
         {
-            var mockRestClient = Substitute.For<IRestClient>();
+            IRestClient mockRestClient = Substitute.For<IRestClient>();
 
             string testUsername = "TestUser";
             string testApiKey = "SecretKey123";
 
-            var fakeSuccessResponse = new ApiResponse
+            ApiResponse fakeSuccessResponse = new()
             {
                 IsSuccess = true,
                 StatusCode = ResponseCode.HttpRE200
@@ -31,9 +31,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(fakeSuccessResponse);
 
-            var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
+            AdapterEVisitorApiAuthenticationProvider apiUseCase = new(mockRestClient);
 
-            var check = await apiUseCase.VerifyCredentialsAsync(testUsername, testApiKey);
+            ApiCredentialsCheck check = await apiUseCase.VerifyCredentialsAsync(testUsername, testApiKey);
 
             check.ShouldBe(ApiCredentialsCheck.Valid);
 
@@ -44,9 +44,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
         [Fact]
         public async Task VerifyCredentialsAsync_ShouldReturnFalseAndSpecificMessage_WhenCredentialsAreInvalid()
         {
-            var mockRestClient = Substitute.For<IRestClient>();
+            IRestClient mockRestClient = Substitute.For<IRestClient>();
 
-            var fakeUnauthorizedResponse = new ApiResponse
+            ApiResponse fakeUnauthorizedResponse = new()
             {
                 IsSuccess = false,
                 StatusCode = ResponseCode.HttpRE401
@@ -56,9 +56,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(fakeUnauthorizedResponse);
 
-            var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
+            AdapterEVisitorApiAuthenticationProvider apiUseCase = new(mockRestClient);
 
-            var check = await apiUseCase.VerifyCredentialsAsync("WrongUser", "WrongKey");
+            ApiCredentialsCheck check = await apiUseCase.VerifyCredentialsAsync("WrongUser", "WrongKey");
 
             check.ShouldBe(ApiCredentialsCheck.InvalidCredentials);
         }
@@ -66,11 +66,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
         [Fact]
         public async Task VerifyCredentialsAsync_ShouldReturnFalseAndErrorMessage_OnGeneralApiError()
         {
-            var mockRestClient = Substitute.For<IRestClient>();
+            IRestClient mockRestClient = Substitute.For<IRestClient>();
 
             string systemErrorMessage = "Connection timed out.";
 
-            var fakeGeneralErrorResponse = new ApiResponse
+            ApiResponse fakeGeneralErrorResponse = new()
             {
                 IsSuccess = false,
                 StatusCode = ResponseCode.HttpRE500,
@@ -81,9 +81,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.Authenticatio
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(fakeGeneralErrorResponse);
 
-            var apiUseCase = new AdapterEVisitorApiAuthenticationProvider(mockRestClient);
+            AdapterEVisitorApiAuthenticationProvider apiUseCase = new(mockRestClient);
 
-            var check = await apiUseCase.VerifyCredentialsAsync("User", "Key");
+            ApiCredentialsCheck check = await apiUseCase.VerifyCredentialsAsync("User", "Key");
 
             check.ShouldBe(ApiCredentialsCheck.ConnectionFailed);
         }

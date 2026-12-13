@@ -6,11 +6,11 @@ using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 using Assembly = System.Reflection.Assembly;
 using Type = System.Type;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.ArchitectureTests;
 

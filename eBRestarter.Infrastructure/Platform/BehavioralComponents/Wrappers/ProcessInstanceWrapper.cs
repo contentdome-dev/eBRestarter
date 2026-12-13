@@ -6,12 +6,15 @@ using System.Threading.Tasks;
 
 namespace eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
-public sealed class ProcessInstanceWrapper(
-    Process process)
+public sealed partial class ProcessInstanceWrapper
     : IProcess
 {
+    private readonly Process _process;
 
-    private readonly Process _process = process;
+    public ProcessInstanceWrapper(Process process)
+    {
+        _process = process;
+    }
 
 
     public int Id => _process.Id;
@@ -31,11 +34,20 @@ public sealed class ProcessInstanceWrapper(
 
     public bool CloseMainWindow() => _process.CloseMainWindow();
 
-    public void Dispose() => _process.Dispose();
+    public void Dispose()
+    {
+        _process.Dispose();
+    }
 
-    public void Kill(bool entireProcessTree) => _process.Kill(entireProcessTree);
+    public void Kill(bool entireProcessTree)
+    {
+        _process.Kill(entireProcessTree);
+    }
 
-    public void WaitForExit() => _process.WaitForExit();
+    public void WaitForExit()
+    {
+        _process.WaitForExit();
+    }
 
     public bool WaitForExit(int milliseconds) => _process.WaitForExit(milliseconds);
 

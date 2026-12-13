@@ -1,20 +1,25 @@
-﻿using System.DirectoryServices.AccountManagement;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+using System.DirectoryServices.AccountManagement;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 namespace eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
-public sealed class AdapterWindowsActiveDirectoryProvider(IPrincipalContextWrapper principalContext) : IOutboundPortActiveDirectoryProvider
+public sealed class AdapterWindowsActiveDirectoryProvider : IOutboundPortActiveDirectoryProvider
 {
-    private readonly IPrincipalContextWrapper _principalContext = principalContext;
+    private readonly IPrincipalContextWrapper _principalContext;
+
+    public AdapterWindowsActiveDirectoryProvider(IPrincipalContextWrapper principalContext)
+    {
+        _principalContext = principalContext;
+    }
 
     public bool ValidateCredentials(DirectoryContextScope contextScope, string domain, string username, string password)
     {
         ArgumentNullException.ThrowIfNull(username);
         ArgumentNullException.ThrowIfNull(password);
 
-        var contextType = contextScope switch
+        ContextType contextType = contextScope switch
         {
             DirectoryContextScope.Domain => ContextType.Domain,
             DirectoryContextScope.ApplicationDirectory => ContextType.ApplicationDirectory,

@@ -1,17 +1,19 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.ComputerRestart.BehavioralComponents.Services;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
 {
@@ -20,7 +22,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
     {
         private readonly IOutboundPortApplicationLifetime _applicationLifetimeMock;
         private readonly IOutboundPortEVisitorConfigRepository _configServiceMock;
-        private readonly IOutboundPortApplicationLogger<ComputerRestartService> _loggerMock;
+        private readonly FakeLogger<ComputerRestartService> _loggerMock;
         private readonly IOutboundPortOsProcessControl _processServiceMock;
         private readonly FakeTimeProvider _fakeTimeProvider;
         private readonly ComputerRestartService _sut;
@@ -29,11 +31,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
         {
             _applicationLifetimeMock = Substitute.For<IOutboundPortApplicationLifetime>();
             _configServiceMock = Substitute.For<IOutboundPortEVisitorConfigRepository>();
-            _loggerMock = Substitute.For<IOutboundPortApplicationLogger<ComputerRestartService>>();
+            _loggerMock = new FakeLogger<ComputerRestartService>();
             _processServiceMock = Substitute.For<IOutboundPortOsProcessControl>();
             _fakeTimeProvider = new FakeTimeProvider();
 
-            var appConfig = new AppConfig
+            AppConfig appConfig = new()
             {
                 Computer = new ComputerRestartSettings()
             };
@@ -57,14 +59,15 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
 
             await _sut.StopSchedulerAsync();
 
-            _loggerMock.DidNotReceive().LogError(
-                LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
-                Arg.Any<Exception>(),
-                Arg.Any<string>());
+            IReadOnlyList<FakeLogRecord> records = _loggerMock.Collector.GetSnapshot();
+            records.ShouldNotContain(entry =>
+                entry.Level == LogLevel.Error
+                && entry.Id.Id == LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted);
 
-            _loggerMock.Received().LogInformation(
-                LogEventIds.RestarterCycle.RestartSchedulerStopped,
-                Arg.Is<string>(msg => msg.Contains("Computer Restart Scheduler stopped.")));
+            records.ShouldContain(entry =>
+                entry.Level == LogLevel.Information
+                && entry.Id.Id == LogEventIds.RestarterCycle.RestartSchedulerStopped
+                && entry.Message.Contains("Computer Restart Scheduler stopped."));
         }
 
         [Fact]
@@ -74,16 +77,17 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
             await _sut.StopSchedulerAsync();
             await _sut.StopSchedulerAsync();
 
-            _loggerMock.Received(1).LogInformation(
-                LogEventIds.RestarterCycle.RestartSchedulerStopped,
-                Arg.Is<string>(msg => msg.Contains("Computer Restart Scheduler stopped.")));
+            _loggerMock.Collector.GetSnapshot().Count(entry =>
+                entry.Level == LogLevel.Information
+                && entry.Id.Id == LogEventIds.RestarterCycle.RestartSchedulerStopped
+                && entry.Message.Contains("Computer Restart Scheduler stopped.")).ShouldBe(1);
         }
 
         [Fact]
         public async Task LoopAsync_WhenATickFails_LogsTheFailureAndKeepsTheLoopRunning()
         {
             // Signalled by the configuration load itself, so the test does not depend on how fast the loop runs.
-            var loadAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource loadAttempted = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _configServiceMock.LoadConfig().Returns(_ =>
             {
                 loadAttempted.TrySetResult();
@@ -97,14 +101,14 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.Services
 
             await _sut.StopSchedulerAsync();
 
-            _loggerMock.Received(1).LogError(
-                LogEventIds.RestarterCycle.RestartCheckFailed,
-                Arg.Any<InvalidOperationException>(),
-                Arg.Any<string>());
-            _loggerMock.DidNotReceive().LogError(
-                LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted,
-                Arg.Any<Exception>(),
-                Arg.Any<string>());
+            IReadOnlyList<FakeLogRecord> records = _loggerMock.Collector.GetSnapshot();
+            records.Count(entry =>
+                entry.Level == LogLevel.Error
+                && entry.Id.Id == LogEventIds.RestarterCycle.RestartCheckFailed
+                && entry.Exception is InvalidOperationException).ShouldBe(1);
+            records.ShouldNotContain(entry =>
+                entry.Level == LogLevel.Error
+                && entry.Id.Id == LogEventIds.RestarterCycle.RestartSchedulerLoopFaulted);
         }
 
         public void Dispose()

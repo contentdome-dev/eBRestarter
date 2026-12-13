@@ -10,7 +10,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Providers;
 /// The localized choices of the option pages. The language names fall back to their own names, so the user can
 /// always find the language back, even if a translation is missing.
 /// </summary>
-public sealed class UIOptionsProvider(ILocalizationProvider localization) : IUIOptionsProvider
+public sealed class UIOptionsProvider : IUIOptionsProvider
 {
     private const char FallbackBracket = '[';
     private const string FallbackDeutsch = "Deutsch";
@@ -34,7 +34,12 @@ public sealed class UIOptionsProvider(ILocalizationProvider localization) : IUIO
     private const string KeyThemeDark = "Theme_Dark";
     private const string KeyThemeLight = "Theme_Light";
 
-    private readonly ILocalizationProvider _localization = localization;
+    private readonly ILocalizationProvider _localization;
+
+    public UIOptionsProvider(ILocalizationProvider localization)
+    {
+        _localization = localization;
+    }
 
     /// <summary>
     /// A missing translation comes back as "[key]" from <see cref="ILocalizationProvider.RetrieveString"/>.
@@ -57,30 +62,36 @@ public sealed class UIOptionsProvider(ILocalizationProvider localization) : IUIO
         return (LanguageOption[])[new(germanName, 0), new(englishName, 1)];
     }
 
-    public IEnumerable<ComputerRestartOption> GetComputerRestartOptions() =>
-    (ComputerRestartOption[])
-    [
-        new(_localization.RetrieveString(KeyRestartOption0), 0),
-        new(_localization.RetrieveString(KeyRestartOption1), 1),
-        new(_localization.RetrieveString(KeyRestartOption3), 3),
-        new(_localization.RetrieveString(KeyRestartOption7), 7),
-        new(_localization.RetrieveString(KeyRestartOption14), 14)
-    ];
+    public IEnumerable<ComputerRestartOption> GetComputerRestartOptions()
+    {
+        return (ComputerRestartOption[])
+        [
+            new(_localization.RetrieveString(KeyRestartOption0), 0),
+            new(_localization.RetrieveString(KeyRestartOption1), 1),
+            new(_localization.RetrieveString(KeyRestartOption3), 3),
+            new(_localization.RetrieveString(KeyRestartOption7), 7),
+            new(_localization.RetrieveString(KeyRestartOption14), 14)
+        ];
+    }
 
-    public IEnumerable<BrowserCacheDeleteOption> GetBrowserCacheOptions() =>
-    (BrowserCacheDeleteOption[])
-    [
-        new(_localization.RetrieveString(KeyBrowserCacheOption0), 0),
-        new(_localization.RetrieveString(KeyBrowserCacheOption1), 1),
-        new(_localization.RetrieveString(KeyBrowserCacheOption3), 3),
-        new(_localization.RetrieveString(KeyBrowserCacheOption7), 7),
-        new(_localization.RetrieveString(KeyBrowserCacheOption14), 14)
-    ];
+    public IEnumerable<BrowserCacheDeleteOption> GetBrowserCacheOptions()
+    {
+        return (BrowserCacheDeleteOption[])
+        [
+            new(_localization.RetrieveString(KeyBrowserCacheOption0), 0),
+            new(_localization.RetrieveString(KeyBrowserCacheOption1), 1),
+            new(_localization.RetrieveString(KeyBrowserCacheOption3), 3),
+            new(_localization.RetrieveString(KeyBrowserCacheOption7), 7),
+            new(_localization.RetrieveString(KeyBrowserCacheOption14), 14)
+        ];
+    }
 
-    public IEnumerable<ThemeOption> GetAvailableThemes() =>
-    (ThemeOption[])
-    [
-        new(_localization.RetrieveString(KeyThemeLight), AppTheme.Light),
-        new(_localization.RetrieveString(KeyThemeDark), AppTheme.Dark)
-    ];
+    public IEnumerable<ThemeOption> GetAvailableThemes()
+    {
+        return (ThemeOption[])
+        [
+            new(_localization.RetrieveString(KeyThemeLight), AppTheme.Light),
+            new(_localization.RetrieveString(KeyThemeDark), AppTheme.Dark)
+        ];
+    }
 }

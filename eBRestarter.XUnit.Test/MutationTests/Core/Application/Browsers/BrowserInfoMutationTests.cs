@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Browsers;
 
@@ -9,7 +9,7 @@ public sealed class BrowserInfoMutationTests
     [Fact]
     public void Constructor_ShouldInitializeAllTextsAsEmpty()
     {
-        var info = new BrowserInfo();
+        BrowserInfo info = new();
 
         info.Name.ShouldBe(string.Empty);
         info.Version.ShouldBe(string.Empty);

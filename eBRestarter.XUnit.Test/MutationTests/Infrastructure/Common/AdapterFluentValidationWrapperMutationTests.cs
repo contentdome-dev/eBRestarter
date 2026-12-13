@@ -1,8 +1,9 @@
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Common.Adapters.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Common;
 
@@ -20,7 +21,7 @@ public sealed class AdapterFluentValidationWrapperMutationTests
     [Fact]
     public void Validate_ShouldPassEveryErrorMessageOn()
     {
-        var result = _sut.Validate(new DeleteBrowserContentRequest((BrowserType)99, DeleteCookies: false, DeleteCache: false, ForceCloseProcess: false));
+        ValidationResult result = _sut.Validate(new DeleteBrowserContentRequest((BrowserType)99, DeleteCookies: false, DeleteCache: false, ForceCloseProcess: false));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.Select(error => error.ErrorMessage).ShouldBe(
@@ -30,7 +31,7 @@ public sealed class AdapterFluentValidationWrapperMutationTests
     [Fact]
     public void Validate_ShouldSucceedWithoutErrors_WhenTheRequestIsValid()
     {
-        var result = _sut.Validate(new DeleteBrowserContentRequest(BrowserType.Chrome, DeleteCookies: true, DeleteCache: false, ForceCloseProcess: false));
+        ValidationResult result = _sut.Validate(new DeleteBrowserContentRequest(BrowserType.Chrome, DeleteCookies: true, DeleteCache: false, ForceCloseProcess: false));
 
         result.IsValid.ShouldBeTrue();
         result.Errors.ShouldBeEmpty();

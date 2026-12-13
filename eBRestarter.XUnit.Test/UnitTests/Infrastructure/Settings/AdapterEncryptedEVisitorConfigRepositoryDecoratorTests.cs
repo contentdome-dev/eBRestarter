@@ -2,9 +2,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Settings;
@@ -44,7 +44,7 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorTests
     [Fact]
     public void SaveConfig_ShouldForwardTheEncryptedKey_WithoutChangingTheCallersConfig()
     {
-        var config = WithKey("plain");
+        AppConfig config = WithKey("plain");
         _encryption.Encrypt("plain").Returns("cipher");
 
         _sut.SaveConfig(config);
@@ -66,7 +66,7 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorTests
     [Fact]
     public void SaveConfig_ShouldForwardUnchanged_WhenThereIsNoKey()
     {
-        var config = new AppConfig { Username = "SurfUser" };
+        AppConfig config = new() { Username = "SurfUser" };
 
         _sut.SaveConfig(config);
 

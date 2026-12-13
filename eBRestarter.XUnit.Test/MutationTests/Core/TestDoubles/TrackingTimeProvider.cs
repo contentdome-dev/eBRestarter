@@ -45,7 +45,7 @@ internal sealed class TrackingTimeProvider : TimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
-        var timer = new TrackedTimer(Clock.CreateTimer(callback, state, dueTime, period));
+        TrackedTimer timer = new(Clock.CreateTimer(callback, state, dueTime, period));
 
         lock (_gate)
         {
@@ -66,24 +66,30 @@ internal sealed class TrackingTimeProvider : TimeProvider
         Clock.SetUtcNow(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified), TimeZoneInfo.Local));
     }
 
-    private sealed class TrackedTimer(ITimer inner) : ITimer
+    private sealed class TrackedTimer : ITimer
     {
+        private readonly ITimer _inner;
         private int _disposed;
+
+        public TrackedTimer(ITimer inner)
+        {
+            _inner = inner;
+        }
 
         public bool IsDisposed => Volatile.Read(ref _disposed) == 1;
 
-        public bool Change(TimeSpan dueTime, TimeSpan period) => inner.Change(dueTime, period);
+        public bool Change(TimeSpan dueTime, TimeSpan period) => _inner.Change(dueTime, period);
 
         public void Dispose()
         {
             Interlocked.Exchange(ref _disposed, 1);
-            inner.Dispose();
+            _inner.Dispose();
         }
 
         public ValueTask DisposeAsync()
         {
             Interlocked.Exchange(ref _disposed, 1);
-            return inner.DisposeAsync();
+            return _inner.DisposeAsync();
         }
     }
 }

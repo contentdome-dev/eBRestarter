@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.RestartCycle;
 
@@ -37,9 +37,9 @@ public sealed class DelayPhaseHandlerMutationTests
 
     private async Task AdvanceAfterEachReportAsync(Task delay, int seconds)
     {
-        for (var second = 0; second < seconds; second++)
+        for (int second = 0; second < seconds; second++)
         {
-            var reported = _reported.WaitAsync(WaitTimeout);
+            Task<bool> reported = _reported.WaitAsync(WaitTimeout);
             await Task.WhenAny(reported, delay);
             delay.IsCompleted.ShouldBeFalse($"the delay ended after {second} of {seconds} seconds");
             (await reported).ShouldBeTrue("the delay did not report the remaining seconds");
@@ -50,7 +50,7 @@ public sealed class DelayPhaseHandlerMutationTests
     [Fact]
     public async Task ExecuteAsync_ShouldCountDownEverySecondAndFinishAtZero()
     {
-        var delay = _sut.ExecuteAsync(RestartTaskState.Cooldown, 3, Report, CancellationToken.None);
+        Task delay = _sut.ExecuteAsync(RestartTaskState.Cooldown, 3, Report, CancellationToken.None);
 
         await AdvanceAfterEachReportAsync(delay, 3);
         await delay.WaitAsync(WaitTimeout);
@@ -77,7 +77,7 @@ public sealed class DelayPhaseHandlerMutationTests
     [InlineData(3)]
     public async Task ExecuteAsync_ShouldThrowWithoutReporting_WhenAlreadyCancelled(int totalSeconds)
     {
-        using var cancellation = new CancellationTokenSource();
+        using CancellationTokenSource cancellation = new();
         await cancellation.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => _sut.ExecuteAsync(RestartTaskState.Cooldown, totalSeconds, Report, cancellation.Token));

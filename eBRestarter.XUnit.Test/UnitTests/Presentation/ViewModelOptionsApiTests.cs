@@ -1,13 +1,13 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
 
@@ -25,9 +25,9 @@ public sealed class ViewModelOptionsApiTests
 
     private (ViewModelOptionsApi Sut, SettingsStoreService Store) Create(AppConfig config)
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(config);
+        (SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(config);
 
-        var sut = new ViewModelOptionsApi(
+        ViewModelOptionsApi sut = new(
             Substitute.For<IInboundPortEVisitorAccountService>(),
             Substitute.For<IDialogService>(),
             _localization,
@@ -40,7 +40,7 @@ public sealed class ViewModelOptionsApiTests
     [Fact]
     public void Constructor_ShouldShowTheStoredConnection()
     {
-        var (sut, _) = Create(new AppConfig { Settings = ConnectedSettings });
+        (ViewModelOptionsApi? sut, SettingsStoreService _) = Create(new AppConfig { Settings = ConnectedSettings });
 
         sut.IsConnected.ShouldBeTrue();
         sut.ConnectionLabel.ShouldBe("Options_ApiConnected");
@@ -50,7 +50,7 @@ public sealed class ViewModelOptionsApiTests
     [Fact]
     public void RemovedCredentials_ShouldShowTheApiAsNotConnected()
     {
-        var (sut, store) = Create(new AppConfig { Settings = ConnectedSettings });
+        (ViewModelOptionsApi? sut, SettingsStoreService? store) = Create(new AppConfig { Settings = ConnectedSettings });
 
         store.Update(config => config with { Settings = config.Settings with { ApiUsername = string.Empty, ApiKey = string.Empty } });
 

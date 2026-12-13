@@ -1,4 +1,4 @@
-namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// The Windows settings for the logon: values of the Winlogon key, the passwordless setting of Windows Hello

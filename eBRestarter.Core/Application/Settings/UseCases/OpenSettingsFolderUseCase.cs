@@ -1,11 +1,20 @@
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
-namespace eBRestarter.Core.Application.Settings.UseCases;
+namespace eBRestarter.Application.Settings.UseCases;
 
-public sealed class OpenSettingsFolderUseCase(IOutboundPortOsAppPathProvider storagePaths, IOutboundPortOsProcessControl processControl)
+public sealed class OpenSettingsFolderUseCase
 {
-    private readonly IOutboundPortOsAppPathProvider _storagePaths = storagePaths;
-    private readonly IOutboundPortOsProcessControl _processControl = processControl;
+    private readonly IOutboundPortOsAppPathProvider _storagePaths;
+    private readonly IOutboundPortOsProcessControl _processControl;
 
-    public void Execute() => _processControl.OpenDirectoryInFileBrowser(_storagePaths.RetrieveAppDataPath());
+    public OpenSettingsFolderUseCase(IOutboundPortOsAppPathProvider storagePaths, IOutboundPortOsProcessControl processControl)
+    {
+        _storagePaths = storagePaths;
+        _processControl = processControl;
+    }
+
+    public void Execute()
+    {
+        _processControl.OpenDirectoryInFileBrowser(_storagePaths.RetrieveAppDataPath());
+    }
 }

@@ -1,30 +1,40 @@
-using System.Text;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Api.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Api.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Api.BehavioralComponents.Services;
+namespace eBRestarter.Application.Api.BehavioralComponents.Services;
 
-public sealed class EVisitorAccountService(
-    IOutboundPortApiAuthenticationProvider authenticationProvider,
-    IOutboundPortEVisitorApiProvider api,
-    IOutboundPortFileSystem fileSystem,
-    IInboundPortSettingsStore settingsStore) : IInboundPortEVisitorAccountService
+public sealed class EVisitorAccountService : IInboundPortEVisitorAccountService
 {
-    private readonly IOutboundPortFileSystem _fileSystem = fileSystem;
-    private readonly IOutboundPortApiAuthenticationProvider _authenticationProvider = authenticationProvider;
-    private readonly IOutboundPortEVisitorApiProvider _api = api;
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
+    private readonly IOutboundPortApiAuthenticationProvider _authenticationProvider;
+    private readonly IOutboundPortEVisitorApiProvider _api;
+    private readonly IInboundPortSettingsStore _settingsStore;
+
+    public EVisitorAccountService(
+        IOutboundPortApiAuthenticationProvider authenticationProvider,
+        IOutboundPortEVisitorApiProvider api,
+        IInboundPortSettingsStore settingsStore)
+    {
+        _authenticationProvider = authenticationProvider;
+        _api = api;
+        _settingsStore = settingsStore;
+    }
 
     public ApiCredentials? Credentials
     {
         get
         {
-            var settings = _settingsStore.Current.Settings;
-            return settings.HasApiCredentials ? new ApiCredentials(settings.ApiUsername, settings.ApiKey) : null;
+            GeneralSettings settings = _settingsStore.Current.Settings;
+
+            if (!settings.HasApiCredentials)
+            {
+                return null;
+            }
+
+            return new ApiCredentials(settings.ApiUsername, settings.ApiKey);
         }
     }
 
@@ -33,7 +43,7 @@ public sealed class EVisitorAccountService(
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
 
-        var check = await _authenticationProvider.VerifyCredentialsAsync(username, apiKey).ConfigureAwait(false);
+        ApiCredentialsCheck check = await _authenticationProvider.VerifyCredentialsAsync(username, apiKey).ConfigureAwait(false);
 
         if (check == ApiCredentialsCheck.Valid)
         {
@@ -48,28 +58,16 @@ public sealed class EVisitorAccountService(
         _settingsStore.Update(config => config with { Settings = config.Settings.WithoutApiCredentials() });
     }
 
-    public ApiCredentials ReadLegacyCredentialsFile(string filePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-
-        try
-        {
-            using var stream = _fileSystem.OpenRead(filePath);
-            using var reader = new BinaryReader(stream, Encoding.UTF8);
-
-            return new ApiCredentials(reader.ReadString(), reader.ReadString());
-        }
-        catch (Exception exception) when (exception is EndOfStreamException or FormatException)
-        {
-            // A broken length prefix makes ReadString throw FormatException; the port promises IOException for a bad file.
-            throw new IOException("The credentials file has an unexpected format.", exception);
-        }
-    }
-
     public Task<EarningsData?> RetrieveEarningsAsync()
     {
-        var credentials = Credentials;
-        return credentials is null ? Task.FromResult<EarningsData?>(null) : _api.RetrieveEarningsAsync(credentials);
+        ApiCredentials? credentials = Credentials;
+
+        if (credentials is null)
+        {
+            return Task.FromResult<EarningsData?>(null);
+        }
+
+        return _api.RetrieveEarningsAsync(credentials);
     }
 
     public Task<IpInfoData?> RetrieveIpInfoAsync() => _api.RetrieveIpInfoAsync();

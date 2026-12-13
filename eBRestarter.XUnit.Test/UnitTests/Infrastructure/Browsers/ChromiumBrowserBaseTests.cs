@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -41,7 +42,7 @@ public class ChromiumBrowserBaseTests
         _doubles.FileSystem.DirectoryExists(Arg.Any<string>()).Returns(true);
         _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
 
-        var paths = CreateChrome().ResolvePaths();
+        BrowserPaths paths = CreateChrome().ResolvePaths();
 
         paths.CacheDirs.Concat(paths.CookiesDirs).Concat(paths.ExtensionsDirs)
             .ShouldAllBe(path => path.StartsWith(BrowserTestDoubles.ProfileOf(BrowserType.Chrome) + @"\", StringComparison.Ordinal));

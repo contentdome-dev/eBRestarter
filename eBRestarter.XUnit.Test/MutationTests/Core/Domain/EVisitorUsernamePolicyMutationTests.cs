@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Domain.Policies;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Domain;
 

@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -34,9 +34,9 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
         IUiDispatcher uiDispatcher)
     {
         _logger = loggerFactory.CreateLogger<ViewModelInstallAddOn>();
-        var statusLogger = loggerFactory.CreateLogger<ViewModelBrowserAddonStatus>();
+        ILogger<ViewModelBrowserAddonStatus> statusLogger = loggerFactory.CreateLogger<ViewModelBrowserAddonStatus>();
 
-        foreach (var browserType in SupportedBrowsers)
+        foreach (BrowserType browserType in SupportedBrowsers)
         {
             Browsers.Add(new ViewModelBrowserAddonStatus(browserType, browserCatalog, localization, statusLogger, uiDispatcher));
         }
@@ -68,7 +68,11 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
             return;
         }
 
-        var pendingRefreshes = Browsers.Select(status => status.RefreshStatusAsync()).ToList();
+        List<Task> pendingRefreshes = [];
+        foreach (ViewModelBrowserAddonStatus status in Browsers)
+        {
+            pendingRefreshes.Add(status.RefreshStatusAsync());
+        }
 
         try
         {
@@ -76,9 +80,18 @@ public sealed partial class ViewModelInstallAddOn : ObservableObject, IDisposabl
         }
         catch (Exception)
         {
-            foreach (var failure in pendingRefreshes.Where(task => task.IsFaulted).SelectMany(task => task.Exception!.Flatten().InnerExceptions))
+            foreach (Task task in pendingRefreshes)
             {
-                LogAddonStatusRefreshFailed(failure);
+                AggregateException? taskException = task.Exception;
+                if (taskException is null)
+                {
+                    continue;
+                }
+
+                foreach (Exception failure in taskException.Flatten().InnerExceptions)
+                {
+                    LogAddonStatusRefreshFailed(failure);
+                }
             }
         }
         finally

@@ -1,11 +1,11 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Browsers.BehavioralComponents.Services;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Browsers;
@@ -41,7 +41,7 @@ public sealed class BrowserCatalogServiceMutationTests
         ];
         _discovery.FindInstalledBrowsersAsync().Returns(discovered);
 
-        var browsers = await _sut.FindBrowsersAsync();
+        IReadOnlyList<BrowserInfo> browsers = await _sut.FindBrowsersAsync();
 
         browsers.ShouldBe(discovered);
     }
@@ -53,7 +53,7 @@ public sealed class BrowserCatalogServiceMutationTests
         _browser.IconPath.Returns("firefox.png");
         _browser.DownloadUrl.Returns("https://download.example.test/firefox");
 
-        var info = _sut.Describe(BrowserType.Firefox);
+        BrowserInfo info = _sut.Describe(BrowserType.Firefox);
 
         info.Type.ShouldBe(BrowserType.Firefox);
         info.Name.ShouldBe("Mozilla Firefox");
@@ -72,7 +72,7 @@ public sealed class BrowserCatalogServiceMutationTests
         _browser.IsInstalled.Returns(browserInstalled);
         _browser.IsExtensionInstalled(Arg.Any<string?>()).Returns(extensionFound);
 
-        var state = _sut.RetrieveAddonState(BrowserType.Chrome);
+        BrowserAddonState state = _sut.RetrieveAddonState(BrowserType.Chrome);
 
         state.ShouldBe(new BrowserAddonState(browserInstalled, expectedAddon));
     }

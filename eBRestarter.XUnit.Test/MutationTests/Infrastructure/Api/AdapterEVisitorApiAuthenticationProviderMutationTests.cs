@@ -1,6 +1,6 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
@@ -16,7 +16,7 @@ public sealed class AdapterEVisitorApiAuthenticationProviderMutationTests
     [Fact]
     public async Task VerifyCredentialsAsync_ShouldThrowArgumentNullException_WhenTheUsernameIsNull()
     {
-        var sut = new AdapterEVisitorApiAuthenticationProvider(_restClient);
+        AdapterEVisitorApiAuthenticationProvider sut = new(_restClient);
 
         await Should.ThrowAsync<ArgumentNullException>(() => sut.VerifyCredentialsAsync(null!, "api-key"));
         await _restClient.DidNotReceiveWithAnyArgs().ExecuteGetAsync(default!, default);
@@ -25,7 +25,7 @@ public sealed class AdapterEVisitorApiAuthenticationProviderMutationTests
     [Fact]
     public async Task VerifyCredentialsAsync_ShouldThrowArgumentNullException_WhenTheApiKeyIsNull()
     {
-        var sut = new AdapterEVisitorApiAuthenticationProvider(_restClient);
+        AdapterEVisitorApiAuthenticationProvider sut = new(_restClient);
 
         await Should.ThrowAsync<ArgumentNullException>(() => sut.VerifyCredentialsAsync("surfer", null!));
         await _restClient.DidNotReceiveWithAnyArgs().ExecuteGetAsync(default!, default);
@@ -36,9 +36,9 @@ public sealed class AdapterEVisitorApiAuthenticationProviderMutationTests
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.HttpRE401 });
-        var sut = new AdapterEVisitorApiAuthenticationProvider(_restClient);
+        AdapterEVisitorApiAuthenticationProvider sut = new(_restClient);
 
-        var result = await sut.VerifyCredentialsAsync("surfer", "api-key");
+        ApiCredentialsCheck result = await sut.VerifyCredentialsAsync("surfer", "api-key");
 
         result.ShouldBe(ApiCredentialsCheck.Valid);
     }

@@ -12,7 +12,7 @@ public static class NavigationServiceExtensions
     {
         services.AddSingleton<INavigationHost>(_ =>
         {
-            var navService = new NavigationService();
+            NavigationService navService = new();
             navService.RegisterRoute("CommonOverview", typeof(P_CommonOverview));
             navService.RegisterRoute("RestarterProperties", typeof(P_RestarterProperties));
             navService.RegisterRoute("Options", typeof(P_Options));

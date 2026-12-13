@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
+namespace eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 public sealed class BrowserInfo
 {

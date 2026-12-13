@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Domain.Policies;
 
 namespace eBRestarter.Benchmarks.Benchmarks;
 

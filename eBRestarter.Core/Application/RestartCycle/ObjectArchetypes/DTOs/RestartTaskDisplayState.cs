@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 
 /// <summary>
 /// Settings of the restarter task as shown in the UI (data only; the UI formats the texts).

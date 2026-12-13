@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+﻿using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.Common.Ports.Outbound;
+namespace eBRestarter.Application.Common.Ports.Outbound;
 
 public interface IOutboundPortApplicationValidator<in T>
 {

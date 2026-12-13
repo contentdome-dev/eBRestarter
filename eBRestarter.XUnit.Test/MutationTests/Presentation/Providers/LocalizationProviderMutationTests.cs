@@ -5,7 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Providers;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
@@ -39,7 +39,7 @@ public sealed class LocalizationProviderMutationTests
     [InlineData("   ")]
     public void RetrieveString_ShouldReturnAnEmptyTextWithoutALookup_WhenTheKeyIsBlank(string? key)
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString(key!).ShouldBeEmpty();
 
@@ -50,7 +50,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldReturnTheTextOfTheResources()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString("General_Yes").ShouldBe("Text of General_Yes");
     }
@@ -58,7 +58,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldReadTheResourcesOnlyOnce_WhileTheTextIsCached()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString("General_Yes");
         sut.RetrieveString("General_Yes").ShouldBe("Text of General_Yes");
@@ -72,7 +72,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldKeepAFoundText_UntilJustBeforeAnHourHasPassed()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("General_Yes");
 
         _time.Advance(FoundTextLifetime - OneTick);
@@ -86,7 +86,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldReadAFoundTextAgain_WhenAnHourHasPassed()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("General_Yes");
         _source.FindString("General_Yes").Returns("Ja");
 
@@ -103,11 +103,11 @@ public sealed class LocalizationProviderMutationTests
     public void RetrieveString_ShouldShowTheKeyInBracketsAndLogAWarning_WhenTheResourceHasNoText()
     {
         _source.FindString("Missing_Key").Returns((string?)null);
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString("Missing_Key").ShouldBe("[Missing_Key]");
 
-        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Warning);
         record.Id.Id.ShouldBe(LogEventIds.UserInterface.LocalizationLookupFailed);
         record.Exception.ShouldBeNull();
@@ -116,13 +116,13 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldShowTheKeyInBracketsAndLogTheFailure_WhenTheLookupThrows()
     {
-        var failure = new InvalidOperationException("Unknown resource");
+        InvalidOperationException failure = new("Unknown resource");
         _source.FindString("Broken_Key").Throws(failure);
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString("Broken_Key").ShouldBe("[Broken_Key]");
 
-        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Warning);
         record.Id.Id.ShouldBe(LogEventIds.UserInterface.LocalizationLookupFailed);
         record.Exception.ShouldBeSameAs(failure);
@@ -132,7 +132,7 @@ public sealed class LocalizationProviderMutationTests
     public void RetrieveString_ShouldKeepAMissingText_UntilJustBeforeFiveMinutesHavePassed()
     {
         _source.FindString("Missing_Key").Returns((string?)null);
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("Missing_Key");
 
         _time.Advance(MissingTextLifetime - OneTick);
@@ -145,7 +145,7 @@ public sealed class LocalizationProviderMutationTests
     public void RetrieveString_ShouldLookUpAMissingTextAgain_WhenFiveMinutesHavePassed()
     {
         _source.FindString("Missing_Key").Returns((string?)null, "Now translated");
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("Missing_Key");
 
         _time.Advance(MissingTextLifetime);
@@ -158,7 +158,7 @@ public sealed class LocalizationProviderMutationTests
     public void RetrieveString_ShouldUseTheShortLifetime_WhenAFoundTextStartsWithABracket()
     {
         _source.FindString("Beta_Label").Returns("[Beta] Label", "[Beta] New label");
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("Beta_Label");
 
         _time.Advance(MissingTextLifetime);
@@ -183,7 +183,7 @@ public sealed class LocalizationProviderMutationTests
     public void Constructor_ShouldUseTheUiLanguageOfTheThread_WhenTheUserChoseNone(string? languageOverride)
     {
         _source.LanguageOverride.Returns(languageOverride!);
-        using var culture = new CultureScope(new CultureInfo("de-DE"));
+        using CultureScope culture = new(new CultureInfo("de-DE"));
 
         Create();
 
@@ -193,7 +193,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldKeepTheLanguageAndTheCache_WhileTheLanguageStaysTheSame()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         sut.RetrieveString("General_Yes");
         sut.RetrieveString("General_Yes");
@@ -205,7 +205,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldSwitchTheLanguageAndEmptyTheCache_WhenTheUserChoseAnotherLanguage()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("General_Yes");
         sut.RetrieveString("General_No");
         _source.LanguageOverride.Returns("en-US");
@@ -225,7 +225,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldNotEvict_WhileTheCacheHoldsFewerThanItsLimit()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
 
         FillCache(sut, MaxCacheEntries);
 
@@ -236,7 +236,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldEvictHalfOfTheCache_WhenItIsFullOfValidTexts()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         FillCache(sut, MaxCacheEntries);
 
         sut.RetrieveString("One_More");
@@ -248,7 +248,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void RetrieveString_ShouldOnlyRemoveExpiredTexts_WhenTheyMakeRoomInAFullCache()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         FillCache(sut, MaxCacheEntries);
         _time.Advance(FoundTextLifetime);
 
@@ -262,7 +262,7 @@ public sealed class LocalizationProviderMutationTests
     public void RetrieveString_ShouldKeepTheValidTexts_WhenTheExpiredOnesMakeRoomInAFullCache()
     {
         _source.FindString(Arg.Is<string>(key => key.StartsWith("Missing", StringComparison.Ordinal))).Returns((string?)null);
-        var sut = Create();
+        LocalizationProvider sut = Create();
         for (int index = 0; index < 100; index++)
         {
             sut.RetrieveString($"Missing_{index}");
@@ -280,7 +280,7 @@ public sealed class LocalizationProviderMutationTests
     [Fact]
     public void ClearCache_ShouldForgetEveryText()
     {
-        var sut = Create();
+        LocalizationProvider sut = Create();
         sut.RetrieveString("General_Yes");
 
         sut.ClearCache();

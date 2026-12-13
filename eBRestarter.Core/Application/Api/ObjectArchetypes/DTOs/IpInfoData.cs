@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+﻿namespace eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 
 public sealed record IpInfoData(
     string IpAddress,

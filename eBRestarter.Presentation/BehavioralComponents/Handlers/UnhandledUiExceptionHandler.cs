@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -23,26 +23,35 @@ namespace eBRestarter.Presentation.BehavioralComponents.Handlers;
 /// binding, such as the theme or a slider, never passes its exception on to <see cref="TryHandle"/>.
 /// </para>
 /// </remarks>
-public sealed partial class UnhandledUiExceptionHandler(
-    IDialogService dialogService,
-    ILocalizationProvider localization,
-    ILogger<UnhandledUiExceptionHandler> logger,
-    IInboundPortSettingsStore settingsStore,
-    IUiDispatcher uiDispatcher)
+public sealed partial class UnhandledUiExceptionHandler
 {
     private const string ErrorTitleKey = "General_Error";
     private const string SettingsNotSavedMessageKey = "Settings_NotSaved_Message";
     private const string SettingsNotSavedTitleKey = "Settings_NotSaved_Title";
     private const string UnexpectedErrorKey = "General_UnexpectedErrorSeeLog";
 
-    private readonly IDialogService _dialogService = dialogService;
-    private readonly ILocalizationProvider _localization = localization;
-    private readonly ILogger<UnhandledUiExceptionHandler> _logger = logger;
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
-    private readonly IUiDispatcher _uiDispatcher = uiDispatcher;
+    private readonly IDialogService _dialogService;
+    private readonly ILocalizationProvider _localization;
+    private readonly ILogger<UnhandledUiExceptionHandler> _logger;
+    private readonly IInboundPortSettingsStore _settingsStore;
+    private readonly IUiDispatcher _uiDispatcher;
 
     // A slider writes the settings at every step, so one failure can arrive many times in a row.
     private int _isMessagePending;
+
+    public UnhandledUiExceptionHandler(
+        IDialogService dialogService,
+        ILocalizationProvider localization,
+        ILogger<UnhandledUiExceptionHandler> logger,
+        IInboundPortSettingsStore settingsStore,
+        IUiDispatcher uiDispatcher)
+    {
+        _dialogService = dialogService;
+        _localization = localization;
+        _logger = logger;
+        _settingsStore = settingsStore;
+        _uiDispatcher = uiDispatcher;
+    }
 
     /// <summary>
     /// From now on tells the user about every settings change that could not be saved, whichever thread made it.
@@ -53,6 +62,9 @@ public sealed partial class UnhandledUiExceptionHandler(
         _settingsStore.SaveFailed += OnSaveFailed;
     }
 
+    /// <summary>
+    /// Handles recoverable UI-thread exceptions by logging them and showing a message to the user.
+    /// </summary>
     /// <returns><see langword="true"/> if eBRestarter can keep running; the user then gets a message.</returns>
     public bool TryHandle(Exception exception)
     {
@@ -85,8 +97,10 @@ public sealed partial class UnhandledUiExceptionHandler(
         ShowOnce(SettingsNotSavedTitleKey, SettingsNotSavedMessageKey, DialogIcon.Warning);
     }
 
-    private static bool IsFailureOfTheSurroundings(Exception cause) =>
-        cause is IOException or UnauthorizedAccessException or Win32Exception or HttpRequestException or TimeoutException;
+    private static bool IsFailureOfTheSurroundings(Exception cause)
+    {
+        return cause is IOException or UnauthorizedAccessException or Win32Exception or HttpRequestException or TimeoutException;
+    }
 
     private static IEnumerable<Exception> CausesOf(Exception exception)
     {

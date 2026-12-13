@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Extensions;
 
@@ -32,7 +32,7 @@ public static partial class TaskExtensions
         _ = task.ContinueWith(
             static (completedTask, state) =>
             {
-                var (log, ctx) = ((ILogger, string))state!;
+                (ILogger? log, string? ctx) = ((ILogger, string))state!;
                 if (completedTask.Exception is not null)
                 {
                     LogFireAndForgetTaskFaulted(log, completedTask.Exception.Flatten(), ctx);

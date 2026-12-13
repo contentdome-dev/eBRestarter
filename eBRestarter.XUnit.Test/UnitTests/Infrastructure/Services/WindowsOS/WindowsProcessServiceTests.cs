@@ -49,10 +49,10 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
             string msiPath = @"C:\Install\setup.msi";
             string expectedSystemFolder = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string expectedMsiExecPath = Path.Combine(expectedSystemFolder, "msiexec.exe");
-            var mockProcess = Substitute.For<IProcess>();
+            IProcess mockProcess = Substitute.For<IProcess>();
 
-            var outStream = new MemoryStream(Encoding.UTF8.GetBytes("Installation OK"));
-            var errStream = new MemoryStream(Encoding.UTF8.GetBytes(""));
+            MemoryStream outStream = new(Encoding.UTF8.GetBytes("Installation OK"));
+            MemoryStream errStream = new(Encoding.UTF8.GetBytes(""));
             mockProcess.StandardOutput.Returns(new StreamReader(outStream));
             mockProcess.StandardError.Returns(new StreamReader(errStream));
 
@@ -118,14 +118,14 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
         [Fact]
         public async Task CloseAllOpenProgramsAsync_ShouldIgnoreSystemAndHeadlessProcesses()
         {
-            var systemMock = Substitute.For<IProcess>();
+            IProcess systemMock = Substitute.For<IProcess>();
             systemMock.ProcessName.Returns("System");
 
-            var headlessMock = Substitute.For<IProcess>();
+            IProcess headlessMock = Substitute.For<IProcess>();
             headlessMock.ProcessName.Returns("BackgroundService");
             headlessMock.MainWindowHandle.Returns(IntPtr.Zero);
 
-            var validAppMock = Substitute.For<IProcess>();
+            IProcess validAppMock = Substitute.For<IProcess>();
             validAppMock.ProcessName.Returns("Notepad");
             validAppMock.WaitForExitAsync().Returns(Task.CompletedTask);
             _mockProcessWrapper.GetProcesses().Returns(new IProcess[]
@@ -138,7 +138,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
 
             // The adapter posts a real WM_CLOSE. A window owned by this test receives it, so no window of a running
             // program can be closed. The window is destroyed on the thread that created it.
-            using (var window = MessageOnlyWindow.Create())
+            using (MessageOnlyWindow window = MessageOnlyWindow.Create())
             {
                 validAppMock.MainWindowHandle.Returns(window.Handle);
                 closing = _sut.CloseAllOpenProgramsAsync(5000);
@@ -156,7 +156,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Services.WindowsOS
         [Fact]
         public async Task StartExecutableAsync_ShouldAwaitProcessExit()
         {
-            var mockProcess = Substitute.For<IProcess>();
+            IProcess mockProcess = Substitute.For<IProcess>();
             mockProcess.WaitForExitAsync().Returns(Task.CompletedTask);
 
             _mockProcessWrapper.Start(Arg.Any<ProcessStartInfo>()).Returns(mockProcess);

@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+﻿namespace eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 public sealed record BrowserPaths(
     List<string> CacheDirs,

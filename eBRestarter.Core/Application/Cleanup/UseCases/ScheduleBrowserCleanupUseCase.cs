@@ -1,32 +1,50 @@
-﻿using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.Policies;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Cleanup.UseCases;
+namespace eBRestarter.Application.Cleanup.UseCases;
 
 /// <summary>
 /// Changes the interval of the automatic browser cleanup and schedules the next run.
 /// </summary>
-public sealed class ScheduleBrowserCleanupUseCase(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider)
+public sealed class ScheduleBrowserCleanupUseCase
 {
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IInboundPortSettingsStore _settingsStore;
+    private readonly TimeProvider _timeProvider;
+
+    public ScheduleBrowserCleanupUseCase(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider)
+    {
+        _settingsStore = settingsStore;
+        _timeProvider = timeProvider;
+    }
 
     public ScheduleBrowserCleanupResponse UpdateSchedule(ScheduleBrowserCleanupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var intervalDays = ScheduleIntervalPolicy.IsSupported(request.IntervalDays)
-            ? request.IntervalDays
-            : ScheduleIntervalPolicy.DisabledIntervalDays;
+        int intervalDays = ScheduleIntervalPolicy.IsSupported(request.IntervalDays) ? request.IntervalDays : ScheduleIntervalPolicy.DisabledIntervalDays;
 
         // An unchanged interval keeps the scheduled date, so a cleanup that is due is not pushed back.
-        var config = _settingsStore.Update(current => current.Browser.DeleteBrowserCacheIntervalDays == intervalDays
-            ? current
-            : current with { Browser = current.Browser.WithCleanupInterval(intervalDays, _timeProvider) });
+        AppConfig config = _settingsStore.Update(current =>
+        {
+            if (current.Browser.DeleteBrowserCacheIntervalDays == intervalDays)
+            {
+                return current;
+            }
 
-        var isActive = config.Browser.IsCleanupEnabled;
+            return current with { Browser = current.Browser.WithCleanupInterval(intervalDays, _timeProvider) };
+        });
 
-        return new ScheduleBrowserCleanupResponse(isActive, isActive ? config.Browser.NextBrowserDeleteCacheDate : null);
+        bool isActive = config.Browser.IsCleanupEnabled;
+
+        DateTime? nextCleanupDate = null;
+
+        if (isActive)
+        {
+            nextCleanupDate = config.Browser.NextBrowserDeleteCacheDate;
+        }
+
+        return new ScheduleBrowserCleanupResponse(isActive, nextCleanupDate);
     }
 }

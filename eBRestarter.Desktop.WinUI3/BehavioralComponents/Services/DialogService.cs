@@ -16,21 +16,39 @@ using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
-public sealed class DialogService(
-    IDialogQueue dialogQueue,
-    IMainWindowProvider mainWindowProvider,
-    ILocalizationProvider localization) : IDialogService
+public sealed class DialogService : IDialogService
 {
     private const string CloseKey = "General_Close";
     private const string NoKey = "General_No";
     private const string YesKey = "General_Yes";
 
-    private readonly IDialogQueue _dialogQueue = dialogQueue;
-    private readonly ILocalizationProvider _localization = localization;
-    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
+    private readonly IDialogQueue _dialogQueue;
+    private readonly ILocalizationProvider _localization;
+    private readonly IMainWindowProvider _mainWindowProvider;
+
+    public DialogService(
+        IDialogQueue dialogQueue,
+        IMainWindowProvider mainWindowProvider,
+        ILocalizationProvider localization)
+    {
+        _dialogQueue = dialogQueue;
+        _mainWindowProvider = mainWindowProvider;
+        _localization = localization;
+    }
 
     private XamlRoot XamlRoot => _mainWindowProvider.MainWindow.Content.XamlRoot;
-    private ElementTheme CurrentTheme => (_mainWindowProvider.MainWindow.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
+    private ElementTheme CurrentTheme
+    {
+        get
+        {
+            if (_mainWindowProvider.MainWindow.Content is FrameworkElement element)
+            {
+                return element.RequestedTheme;
+            }
+
+            return ElementTheme.Default;
+        }
+    }
 
     public async Task<bool> ShowConfirmationAsync(
         string title,
@@ -40,7 +58,7 @@ public sealed class DialogService(
     {
         if (_mainWindowProvider.MainWindow.Content is FrameworkElement element)
         {
-            var dialog = new ContentDialog
+            ContentDialog dialog = new()
             {
                 Title = title,
                 Content = message,
@@ -62,7 +80,7 @@ public sealed class DialogService(
         string message,
         DialogIcon icon = DialogIcon.None)
     {
-        var dialog = new ContentDialog
+        ContentDialog dialog = new()
         {
             XamlRoot = XamlRoot,
             RequestedTheme = CurrentTheme,
@@ -80,7 +98,7 @@ public sealed class DialogService(
         string message,
         DialogIcon icon = DialogIcon.Question)
     {
-        var dialog = new ContentDialog
+        ContentDialog dialog = new()
         {
             XamlRoot = XamlRoot,
             RequestedTheme = CurrentTheme,
@@ -114,7 +132,7 @@ public sealed class DialogService(
     {
         AutoLogonDialog dialogInstance = null!;
 
-        var result = await ShowDialogInternalAsync<AutoLogonDialog>(dialog =>
+        ContentDialogResult result = await ShowDialogInternalAsync<AutoLogonDialog>(dialog =>
         {
             dialogInstance = dialog;
             dialog.SetDefaults(defaultUser, defaultDomain, isPasswordlessEnabled, isAdmin);
@@ -125,7 +143,7 @@ public sealed class DialogService(
 
     private async Task<ContentDialogResult> ShowDialogInternalAsync<T>(Action<T>? configure = null) where T : ContentDialog, new()
     {
-        var dialog = new T
+        T dialog = new()
         {
             XamlRoot = XamlRoot,
             RequestedTheme = CurrentTheme
@@ -135,15 +153,20 @@ public sealed class DialogService(
         return await ShowWhenPossibleAsync(dialog);
     }
 
-    private Task<ContentDialogResult> ShowWhenPossibleAsync(ContentDialog dialog) =>
-        _dialogQueue.ShowWhenPossibleAsync(() => dialog.ShowAsync().AsTask());
-
-    private static DialogChoice ToDialogChoice(ContentDialogResult result) => result switch
+    private Task<ContentDialogResult> ShowWhenPossibleAsync(ContentDialog dialog)
     {
-        ContentDialogResult.Primary => DialogChoice.Primary,
-        ContentDialogResult.Secondary => DialogChoice.Secondary,
-        _ => DialogChoice.None
-    };
+        return _dialogQueue.ShowWhenPossibleAsync(() => dialog.ShowAsync().AsTask());
+    }
+
+    private static DialogChoice ToDialogChoice(ContentDialogResult result)
+    {
+        return result switch
+        {
+            ContentDialogResult.Primary => DialogChoice.Primary,
+            ContentDialogResult.Secondary => DialogChoice.Secondary,
+            _ => DialogChoice.None
+        };
+    }
 
     private static object CreateTitleContent(string title, DialogIcon icon)
     {
@@ -152,23 +175,29 @@ public sealed class DialogService(
             return title;
         }
 
-        var stackPanel = new StackPanel
+        StackPanel stackPanel = new()
         {
             Orientation = Orientation.Horizontal,
             Spacing = 12,
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var fontIcon = new FontIcon
+        SolidColorBrush? foreground = null;
+        if (appearance.ForegroundArgb is { } argb)
+        {
+            foreground = new SolidColorBrush(ToColor(argb));
+        }
+
+        FontIcon fontIcon = new()
         {
             FontFamily = new FontFamily(DialogIconHelper.IconFontFamily),
             FontSize = 24,
             Glyph = appearance.Glyph,
-            Foreground = appearance.ForegroundArgb is { } argb ? new SolidColorBrush(ToColor(argb)) : null,
+            Foreground = foreground,
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var textBlock = new TextBlock
+        TextBlock textBlock = new()
         {
             Text = title,
             FontSize = 20,
@@ -184,7 +213,7 @@ public sealed class DialogService(
 
     private static Color ToColor(uint argb)
     {
-        var (alpha, red, green, blue) = ArgbColorHelper.ToComponents(argb);
+        (byte alpha, byte red, byte green, byte blue) = ArgbColorHelper.ToComponents(argb);
         return ColorHelper.FromArgb(alpha, red, green, blue);
     }
 }

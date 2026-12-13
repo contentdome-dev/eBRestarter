@@ -31,7 +31,7 @@ public sealed class SchedulerStartFailureHandlerMutationTests
     [Fact]
     public async Task ShowAsync_ShouldCompleteOnlyWhenTheUserClosedTheDialog()
     {
-        var closed = new TaskCompletionSource();
+        TaskCompletionSource closed = new();
         _dialogService.ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DialogIcon>()).Returns(closed.Task);
 
         Task showing = Create().ShowAsync();

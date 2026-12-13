@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Globalization;
 using System.IO;
@@ -6,12 +6,12 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
+using eBRestarter.Application.Update.Ports.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
@@ -87,15 +87,16 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
 
     public async Task<UpdateInfo> CheckForUpdateAsync(CancellationToken cancellationToken = default)
     {
-        var currentVersion = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(DefaultVersionMajor, DefaultVersionMinor, DefaultVersionBuild);
+        Version? assemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version;
+        Version currentVersion = assemblyVersion ?? new Version(DefaultVersionMajor, DefaultVersionMinor, DefaultVersionBuild);
 
-        var request = new ApiRequest
+        ApiRequest request = new()
         {
             Url = GitHubApiUrl,
             Method = Api.ObjectArchetypes.Enums.HttpMethod.GET
         };
 
-        var response = await _restClientUseCase.ExecuteGetAsync(request, cancellationToken).ConfigureAwait(false);
+        ApiResponse response = await _restClientUseCase.ExecuteGetAsync(request, cancellationToken).ConfigureAwait(false);
 
         // GitHub answers 404 as long as the repository has no release: then there is simply no update.
         if (response.StatusCode == ResponseCode.NotFound)
@@ -119,22 +120,22 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
 
         try
         {
-            using var doc = JsonDocument.Parse(response.Content, StrictDocumentOptions);
-            var root = doc.RootElement;
+            using JsonDocument doc = JsonDocument.Parse(response.Content, StrictDocumentOptions);
+            JsonElement root = doc.RootElement;
 
             string tagName = root.GetProperty(JsonPropertyTagName).GetString() ?? DefaultZeroVersionString;
-            var cleanVersion = tagName.TrimStart(VersionTagPrefix);
+            string cleanVersion = tagName.TrimStart(VersionTagPrefix);
 
             if (!Version.TryParse(cleanVersion, out Version? latestVersion))
             {
                 return new UpdateInfo { IsUpdateAvailable = false, CurrentVersion = currentVersion.ToString() };
             }
 
-            var downloadUrl = string.Empty;
+            string downloadUrl = string.Empty;
 
             if (root.TryGetProperty(JsonPropertyAssets, out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
             {
-                foreach (var asset in assets.EnumerateArray())
+                foreach (JsonElement asset in assets.EnumerateArray())
                 {
                     // Only Setup programs: the update saves and starts the download as .exe, which an .msi package is not.
                     if (asset.GetProperty(JsonPropertyName).GetString() is { } name
@@ -190,14 +191,14 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
 
         try
         {
-            var tempDir = _fileSystemPort.ResolveEnvironmentPath(TempEnvironmentVariable);
-            var stagingFolderName = string.Format(CultureInfo.InvariantCulture, UpdateStagingFolderFormat, Guid.NewGuid().ToString("N"));
+            string tempDir = _fileSystemPort.ResolveEnvironmentPath(TempEnvironmentVariable);
+            string stagingFolderName = string.Format(CultureInfo.InvariantCulture, UpdateStagingFolderFormat, Guid.NewGuid().ToString("N"));
             stagingDirectory = _fileSystemPort.CombinePaths(tempDir, stagingFolderName);
 
             _fileSystemPort.CreateDirectory(stagingDirectory);
 
-            var updateFileName = string.Format(CultureInfo.InvariantCulture, UpdateFileNameFormat, updateInfo.LatestVersion);
-            var tempFile = _fileSystemPort.CombinePaths(stagingDirectory, updateFileName);
+            string updateFileName = string.Format(CultureInfo.InvariantCulture, UpdateFileNameFormat, updateInfo.LatestVersion);
+            string tempFile = _fileSystemPort.CombinePaths(stagingDirectory, updateFileName);
 
             await _httpDownloadPort.DownloadFileAsync(
                 updateInfo.DownloadUrl,
@@ -265,9 +266,15 @@ public sealed partial class AdapterGitHubUpdateService : IOutboundPortUpdate
     }
 
     // GitHub redirects the download of a release file to its own storage; every address on the way has to be one of them.
-    private static bool IsApprovedSource(Uri source) =>
-        string.Equals(source.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
-        && Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(source.Host, approvedHost, StringComparison.OrdinalIgnoreCase));
+    private static bool IsApprovedSource(Uri source)
+    {
+        if (!string.Equals(source.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return Array.Exists(ApprovedDownloadHosts, approvedHost => string.Equals(source.Host, approvedHost, StringComparison.OrdinalIgnoreCase));
+    }
 
     private bool IsApprovedDownloadUrl(string downloadUrl)
     {

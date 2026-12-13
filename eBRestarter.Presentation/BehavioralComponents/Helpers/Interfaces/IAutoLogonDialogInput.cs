@@ -1,4 +1,4 @@
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Helpers.Interfaces;
 

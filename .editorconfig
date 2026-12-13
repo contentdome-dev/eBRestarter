@@ -9,6 +9,26 @@ dotnet_diagnostic.xUnit1051.severity = none
 # S1075: Refactor your code not to use hardcoded absolute paths or URIs (needed for Windows default paths)
 dotnet_diagnostic.S1075.severity = none
 
+# IDE0290: Keine primären Konstruktoren für Klassen verwenden oder vorschlagen
+csharp_style_prefer_primary_constructors = false:none
+dotnet_diagnostic.IDE0290.severity = none
+
+# IDE0270: Explizite Null-Prüfungen mit if nicht in ?? throw zusammenfassen
+dotnet_diagnostic.IDE0270.severity = none
+
+# IDE0074: Explizite if-Zuweisungen nicht in Verbundzuweisung (??=) zusammenfassen
+dotnet_diagnostic.IDE0074.severity = none
+
+# RCS1146: Explizite Null-Prüfungen nicht durch Conditional Access (?.) ersetzen
+dotnet_diagnostic.RCS1146.severity = none
+
+# IDE0007 / IDE0008: Immer explizite Typen statt var verwenden
+csharp_style_var_for_built_in_types = false:warning
+csharp_style_var_when_type_is_apparent = false:warning
+csharp_style_var_elsewhere = false:warning
+dotnet_diagnostic.IDE0007.severity = none
+dotnet_diagnostic.IDE0008.severity = warning
+
 # Logging (Microsoft.CodeAnalysis.NetAnalyzers - Guideline Kap. 22)
 # CA2254: Template muss statisch sein (Kap. 4/12)
 dotnet_diagnostic.CA2254.severity = error

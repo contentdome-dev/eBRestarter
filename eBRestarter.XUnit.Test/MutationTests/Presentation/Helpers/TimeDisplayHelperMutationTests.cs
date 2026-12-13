@@ -17,7 +17,7 @@ public sealed class TimeDisplayHelperMutationTests
     [InlineData(int.MinValue, "00:00:00")]
     public void FormatDuration_ShouldShowSecondsAsHoursMinutesAndSeconds(int seconds, string expected)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(seconds).ShouldBe(expected);
     }
@@ -28,7 +28,7 @@ public sealed class TimeDisplayHelperMutationTests
     [InlineData(100 * 3600 + 59, "100:00:59")]
     public void FormatDuration_ShouldCountTheHoursOnPastADay(int seconds, string expected)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(seconds).ShouldBe(expected);
     }
@@ -36,7 +36,7 @@ public sealed class TimeDisplayHelperMutationTests
     [Fact]
     public void FormatDuration_ShouldShowATimeSpan()
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(new TimeSpan(2, 3, 4)).ShouldBe("02:03:04");
     }
@@ -44,7 +44,7 @@ public sealed class TimeDisplayHelperMutationTests
     [Fact]
     public void FormatDuration_ShouldShowATimeSpanOfSeveralDays()
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(new TimeSpan(2, 1, 2, 3)).ShouldBe("49:02:03");
     }
@@ -54,7 +54,7 @@ public sealed class TimeDisplayHelperMutationTests
     [InlineData(0)]
     public void FormatDuration_ShouldShowZero_ForATimeSpanThatIsNotPositive(int seconds)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(TimeSpan.FromSeconds(seconds)).ShouldBe("00:00:00");
     }
@@ -66,7 +66,7 @@ public sealed class TimeDisplayHelperMutationTests
     [InlineData(3600.0)]
     public void FormatDuration_ShouldShowZero_ForValuesThatAreNoSecondsOrTimeSpan(object? value)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         TimeDisplayHelper.FormatDuration(value).ShouldBe("00:00:00");
     }
@@ -77,7 +77,7 @@ public sealed class TimeDisplayHelperMutationTests
     [InlineData(23, "23:00")]
     public void FormatFullHour_ShouldShowTheHourWithTwoDigits(int hour, string expected)
     {
-        using var culture = new CultureScope(new CultureInfo("de-DE"));
+        using CultureScope culture = new(new CultureInfo("de-DE"));
 
         TimeDisplayHelper.FormatFullHour(hour).ShouldBe(expected);
     }

@@ -1,27 +1,14 @@
-﻿using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed class AdapterEdgeBrowserWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger<AdapterEdgeBrowserWrapper> logger)
-    : AdapterChromiumBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public sealed class AdapterEdgeBrowserWrapper
+    : AdapterChromiumBrowserBaseWrapper
 {
-
     private const string DefaultBrowserRegistryName = "Microsoft Edge";
     private const string DefaultDisplayName = "Edge";
     private const string DefaultExeFileName = "msedge.exe";
@@ -31,6 +18,23 @@ public sealed class AdapterEdgeBrowserWrapper(
     private const string DefaultProgramFilesSubPath = @"Microsoft\Edge\Application";
     private const string DefaultRegistryKeyVersion = @"Software\Microsoft\Edge\BLBeacon";
     private const string DefaultUninstallSubKey = "Microsoft Edge";
+
+    public AdapterEdgeBrowserWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger<AdapterEdgeBrowserWrapper> logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
 
 
 

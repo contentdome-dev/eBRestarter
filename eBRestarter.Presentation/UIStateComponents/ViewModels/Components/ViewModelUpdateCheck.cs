@@ -2,13 +2,14 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Update.UseCases;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
+using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -70,7 +71,7 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
 
         try
         {
-            var response = await _manageApplicationUpdatesUseCase.CheckForUpdatesAsync();
+            CheckUpdateResponse response = await _manageApplicationUpdatesUseCase.CheckForUpdatesAsync();
 
             if (response.CheckFailed)
             {
@@ -97,7 +98,7 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.Update.UpdateCheckFailed, exception, "Checking for application updates failed.");
+            LogUpdateCheckFailed(exception);
 
             await ShowCheckErrorAsync();
         }
@@ -119,13 +120,13 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
 
         try
         {
-            var outcome = await _manageApplicationUpdatesUseCase.PerformUpdateAsync();
+            UpdateInstallOutcome outcome = await _manageApplicationUpdatesUseCase.PerformUpdateAsync();
 
             await ReportInstallOutcomeAsync(outcome);
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.Update.UpdateDownloaded, exception, "Performing the application update failed.");
+            LogUpdateInstallFailed(exception);
 
             await _dialogService.ShowMessageAsync(
                 _localization.RetrieveString(KeyUpdateFailedTitle),
@@ -139,25 +140,46 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
     }
 
     // After a successful installation the app exits, so there is nothing to report.
-    private Task ReportInstallOutcomeAsync(UpdateInstallOutcome outcome) => outcome switch
+    private async Task ReportInstallOutcomeAsync(UpdateInstallOutcome outcome)
     {
-        UpdateInstallOutcome.NoUpdateAvailable => ShowUpToDateAsync(),
-        UpdateInstallOutcome.CheckFailed => ShowCheckErrorAsync(),
-        UpdateInstallOutcome.DownloadRejected => _dialogService.ShowMessageAsync(
-            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
-            _localization.RetrieveString(KeyUpdateRejectedMessage),
-            DialogIcon.Error),
-        UpdateInstallOutcome.InstallerNotCompleted => _dialogService.ShowMessageAsync(
-            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
-            _localization.RetrieveString(KeyUpdateInstallerNotCompletedMessage),
-            DialogIcon.Warning),
-        _ => Task.CompletedTask,
-    };
+        switch (outcome)
+        {
+            case UpdateInstallOutcome.NoUpdateAvailable:
+                await ShowUpToDateAsync();
+                break;
 
-    private Task ShowCheckErrorAsync() => _dialogService.ShowMessageAsync(
-        _localization.RetrieveString(KeyUpdateErrorTitle),
-        _localization.RetrieveString(KeyUpdateCheckErrorMessage),
-        DialogIcon.Error);
+            case UpdateInstallOutcome.CheckFailed:
+                await ShowCheckErrorAsync();
+                break;
+
+            case UpdateInstallOutcome.DownloadRejected:
+                await ShowNotInstalledMessageAsync(KeyUpdateRejectedMessage, DialogIcon.Error);
+                break;
+
+            case UpdateInstallOutcome.InstallerNotCompleted:
+                await ShowNotInstalledMessageAsync(KeyUpdateInstallerNotCompletedMessage, DialogIcon.Warning);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    private Task ShowNotInstalledMessageAsync(string messageKey, DialogIcon icon)
+    {
+        return _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(KeyUpdateNotInstalledTitle),
+            _localization.RetrieveString(messageKey),
+            icon);
+    }
+
+    private Task ShowCheckErrorAsync()
+    {
+        return _dialogService.ShowMessageAsync(
+            _localization.RetrieveString(KeyUpdateErrorTitle),
+            _localization.RetrieveString(KeyUpdateCheckErrorMessage),
+            DialogIcon.Error);
+    }
 
     private Task ShowUpToDateAsync()
     {
@@ -169,4 +191,16 @@ public sealed partial class ViewModelUpdateCheck : ObservableObject
             _localization.RetrieveString(KeyUpdateNoUpdateMessage),
             DialogIcon.Information);
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.UpdateCheckFailed,
+        Level = LogLevel.Error,
+        Message = "Checking for application updates failed.")]
+    private partial void LogUpdateCheckFailed(Exception exception);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.UpdateDownloaded,
+        Level = LogLevel.Error,
+        Message = "Performing the application update failed.")]
+    private partial void LogUpdateInstallFailed(Exception exception);
 }

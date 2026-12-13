@@ -32,7 +32,7 @@ internal static partial class DirectoryJunction
         int namesStart = ReparseHeaderLength + MountPointHeaderLength;
 
         // REPARSE_DATA_BUFFER with a MountPointReparseBuffer; both names end with a null character.
-        var buffer = new byte[namesStart + namesLength];
+        byte[] buffer = new byte[namesStart + namesLength];
         BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(0), MountPointReparseTag);
         BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(4), (ushort)(MountPointHeaderLength + namesLength));
         BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(8), 0);

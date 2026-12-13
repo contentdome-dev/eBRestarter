@@ -1,7 +1,7 @@
-﻿using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
+﻿using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Update.Ports.Outbound;
+namespace eBRestarter.Application.Update.Ports.Outbound;
 
 public interface IOutboundPortUpdate
 {

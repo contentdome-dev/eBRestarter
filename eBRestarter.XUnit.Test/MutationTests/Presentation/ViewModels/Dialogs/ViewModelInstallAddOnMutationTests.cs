@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
@@ -30,7 +30,7 @@ public sealed class ViewModelInstallAddOnMutationTests
 
     private async Task<ViewModelInstallAddOn> CreateRefreshedAsync()
     {
-        var sut = new ViewModelInstallAddOn(_browserCatalog, Substitute.For<ILocalizationProvider>(), NullLoggerFactory.Instance, _dispatcher);
+        ViewModelInstallAddOn sut = new(_browserCatalog, Substitute.For<ILocalizationProvider>(), NullLoggerFactory.Instance, _dispatcher);
         await _dispatcher.RunNextAsync(SupportedBrowserCount);
         return sut;
     }
@@ -41,7 +41,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     /// </summary>
     private void FireHeldTick(ManualSynchronizationContext context)
     {
-        var probesMayRun = new ManualResetEventSlim(false);
+        ManualResetEventSlim probesMayRun = new(false);
         _browserCatalog.RetrieveAddonState(Arg.Any<BrowserType>()).Returns(_ =>
         {
             probesMayRun.Wait(TimeSpan.FromSeconds(5));
@@ -55,7 +55,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     [Fact]
     public async Task Constructor_ShouldListEverySupportedBrowser()
     {
-        var sut = await CreateRefreshedAsync();
+        ViewModelInstallAddOn sut = await CreateRefreshedAsync();
 
         sut.Browsers.Select(browser => browser.BrowserName).ShouldBe(new[] { "Brave", "Chrome", "Edge", "Firefox", "Vivaldi" });
         sut.Browsers.ShouldAllBe(browser => browser.IsButtonEnabled);
@@ -73,7 +73,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     [Fact]
     public async Task Tick_ShouldRefreshEveryBrowser()
     {
-        var sut = await CreateRefreshedAsync();
+        ViewModelInstallAddOn sut = await CreateRefreshedAsync();
         _browserCatalog.RetrieveAddonState(Arg.Any<BrowserType>()).Returns(new BrowserAddonState(IsBrowserInstalled: true, IsAddonInstalled: true));
 
         Timer.Fire();
@@ -87,7 +87,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     public async Task Tick_ShouldRefreshAgain_AfterThePreviousRefreshHasFinished()
     {
         await CreateRefreshedAsync();
-        var context = new ManualSynchronizationContext();
+        ManualSynchronizationContext context = new();
         FireHeldTick(context);
         await _dispatcher.RunNextAsync(SupportedBrowserCount);
         await context.RunNextAsync();
@@ -102,7 +102,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     public async Task Tick_ShouldBeSkipped_WhileThePreviousRefreshHasNotFinished()
     {
         await CreateRefreshedAsync();
-        var context = new ManualSynchronizationContext();
+        ManualSynchronizationContext context = new();
         FireHeldTick(context);
         await _dispatcher.RunNextAsync(SupportedBrowserCount);
 
@@ -119,7 +119,7 @@ public sealed class ViewModelInstallAddOnMutationTests
     [Fact]
     public async Task Dispose_ShouldStopTheTimer()
     {
-        var sut = await CreateRefreshedAsync();
+        ViewModelInstallAddOn sut = await CreateRefreshedAsync();
 
         sut.Dispose();
         Timer.Fire();

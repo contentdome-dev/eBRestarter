@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.SystemInfo;
 
@@ -9,7 +9,7 @@ public sealed class OperatingSystemInfoMutationTests
     [Fact]
     public void Constructor_ShouldInitializeAllTextsAsEmpty()
     {
-        var info = new OperatingSystemInfo();
+        OperatingSystemInfo info = new();
 
         info.Edition.ShouldBe(string.Empty);
         info.Version.ShouldBe(string.Empty);

@@ -1,12 +1,10 @@
-﻿namespace eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
-#pragma warning disable S2094
+public readonly record struct AutoLogonActivated;
 
-public sealed record AutoLogonActivated;
+public readonly record struct AutoLogonDeactivated;
 
-public sealed record AutoLogonDeactivated;
-
-public sealed record AutoLogonWindowsHelloBlockActive;
+public readonly record struct AutoLogonWindowsHelloBlockActive;
 
 public sealed record AutoLogonAdminRequired(string Message);
 
@@ -16,7 +14,8 @@ public sealed record AutoLogonDomainError(string Message);
 
 public sealed record AutoLogonUnexpectedError(string Message);
 
-public union ConfigureAutoLogonResult(
+
+public readonly union ConfigureAutoLogonResult(
     AutoLogonActivated,
     AutoLogonDeactivated,
     AutoLogonWindowsHelloBlockActive,

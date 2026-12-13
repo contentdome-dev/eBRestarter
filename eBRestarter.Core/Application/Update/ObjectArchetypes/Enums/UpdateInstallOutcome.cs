@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.Update.ObjectArchetypes.Enums;
 
 /// <summary>How an attempt to install the latest release ended.</summary>
 public enum UpdateInstallOutcome

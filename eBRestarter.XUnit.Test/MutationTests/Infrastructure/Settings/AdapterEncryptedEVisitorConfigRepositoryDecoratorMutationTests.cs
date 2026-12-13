@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Settings;
@@ -17,10 +17,10 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
     [Fact]
     public void LoadConfig_ShouldNotDecrypt_WhenNoKeyIsStored()
     {
-        var stored = new AppConfig { Username = "SurfUser" };
+        AppConfig stored = new() { Username = "SurfUser" };
         _inner.LoadConfig().Returns(stored);
 
-        var config = CreateSut().LoadConfig();
+        AppConfig config = CreateSut().LoadConfig();
 
         config.ShouldBe(stored);
         _encryption.DidNotReceiveWithAnyArgs().Decrypt(default!);
@@ -44,9 +44,9 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
     {
         _inner.LoadConfig().Returns(WithCredentials("SurfUser", "cipher-of-another-user"));
         _encryption.Decrypt("cipher-of-another-user").Returns(string.Empty);
-        var sut = CreateSut();
+        AdapterEncryptedEVisitorConfigRepositoryDecorator sut = CreateSut();
 
-        var loaded = sut.LoadConfig();
+        AppConfig loaded = sut.LoadConfig();
         sut.SaveConfig(loaded with { Username = "Changed" });
 
         loaded.Settings.ApiKey.ShouldBeEmpty();
@@ -60,7 +60,7 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
     {
         _inner.LoadConfig().Returns(WithCredentials("SurfUser", "cipher"));
         _encryption.Decrypt("cipher").Returns(_ => throw new InvalidOperationException("broken"));
-        var sut = CreateSut();
+        AdapterEncryptedEVisitorConfigRepositoryDecorator sut = CreateSut();
 
         sut.SaveConfig(sut.LoadConfig());
 
@@ -72,8 +72,8 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
     {
         _inner.LoadConfig().Returns(WithCredentials("SurfUser", "cipher"));
         _encryption.Decrypt("cipher").Returns(string.Empty);
-        var sut = CreateSut();
-        var loaded = sut.LoadConfig();
+        AdapterEncryptedEVisitorConfigRepositoryDecorator sut = CreateSut();
+        AppConfig loaded = sut.LoadConfig();
 
         sut.SaveConfig(loaded with { Settings = loaded.Settings.WithoutApiCredentials() });
         sut.SaveConfig(loaded);
@@ -88,8 +88,8 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
         _inner.LoadConfig().Returns(WithCredentials("SurfUser", "old-cipher"));
         _encryption.Decrypt("old-cipher").Returns(string.Empty);
         _encryption.Encrypt("new-key").Returns("new-cipher");
-        var sut = CreateSut();
-        var loaded = sut.LoadConfig();
+        AdapterEncryptedEVisitorConfigRepositoryDecorator sut = CreateSut();
+        AppConfig loaded = sut.LoadConfig();
 
         sut.SaveConfig(loaded with { Settings = loaded.Settings.WithApiCredentials("SurfUser", "new-key") });
         sut.SaveConfig(loaded with { Settings = loaded.Settings with { ApiKey = string.Empty } });
@@ -104,9 +104,9 @@ public sealed class AdapterEncryptedEVisitorConfigRepositoryDecoratorMutationTes
         _inner.LoadConfig().Returns(WithCredentials("SurfUser", "cipher"), WithCredentials("SurfUser", "good-cipher"));
         _encryption.Decrypt("cipher").Returns(string.Empty);
         _encryption.Decrypt("good-cipher").Returns("key");
-        var sut = CreateSut();
+        AdapterEncryptedEVisitorConfigRepositoryDecorator sut = CreateSut();
         sut.LoadConfig();
-        var second = sut.LoadConfig();
+        AppConfig second = sut.LoadConfig();
 
         sut.SaveConfig(second with { Settings = second.Settings with { ApiKey = string.Empty } });
 

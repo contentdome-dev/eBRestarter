@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+namespace eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 public static class LogEventIds
 {
@@ -15,7 +15,7 @@ public static class LogEventIds
         public const int ApiKeyDecryptionFailed = 1010;
         public const int ApiKeyEncryptionFailed = 1011;
         public const int ApiKeyNotDecryptable = 1012;
-        public const int CredentialStoreLegacyImportFailed = 1021;
+        // 1021 is retired; older log files may still contain it, so it is not reused.
     }
 
     public static class Browser
@@ -41,6 +41,7 @@ public static class LogEventIds
         public const int BrowserCacheReparsePointEvaluationFailed = 2027;
         public const int BrowserCleanupFailed = 2028;
         public const int BrowserCacheFilesNotDeleted = 2029;
+        public const int BrowserCleanupRequestRejected = 2030;
     }
 
     public static class RestarterCycle
@@ -49,14 +50,19 @@ public static class LogEventIds
         public const int RestartSchedulerStopped = 3001;
         public const int RestartSchedulerLoopFaulted = 3002;
         public const int RestartSlotMissed = 3003;
+        public const int RestartSchedulerTaskCancelled = 3004;
+        public const int RestartSchedulerLoopCancelled = 3005;
         public const int RestartSequenceInitiated = 3010;
         public const int RestartClosingApplications = 3011;
         public const int RestartDispatchingReboot = 3012;
         public const int RestartSequenceFailed = 3013;
         public const int RestartRebootNotAccepted = 3014;
         public const int RestartCheckFailed = 3015;
+        public const int RestartNextDateSaveFailed = 3016;
+        public const int RestartCheckFailedRepeated = 3017;
         public const int CycleFaulted = 3020;
         public const int FireAndForgetTaskFaulted = 3021;
+        public const int CycleInvalidSettings = 3022;
     }
 
     public static class Update
@@ -69,6 +75,7 @@ public static class LogEventIds
         public const int UpdateInstallerNotCompleted = 4005;
         public const int UpdateStagingCleanupFailed = 4006;
         public const int BrowserInstallerCleanupFailed = 4010;
+        public const int BrowserPartialDownloadCleanupFailed = 4011;
     }
 
     public static class OperatingSystem
@@ -136,6 +143,7 @@ public static class LogEventIds
         public const int AutoLogonEnabled = 9000;
         public const int AutoLogonDisabled = 9001;
         public const int AutoLogonConfigurationFailed = 9002;
+        public const int AutoLogonDomainControllerUnreachable = 9003;
         public const int PasswordlessModeChanged = 9010;
         public const int PasswordlessRollbackFailed = 9011;
         public const int PasswordlessRegistryKeyMissing = 9012;

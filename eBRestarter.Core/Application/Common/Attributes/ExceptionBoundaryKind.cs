@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Common.Attributes;
+namespace eBRestarter.Application.Common.Attributes;
 
 public enum ExceptionBoundaryKind
 {

@@ -3,10 +3,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Handlers;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
@@ -52,7 +52,7 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
 
         await _dispatcher.RunNextAsync();
         await _dialogService.Received(1).ShowMessageAsync("General_Error", "General_UnexpectedErrorSeeLog", DialogIcon.Error);
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.UserInterface.UiExceptionRecovered);
         entry.Level.ShouldBe(LogLevel.Error);
         entry.Exception.ShouldBeSameAs(exception);
@@ -61,7 +61,7 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [Fact]
     public async Task TryHandle_ShouldSayThatTheSettingIsNotSaved_WhenTheSettingsFileIsLocked()
     {
-        var exception = new SettingsNotSavedException("not saved", new InvalidOperationException("locked"));
+        SettingsNotSavedException exception = new("not saved", new InvalidOperationException("locked"));
 
         Create().TryHandle(exception).ShouldBeTrue();
 
@@ -72,7 +72,7 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [Fact]
     public async Task TryHandle_ShouldFindASettingsFailureInsideAnotherException()
     {
-        var exception = new InvalidOperationException("binding", new SettingsNotSavedException());
+        InvalidOperationException exception = new("binding", new SettingsNotSavedException());
 
         Create().TryHandle(exception).ShouldBeTrue();
 
@@ -86,7 +86,7 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [InlineData(typeof(ArgumentException))]
     public void TryHandle_ShouldLetAProgrammingErrorEndTheApp(Type exceptionType)
     {
-        var exception = (Exception)Activator.CreateInstance(exceptionType)!;
+        Exception exception = (Exception)Activator.CreateInstance(exceptionType)!;
 
         Create().TryHandle(exception).ShouldBeFalse();
 
@@ -97,9 +97,9 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [Fact]
     public async Task TryHandle_ShouldShowOnlyOneMessage_WhileTheFirstIsStillOpen()
     {
-        var closed = new TaskCompletionSource();
+        TaskCompletionSource closed = new();
         _dialogService.ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DialogIcon>()).Returns(closed.Task);
-        var sut = Create();
+        UnhandledUiExceptionHandler sut = Create();
 
         sut.TryHandle(new SettingsNotSavedException()).ShouldBeTrue();
         sut.TryHandle(new SettingsNotSavedException()).ShouldBeTrue();
@@ -115,9 +115,9 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [Fact]
     public void TryHandle_ShouldShowTheNextMessage_WhenTheUiThreadIsGone()
     {
-        var dispatcher = Substitute.For<IUiDispatcher>();
+        IUiDispatcher dispatcher = Substitute.For<IUiDispatcher>();
         dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(false, true);
-        var sut = new UnhandledUiExceptionHandler(_dialogService, _localization, _logger, _store, dispatcher);
+        UnhandledUiExceptionHandler sut = new(_dialogService, _localization, _logger, _store, dispatcher);
 
         sut.TryHandle(new IOException("first")).ShouldBeTrue();
         sut.TryHandle(new IOException("second")).ShouldBeTrue();
@@ -131,11 +131,11 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
         Create().StartReportingFailedSaves();
         _repository.FailSaves = true;
 
-        var thrown = Should.Throw<SettingsNotSavedException>(() => _store.Update(config => config with { Username = "Changed" }));
+        SettingsNotSavedException thrown = Should.Throw<SettingsNotSavedException>(() => _store.Update(config => config with { Username = "Changed" }));
 
         await _dispatcher.RunNextAsync();
         await _dialogService.Received(1).ShowMessageAsync("Settings_NotSaved_Title", "Settings_NotSaved_Message", DialogIcon.Warning);
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Configuration.ConfigurationSaveFailed);
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Exception.ShouldBeSameAs(thrown);
@@ -144,12 +144,12 @@ public sealed class UnhandledUiExceptionHandlerMutationTests
     [Fact]
     public async Task FailedSave_ShouldBeReportedOnce_WhenReportingIsStartedTwice_AndTheExceptionAlsoReachesTheUiThread()
     {
-        var sut = Create();
+        UnhandledUiExceptionHandler sut = Create();
         sut.StartReportingFailedSaves();
         sut.StartReportingFailedSaves();
         _repository.FailSaves = true;
 
-        var thrown = Should.Throw<SettingsNotSavedException>(() => _store.Update(config => config with { Username = "Changed" }));
+        SettingsNotSavedException thrown = Should.Throw<SettingsNotSavedException>(() => _store.Update(config => config with { Username = "Changed" }));
         sut.TryHandle(thrown).ShouldBeTrue();
 
         await _dispatcher.RunNextAsync();

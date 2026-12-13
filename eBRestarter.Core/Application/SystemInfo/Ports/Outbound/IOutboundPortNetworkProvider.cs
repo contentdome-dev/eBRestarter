@@ -1,6 +1,6 @@
 ﻿using System.Net.NetworkInformation;
 
-namespace eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+namespace eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 public interface IOutboundPortNetworkProvider
 {

@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Api.Ports.Outbound;
+namespace eBRestarter.Application.Api.Ports.Outbound;
 
 public interface IOutboundPortApiAuthenticationProvider
 {

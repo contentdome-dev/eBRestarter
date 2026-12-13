@@ -24,7 +24,7 @@ internal sealed class ManualSynchronizationContext : SynchronizationContext
     /// <summary>Runs <paramref name="action"/> with this context as the current one.</summary>
     public void Run(Action action)
     {
-        var previous = Current;
+        SynchronizationContext? previous = Current;
         SetSynchronizationContext(this);
 
         try
@@ -45,7 +45,7 @@ internal sealed class ManualSynchronizationContext : SynchronizationContext
             throw new TimeoutException("No continuation was posted.");
         }
 
-        _posted.TryDequeue(out var posted);
+        _posted.TryDequeue(out (SendOrPostCallback Callback, object? State) posted);
         posted.Callback(posted.State);
     }
 }

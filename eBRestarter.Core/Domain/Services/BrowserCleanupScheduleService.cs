@@ -1,11 +1,16 @@
-namespace eBRestarter.Core.Domain.Services;
+namespace eBRestarter.Domain.Services;
 
 /// <summary>
 /// Domänenservice zur Überprüfung und Berechnung von Zeitfenstern für Browser-Bereinigungen.
 /// </summary>
-public sealed class BrowserCleanupScheduleService(TimeProvider timeProvider) : IBrowserCleanupScheduleService
+public sealed class BrowserCleanupScheduleService : IBrowserCleanupScheduleService
 {
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly TimeProvider _timeProvider;
+
+    public BrowserCleanupScheduleService(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
 
     public bool ShouldRunCleanupNow(int deleteBrowserCacheIntervalDays, DateTime nextBrowserDeleteCacheDate)
     {

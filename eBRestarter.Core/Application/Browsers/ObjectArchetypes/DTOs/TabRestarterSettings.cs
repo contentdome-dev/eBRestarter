@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 /// <summary>
 /// Configuration of the TabRestarter browser extension.

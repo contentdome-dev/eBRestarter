@@ -7,11 +7,11 @@ using System.Linq;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Models.DisplayModels;
@@ -108,19 +108,18 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         string receivedPrefix = _localizationService.RetrieveString(NetworkReceivedResourceKey);
         string sentPrefix = _localizationService.RetrieveString(NetworkSentResourceKey);
 
-        var activeIds = stats.Select(networkStat => $"{adapterNamePrefix}: {networkStat.Name}").ToHashSet(StringComparer.Ordinal);
-
-        var cardsToRemove = NetworkCards.Where(card => !activeIds.Contains(card.AdapterName)).ToList();
-
-        foreach (var cardToRemove in cardsToRemove)
+        HashSet<string> activeAdapterNames = [with(StringComparer.Ordinal)];
+        foreach (NetworkStats stat in stats)
         {
-            NetworkCards.Remove(cardToRemove);
+            activeAdapterNames.Add($"{adapterNamePrefix}: {stat.Name}");
         }
 
-        foreach (var stat in stats)
+        RemoveInactiveCards(activeAdapterNames);
+
+        foreach (NetworkStats stat in stats)
         {
             string name = $"{adapterNamePrefix}: {stat.Name}";
-            var existingCard = NetworkCards.FirstOrDefault(card => string.Equals(card.AdapterName, name, StringComparison.Ordinal));
+            NetworkCardDisplayModel? existingCard = NetworkCards.FirstOrDefault(card => string.Equals(card.AdapterName, name, StringComparison.Ordinal));
 
             string received = $"{receivedPrefix}: {stat.BytesReceived.ToSizeSuffix()}";
             string sent = $"{sentPrefix}: {stat.BytesSent.ToSizeSuffix()}";
@@ -171,15 +170,23 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
         }
         catch (Exception exception)
         {
-            _logger.LogDebug(
-                LogEventIds.UserInterface.ViewModelOperationFailed,
-                exception,
-                "Reading network interface statistics failed.");
+            LogNetworkStatsReadFailed(exception);
 
             isAvailable = false;
         }
 
         _uiDispatcher.TryEnqueue(() => ApplyDataToUi(isAvailable, currentStats));
+    }
+
+    private void RemoveInactiveCards(HashSet<string> activeAdapterNames)
+    {
+        for (int index = NetworkCards.Count - 1; index >= 0; index--)
+        {
+            if (!activeAdapterNames.Contains(NetworkCards[index].AdapterName))
+            {
+                NetworkCards.RemoveAt(index);
+            }
+        }
     }
 
     private void ShowOfflineState()
@@ -206,4 +213,10 @@ public sealed partial class ViewModelNetworkTraffic : ObservableObject, IDisposa
             ForegroundColor = NetworkOfflineForegroundHex
         });
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.UserInterface.ViewModelOperationFailed,
+        Level = LogLevel.Debug,
+        Message = "Reading network interface statistics failed.")]
+    private partial void LogNetworkStatsReadFailed(Exception exception);
 }

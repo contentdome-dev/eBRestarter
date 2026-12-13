@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
 public enum TabRestarterLanguage
 {

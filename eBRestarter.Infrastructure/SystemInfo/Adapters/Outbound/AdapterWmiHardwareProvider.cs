@@ -1,17 +1,17 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Management;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvider, IOutboundPortOsEditionProvider
+public sealed partial class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvider, IOutboundPortOsEditionProvider
 {
     private const long BytesPerKilobyte = 1024;
     private const string ErrorRetrievingWmiDataLogMessage = "Error retrieving WMI data: {Class}.{Property}";
@@ -37,9 +37,9 @@ public sealed class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvid
     {
         return await Task.Run(() =>
         {
-            var cpu = RetrieveWmiValue(WmiClassProcessor, WmiPropertyName) ?? NotAvailableFallbackText;
-            var gpu = RetrieveWmiValue(WmiClassVideoController, WmiPropertyName) ?? NotAvailableFallbackText;
-            var ramRaw = RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyTotalVisibleMemorySize);
+            string cpu = RetrieveWmiValue(WmiClassProcessor, WmiPropertyName) ?? NotAvailableFallbackText;
+            string gpu = RetrieveWmiValue(WmiClassVideoController, WmiPropertyName) ?? NotAvailableFallbackText;
+            string? ramRaw = RetrieveWmiValue(WmiClassOperatingSystem, WmiPropertyTotalVisibleMemorySize);
 
             string ramFormatted = NotAvailableFallbackText;
 
@@ -66,25 +66,28 @@ public sealed class AdapterWmiHardwareProvider : IOutboundPortHardwareInfoProvid
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher($"SELECT {property} FROM {wmiClass}");
-            using var collection = searcher.Get();
+            using ManagementObjectSearcher searcher = new($"SELECT {property} FROM {wmiClass}");
+            using ManagementObjectCollection collection = searcher.Get();
 
-            using var enumerator = collection.GetEnumerator();
+            using ManagementObjectCollection.ManagementObjectEnumerator enumerator = collection.GetEnumerator();
 
             if (!enumerator.MoveNext())
             {
                 return null;
             }
 
-            using var managementObject = enumerator.Current;
+            using ManagementBaseObject managementObject = enumerator.Current;
 
             return managementObject[property]?.ToString();
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.WmiQueryFailed, exception, ErrorRetrievingWmiDataLogMessage, wmiClass, property);
+            LogErrorRetrievingWmiData(exception, wmiClass, property);
         }
 
         return null;
     }
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.WmiQueryFailed, Level = LogLevel.Error, Message = ErrorRetrievingWmiDataLogMessage)]
+    private partial void LogErrorRetrievingWmiData(Exception exception, string @class, string property);
 }

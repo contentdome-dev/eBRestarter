@@ -16,7 +16,7 @@ public sealed class ProcessWrapperMutationTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var child in _children)
+        foreach (Process child in _children)
         {
             if (!child.HasExited)
             {
@@ -30,9 +30,9 @@ public sealed class ProcessWrapperMutationTests : IDisposable
     [Fact]
     public void Start_ShouldStartTheProcess()
     {
-        var startInfo = HiddenConsole("cmd.exe", "/c echo eBRestarter");
+        ProcessStartInfo startInfo = HiddenConsole("cmd.exe", "/c echo eBRestarter");
 
-        using var process = _sut.Start(startInfo).ShouldNotBeNull();
+        using IProcess process = _sut.Start(startInfo).ShouldNotBeNull();
 
         process.StandardOutput.ReadToEnd().Trim().ShouldBe("eBRestarter");
         process.WaitForExit();
@@ -47,7 +47,7 @@ public sealed class ProcessWrapperMutationTests : IDisposable
     [Fact]
     public void GetProcesses_ShouldContainTheTestProcess()
     {
-        var processes = _sut.GetProcesses();
+        IProcess[] processes = _sut.GetProcesses();
 
         try
         {
@@ -62,9 +62,9 @@ public sealed class ProcessWrapperMutationTests : IDisposable
     [Fact]
     public void GetProcessesByName_ShouldFindAProcessThatTheTestStarted()
     {
-        var child = StartPing();
+        Process child = StartPing();
 
-        var processes = _sut.GetProcessesByName(child.ProcessName);
+        IProcess[] processes = _sut.GetProcessesByName(child.ProcessName);
 
         try
         {
@@ -85,9 +85,9 @@ public sealed class ProcessWrapperMutationTests : IDisposable
     [Fact]
     public void GetProcessById_ShouldReturnTheProcess()
     {
-        var child = StartPing();
+        Process child = StartPing();
 
-        using var process = _sut.GetProcessById(child.Id);
+        using IProcess process = _sut.GetProcessById(child.Id);
 
         process.Id.ShouldBe(child.Id);
         process.ProcessName.ShouldBe(child.ProcessName);
@@ -100,18 +100,20 @@ public sealed class ProcessWrapperMutationTests : IDisposable
         Should.Throw<ArgumentException>(() => _sut.GetProcessById(int.MaxValue));
     }
 
-    private static ProcessStartInfo HiddenConsole(string program, string arguments) =>
-        new(Path.Combine(Environment.SystemDirectory, program), arguments)
+    private static ProcessStartInfo HiddenConsole(string program, string arguments)
+    {
+        return new(Path.Combine(Environment.SystemDirectory, program), arguments)
         {
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+    }
 
     private static void DisposeAll(IProcess[] processes)
     {
-        foreach (var process in processes)
+        foreach (IProcess process in processes)
         {
             process.Dispose();
         }
@@ -119,7 +121,7 @@ public sealed class ProcessWrapperMutationTests : IDisposable
 
     private Process StartPing()
     {
-        var child = Process.Start(HiddenConsole("ping.exe", "-n 30 127.0.0.1")).ShouldNotBeNull();
+        Process child = Process.Start(HiddenConsole("ping.exe", "-n 30 127.0.0.1")).ShouldNotBeNull();
         _children.Add(child);
 
         return child;

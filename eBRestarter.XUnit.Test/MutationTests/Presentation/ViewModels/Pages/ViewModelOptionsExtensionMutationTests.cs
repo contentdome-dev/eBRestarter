@@ -2,9 +2,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
@@ -32,16 +32,21 @@ public sealed class ViewModelOptionsExtensionMutationTests
         SetLanguages(English, German);
     }
 
-    private void SetLanguages(params LanguageOption[] languages) =>
+    private void SetLanguages(params LanguageOption[] languages)
+    {
         _options.GetAvailableLanguages().Returns(new List<LanguageOption>(languages));
+    }
 
-    private ViewModelOptionsExtension Create() => new(
-        _dialogService,
-        _extension,
-        _localization,
-        NullLogger<ViewModelOptionsExtension>.Instance,
-        _options,
-        _time);
+    private ViewModelOptionsExtension Create()
+    {
+        return new(
+            _dialogService,
+            _extension,
+            _localization,
+            NullLogger<ViewModelOptionsExtension>.Instance,
+            _options,
+            _time);
+    }
 
     private ViewModelOptionsExtension CreateSaving()
     {
@@ -65,7 +70,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         SetLanguages();
 
-        var exception = Should.Throw<InvalidOperationException>(() => Create());
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => Create());
 
         exception.Message.ShouldNotBeNullOrWhiteSpace();
     }
@@ -75,7 +80,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         _extension.LoadSettings().Returns((TabRestarterSettings?)null);
 
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         _extension.Received(1).EnsureDeployed();
         sut.ExtensionUrl.ShouldBeEmpty();
@@ -91,7 +96,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         _extension.LoadSettings().Returns(new TabRestarterSettings(language, "https://surf.example/SurfUser", TimeSpan.FromMinutes(5)));
 
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         sut.ExtensionUrl.ShouldBe("https://surf.example/SurfUser");
         sut.ExtensionWaitTimeMinutes.ShouldBe(5);
@@ -107,7 +112,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         _extension.LoadSettings().Returns(new TabRestarterSettings(TabRestarterLanguage.German, "https://surf.example/SurfUser", TimeSpan.FromMinutes(storedMinutes)));
 
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         sut.ExtensionWaitTimeMinutes.ShouldBe(expectedMinutes);
     }
@@ -115,7 +120,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public void ExtensionWaitTimeMinutes_ShouldOfferTheLimitsOfTheWaitTime()
     {
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         sut.ExtensionWaitTimeMinutesMin.ShouldBe(TabRestarterSettings.MinimumWaitMinutes);
         sut.ExtensionWaitTimeMinutesMax.ShouldBe(TabRestarterSettings.MaximumWaitMinutes);
@@ -130,8 +135,8 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [InlineData(double.PositiveInfinity, 35_791)]
     public void ExtensionWaitTimeMinutes_ShouldStayWithinTheLimits(double minutes, double expected)
     {
-        var sut = Create();
-        var notifiedValues = new List<double>();
+        ViewModelOptionsExtension sut = Create();
+        List<double> notifiedValues = new();
         sut.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(ViewModelOptionsExtension.ExtensionWaitTimeMinutes))
@@ -150,7 +155,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public void ExtensionWaitTimeMinutes_ShouldKeepThePreviousValue_WhenTheNumberBoxIsEmpty()
     {
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
         sut.ExtensionWaitTimeMinutes = 7;
 
         sut.ExtensionWaitTimeMinutes = double.NaN;
@@ -161,7 +166,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public async Task SaveExtensionConfig_ShouldSaveThePreviousWaitTime_WhenTheNumberBoxIsEmpty()
     {
-        var sut = CreateSaving();
+        ViewModelOptionsExtension sut = CreateSaving();
         sut.ExtensionWaitTimeMinutes = 7;
         sut.ExtensionWaitTimeMinutes = double.NaN;
 
@@ -177,7 +182,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
         SetLanguages(German);
         _extension.LoadSettings().Returns(new TabRestarterSettings(TabRestarterLanguage.English, "https://surf.example/SurfUser", TimeSpan.FromMinutes(5)));
 
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         sut.SelectedExtensionLanguage.ShouldBe(German);
     }
@@ -189,7 +194,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     {
         _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>())
             .Returns(new TabRestarterSettings(expectedLanguage, "https://surf.example/NewUser", TimeSpan.FromMinutes(7)));
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
         sut.SelectedExtensionLanguage = languageIndex == 1 ? English : German;
         sut.ExtensionWaitTimeMinutes = 7;
 
@@ -204,7 +209,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public async Task SaveExtensionConfig_ShouldHideTheConfirmation_AfterThreeSeconds()
     {
-        var sut = CreateSaving();
+        ViewModelOptionsExtension sut = CreateSaving();
         await SaveInline(sut);
 
         _time.Advance(TimeSpan.FromMilliseconds(2999));
@@ -217,7 +222,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public async Task SaveExtensionConfig_ShouldKeepTheConfirmationOfASecondSave_ForItsFullDuration()
     {
-        var sut = CreateSaving();
+        ViewModelOptionsExtension sut = CreateSaving();
         await SaveInline(sut);
         _time.Advance(TimeSpan.FromSeconds(2));
         await SaveInline(sut);
@@ -233,7 +238,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     public async Task SaveExtensionConfig_ShouldShowAnError_WhenTheSettingsCannotBeWritten()
     {
         _extension.SaveSettings(Arg.Any<TabRestarterLanguage>(), Arg.Any<TimeSpan>()).Returns(_ => throw new IOException("read-only"));
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         await sut.SaveExtensionConfigCommand.ExecuteAsync(null);
 
@@ -244,7 +249,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     [Fact]
     public async Task OpenExtensionFolder_ShouldOpenTheFolder()
     {
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         await sut.OpenExtensionFolderCommand.ExecuteAsync(null);
 
@@ -256,7 +261,7 @@ public sealed class ViewModelOptionsExtensionMutationTests
     public async Task OpenExtensionFolder_ShouldShowAnError_WhenTheFolderCannotBeOpened()
     {
         _extension.When(extension => extension.OpenExtensionFolder()).Throw(new DirectoryNotFoundException("gone"));
-        var sut = Create();
+        ViewModelOptionsExtension sut = Create();
 
         await sut.OpenExtensionFolderCommand.ExecuteAsync(null);
 

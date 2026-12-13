@@ -1,10 +1,10 @@
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Settings;
 
@@ -28,8 +28,8 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Current_ShouldLoadTheSettingsOnlyOnce()
     {
-        var first = _sut.Current;
-        var second = _sut.Current;
+        AppConfig first = _sut.Current;
+        AppConfig second = _sut.Current;
 
         second.ShouldBeSameAs(first);
         _repository.Received(1).LoadConfig();
@@ -41,7 +41,7 @@ public sealed class SettingsStoreServiceMutationTests
         _sut.Current.Username.ShouldBe("Stored");
 
         _sut.Update(config => config with { Username = "First" });
-        var updated = _sut.Update(config => config with { Settings = config.Settings with { Language = 1 } });
+        AppConfig updated = _sut.Update(config => config with { Settings = config.Settings with { Language = 1 } });
 
         updated.Username.ShouldBe("First");
         updated.Settings.Language.ShouldBe(1);
@@ -52,9 +52,9 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Update_ShouldNeitherSaveNorNotify_WhenNothingChanged()
     {
-        var current = _sut.Current;
+        AppConfig current = _sut.Current;
 
-        var result = _sut.Update(config => config with { });
+        AppConfig result = _sut.Update(config => config with { });
 
         result.ShouldBeSameAs(current);
         _repository.DidNotReceiveWithAnyArgs().SaveConfig(default!);
@@ -64,7 +64,7 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Update_ShouldSaveAndNotify_WhenSomethingChanged()
     {
-        var updated = _sut.Update(config => config with { Username = "Changed" });
+        AppConfig updated = _sut.Update(config => config with { Username = "Changed" });
 
         _repository.Received(1).SaveConfig(updated);
         _changes.ShouldHaveSingleItem().ShouldBeSameAs(updated);
@@ -81,7 +81,7 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Update_ShouldExplainTheProblem_WhenTheChangeReturnsNoConfiguration()
     {
-        var exception = Should.Throw<InvalidOperationException>(() => _sut.Update(_ => null!));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => _sut.Update(_ => null!));
 
         exception.Message.ShouldNotBeNullOrWhiteSpace();
         _repository.DidNotReceiveWithAnyArgs().SaveConfig(default!);
@@ -91,10 +91,10 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Update_ShouldApplyAndNotifyTheChange_AndReportThatItWasNotSaved_WhenTheFileCannotBeWritten()
     {
-        var saveFailure = new InvalidOperationException("locked");
+        InvalidOperationException saveFailure = new("locked");
         _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(saveFailure);
 
-        var exception = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
+        SettingsNotSavedException exception = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
 
         exception.InnerException.ShouldBeSameAs(saveFailure);
         exception.Message.ShouldNotBeNullOrWhiteSpace();
@@ -105,7 +105,7 @@ public sealed class SettingsStoreServiceMutationTests
     [Fact]
     public void Update_ShouldRaiseSaveFailed_AfterChanged_WithTheExceptionItThrows()
     {
-        var events = new List<string>();
+        List<string> events = new();
         SettingsNotSavedException? reported = null;
         _sut.Changed += (_, _) => events.Add("Changed");
         _sut.SaveFailed += (_, exception) =>
@@ -115,7 +115,7 @@ public sealed class SettingsStoreServiceMutationTests
         };
         _repository.When(repository => repository.SaveConfig(Arg.Any<AppConfig>())).Throw(new InvalidOperationException("locked"));
 
-        var thrown = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
+        SettingsNotSavedException thrown = Should.Throw<SettingsNotSavedException>(() => _sut.Update(config => config with { Username = "Changed" }));
 
         reported.ShouldBeSameAs(thrown);
         events.ShouldBe(["Changed", "SaveFailed"]);

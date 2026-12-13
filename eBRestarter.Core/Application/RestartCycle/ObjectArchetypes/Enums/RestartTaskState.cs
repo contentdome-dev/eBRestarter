@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+namespace eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
 public enum RestartTaskState
 {

@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -62,8 +62,8 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
 
         string tempPath = path + TempFileSuffix;
 
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.WriteThrough))
-        using (var writer = new StreamWriter(stream, Utf8WithoutBom))
+        using (FileStream stream = new(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.WriteThrough))
+        using (StreamWriter writer = new(stream, Utf8WithoutBom))
         {
             writer.Write(content);
             writer.Flush();
@@ -110,7 +110,7 @@ public sealed class AdapterWindowsFileSystem : IOutboundPortFileSystem
 
     public string ResolveEnvironmentPath(string variable)
     {
-        var path = Environment.GetEnvironmentVariable(variable);
+        string? path = Environment.GetEnvironmentVariable(variable);
 
         if (!string.IsNullOrEmpty(path))
         {

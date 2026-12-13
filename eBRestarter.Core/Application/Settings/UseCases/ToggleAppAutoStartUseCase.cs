@@ -1,12 +1,19 @@
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Settings.UseCases;
+namespace eBRestarter.Application.Settings.UseCases;
 
-public sealed class ToggleAppAutoStartUseCase(IInboundPortSettingsStore settingsStore, IOutboundPortAutoStartRepository autoStartRepository)
+public sealed class ToggleAppAutoStartUseCase
 {
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
-    private readonly IOutboundPortAutoStartRepository _autoStartRepository = autoStartRepository;
+    private readonly IInboundPortSettingsStore _settingsStore;
+    private readonly IOutboundPortAutoStartRepository _autoStartRepository;
+
+    public ToggleAppAutoStartUseCase(IInboundPortSettingsStore settingsStore, IOutboundPortAutoStartRepository autoStartRepository)
+    {
+        _settingsStore = settingsStore;
+        _autoStartRepository = autoStartRepository;
+    }
 
     /// <summary>
     /// Restores the Windows autostart entry if the settings require it and returns the effective state.
@@ -27,6 +34,9 @@ public sealed class ToggleAppAutoStartUseCase(IInboundPortSettingsStore settings
         return isEnabledInOs;
     }
 
+    /// <summary>
+    /// Enables or disables Windows autostart, persists the preference, and returns the effective state.
+    /// </summary>
     /// <returns>
     /// Whether Windows starts eBRestarter now. After switching it on this can still be <see langword="false"/>, when
     /// the Task Manager keeps the autostart of eBRestarter switched off.
@@ -42,7 +52,18 @@ public sealed class ToggleAppAutoStartUseCase(IInboundPortSettingsStore settings
             await _autoStartRepository.DisableAutoStartAsync().ConfigureAwait(false);
         }
 
-        _settingsStore.Update(config => config with { Settings = config.Settings with { StartWithWindows = shouldEnable } });
+        _settingsStore.Update(config =>
+        {
+            GeneralSettings updatedSettings = config.Settings with
+            {
+                StartWithWindows = shouldEnable
+            };
+
+            return config with
+            {
+                Settings = updatedSettings
+            };
+        });
 
         return shouldEnable && await _autoStartRepository.IsAutoStartEnabledAsync().ConfigureAwait(false);
     }

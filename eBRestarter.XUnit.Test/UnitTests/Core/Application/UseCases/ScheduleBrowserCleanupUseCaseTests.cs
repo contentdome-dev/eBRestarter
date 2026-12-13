@@ -4,11 +4,11 @@ using Shouldly;
 using System;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 {
@@ -36,24 +36,24 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [InlineData(14)]
         public void UpdateSchedule_ShouldActivate_AndCalculateNextDate_WhenIntervalIsValid(int validIntervalDays)
         {
-            var testDate = new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
+            DateTimeOffset testDate = new(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
             _fakeTimeProvider.SetUtcNow(testDate);
 
-            var dummyConfig = new AppConfig { Browser = new BrowserSettings() };
+            AppConfig dummyConfig = new() { Browser = new BrowserSettings() };
             _mockConfigService.LoadConfig().Returns(dummyConfig);
 
             AppConfig? savedConfig = null;
             _mockConfigService.When(s => s.SaveConfig(Arg.Any<AppConfig>()))
                 .Do(ci => savedConfig = ci.Arg<AppConfig>());
 
-            var request = new ScheduleBrowserCleanupRequest(validIntervalDays);
+            ScheduleBrowserCleanupRequest request = new(validIntervalDays);
 
-            var response = _sut.UpdateSchedule(request);
+            ScheduleBrowserCleanupResponse response = _sut.UpdateSchedule(request);
 
             response.ShouldNotBeNull();
             response.IsActive.ShouldBeTrue();
 
-            var expectedDate = testDate.Date.AddDays(validIntervalDays);
+            DateTime expectedDate = testDate.Date.AddDays(validIntervalDays);
             response.NextDate.ShouldBe(expectedDate);
 
             savedConfig.ShouldNotBeNull();
@@ -71,7 +71,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [InlineData(99)]
         public void UpdateSchedule_ShouldDeactivate_AndClearNextDate_WhenIntervalIsInvalid(int invalidIntervalDays)
         {
-            var dummyConfig = new AppConfig
+            AppConfig dummyConfig = new()
             {
                 Browser = new BrowserSettings { DeleteBrowserCacheIntervalDays = 7, NextBrowserDeleteCacheDate = new DateTime(2026, 1, 17) },
             };
@@ -81,9 +81,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _mockConfigService.When(s => s.SaveConfig(Arg.Any<AppConfig>()))
                 .Do(ci => savedConfig = ci.Arg<AppConfig>());
 
-            var request = new ScheduleBrowserCleanupRequest(invalidIntervalDays);
+            ScheduleBrowserCleanupRequest request = new(invalidIntervalDays);
 
-            var response = _sut.UpdateSchedule(request);
+            ScheduleBrowserCleanupResponse response = _sut.UpdateSchedule(request);
 
             response.ShouldNotBeNull();
             response.IsActive.ShouldBeFalse();
@@ -99,11 +99,11 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [Fact]
         public void UpdateSchedule_ShouldBubbleUpException_WhenConfigFails()
         {
-            var request = new ScheduleBrowserCleanupRequest(7);
+            ScheduleBrowserCleanupRequest request = new(7);
 
             _mockConfigService.LoadConfig().Throws(new UnauthorizedAccessException("Access denied"));
 
-            var exception = Should.Throw<UnauthorizedAccessException>(() => _sut.UpdateSchedule(request));
+            UnauthorizedAccessException exception = Should.Throw<UnauthorizedAccessException>(() => _sut.UpdateSchedule(request));
             exception.Message.ShouldBe("Access denied");
 
             _mockConfigService.DidNotReceive().SaveConfig(Arg.Any<AppConfig>());

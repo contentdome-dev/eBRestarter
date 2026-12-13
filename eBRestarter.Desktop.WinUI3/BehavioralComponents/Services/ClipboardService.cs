@@ -13,7 +13,7 @@ public sealed class ClipboardService : IClipboardService
 
     public bool TrySetText(string text)
     {
-        var dataPackage = new DataPackage();
+        DataPackage dataPackage = new();
         dataPackage.SetText(text);
 
         // Another program (a clipboard manager, a remote desktop session) may hold the clipboard for a moment.

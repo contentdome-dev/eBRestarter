@@ -12,7 +12,7 @@ public sealed class NavigationRouteProviderMutationTests
 
     private static NavigationRouteProvider CreateWithRoutes()
     {
-        var sut = new NavigationRouteProvider();
+        NavigationRouteProvider sut = new();
         sut.RegisterRoute("Overview", typeof(OverviewPage));
         sut.RegisterRoute("Options", typeof(OptionsPage));
         return sut;
@@ -21,9 +21,9 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void TryResolveTarget_ShouldReturnTheRegisteredPage_WhenNoPageIsShown()
     {
-        var sut = CreateWithRoutes();
+        NavigationRouteProvider sut = CreateWithRoutes();
 
-        sut.TryResolveTarget("Options", null, out var pageType).ShouldBeTrue();
+        sut.TryResolveTarget("Options", null, out Type? pageType).ShouldBeTrue();
 
         pageType.ShouldBe(typeof(OptionsPage));
     }
@@ -31,9 +31,9 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void TryResolveTarget_ShouldReturnTheRegisteredPage_WhenAnotherPageIsShown()
     {
-        var sut = CreateWithRoutes();
+        NavigationRouteProvider sut = CreateWithRoutes();
 
-        sut.TryResolveTarget("Options", typeof(OverviewPage), out var pageType).ShouldBeTrue();
+        sut.TryResolveTarget("Options", typeof(OverviewPage), out Type? pageType).ShouldBeTrue();
 
         pageType.ShouldBe(typeof(OptionsPage));
     }
@@ -41,7 +41,7 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void TryResolveTarget_ShouldRefuse_WhenThePageIsAlreadyShown()
     {
-        var sut = CreateWithRoutes();
+        NavigationRouteProvider sut = CreateWithRoutes();
 
         sut.TryResolveTarget("Options", typeof(OptionsPage), out _).ShouldBeFalse();
     }
@@ -51,9 +51,9 @@ public sealed class NavigationRouteProviderMutationTests
     [InlineData("options")]
     public void TryResolveTarget_ShouldRefuse_WhenTheKeyIsNotRegistered(string key)
     {
-        var sut = CreateWithRoutes();
+        NavigationRouteProvider sut = CreateWithRoutes();
 
-        sut.TryResolveTarget(key, null, out var pageType).ShouldBeFalse();
+        sut.TryResolveTarget(key, null, out Type? pageType).ShouldBeFalse();
 
         pageType.ShouldBeNull();
     }
@@ -61,11 +61,11 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void RegisterRoute_ShouldKeepTheFirstPage_WhenAKeyIsRegisteredTwice()
     {
-        var sut = CreateWithRoutes();
+        NavigationRouteProvider sut = CreateWithRoutes();
 
         sut.RegisterRoute("Options", typeof(OverviewPage));
 
-        sut.TryResolveTarget("Options", null, out var pageType).ShouldBeTrue();
+        sut.TryResolveTarget("Options", null, out Type? pageType).ShouldBeTrue();
         pageType.ShouldBe(typeof(OptionsPage));
     }
 
@@ -75,7 +75,7 @@ public sealed class NavigationRouteProviderMutationTests
     [InlineData("  ")]
     public void RegisterRoute_ShouldRejectABlankKey(string? key)
     {
-        var sut = new NavigationRouteProvider();
+        NavigationRouteProvider sut = new();
 
         Should.Throw<ArgumentException>(() => sut.RegisterRoute(key!, typeof(OptionsPage)));
     }
@@ -83,7 +83,7 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void RegisterRoute_ShouldRejectAMissingPage()
     {
-        var sut = new NavigationRouteProvider();
+        NavigationRouteProvider sut = new();
 
         Should.Throw<ArgumentNullException>(() => sut.RegisterRoute("Options", null!));
     }
@@ -91,7 +91,7 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void FindKey_ShouldReturnTheKeyOfARegisteredPage()
     {
-        var sut = new NavigationRouteProvider();
+        NavigationRouteProvider sut = new();
         sut.RegisterRoute("Overview", typeof(OverviewPage));
         sut.RegisterRoute("Options", typeof(OptionsPage));
 
@@ -102,7 +102,7 @@ public sealed class NavigationRouteProviderMutationTests
     [Fact]
     public void FindKey_ShouldReturnNothing_ForAPageWithoutRoute()
     {
-        var sut = new NavigationRouteProvider();
+        NavigationRouteProvider sut = new();
         sut.RegisterRoute("Overview", typeof(OverviewPage));
 
         sut.FindKey(typeof(OptionsPage)).ShouldBeNull();

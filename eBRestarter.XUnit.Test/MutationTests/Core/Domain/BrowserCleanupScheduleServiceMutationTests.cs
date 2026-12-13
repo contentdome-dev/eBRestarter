@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Domain.Services;
+using eBRestarter.Domain.Services;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Domain;
 

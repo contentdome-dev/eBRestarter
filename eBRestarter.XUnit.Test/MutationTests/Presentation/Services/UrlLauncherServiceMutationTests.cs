@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Services;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
@@ -47,7 +47,7 @@ public sealed class UrlLauncherServiceMutationTests
 
         opened.ShouldBeFalse();
         _shell.DidNotReceiveWithAnyArgs().Open(default!);
-        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Warning);
         record.Id.Id.ShouldBe(LogEventIds.Security.UnsafeUrlLaunchBlocked);
     }
@@ -67,7 +67,7 @@ public sealed class UrlLauncherServiceMutationTests
         bool opened = Create().OpenUrl("https://www.ebesucher.de/");
 
         opened.ShouldBeFalse();
-        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Error);
         record.Id.Id.ShouldBe(LogEventIds.OperatingSystem.ProcessStartFailed);
         record.Exception.ShouldBeSameAs(failure);

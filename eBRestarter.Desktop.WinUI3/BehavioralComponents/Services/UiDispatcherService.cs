@@ -13,9 +13,13 @@ public sealed class UiDispatcherService : IUiDispatcher
 
     public UiDispatcherService()
     {
-        _dispatcherQueue = DispatcherQueue.GetForCurrentThread()
-            ?? App.AppDispatcherQueue
-            ?? throw new InvalidOperationException($"{nameof(UiDispatcherService)} must be created on the UI thread.");
+        DispatcherQueue? queue = DispatcherQueue.GetForCurrentThread() ?? App.AppDispatcherQueue;
+        if (queue is null)
+        {
+            throw new InvalidOperationException($"{nameof(UiDispatcherService)} must be created on the UI thread.");
+        }
+
+        _dispatcherQueue = queue;
     }
 
     public bool TryEnqueue(Action action)
@@ -26,7 +30,7 @@ public sealed class UiDispatcherService : IUiDispatcher
 
     public IUiTimer CreateTimer(TimeSpan interval)
     {
-        var timer = _dispatcherQueue.CreateTimer();
+        DispatcherQueueTimer timer = _dispatcherQueue.CreateTimer();
         timer.Interval = interval;
         timer.IsRepeating = true;
         return new DispatcherQueueUiTimer(timer);
@@ -44,8 +48,14 @@ public sealed class UiDispatcherService : IUiDispatcher
 
         public event EventHandler? Tick;
 
-        public void Start() => _timer.Start();
+        public void Start()
+        {
+            _timer.Start();
+        }
 
-        public void Stop() => _timer.Stop();
+        public void Stop()
+        {
+            _timer.Stop();
+        }
     }
 }

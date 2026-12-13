@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+namespace eBRestarter.Application.Common.BehavioralComponents.Extensions;
 
 public static class ProgressExtensions
 {
@@ -15,8 +15,20 @@ public static class ProgressExtensions
         return new ConvertingProgress<TSource, TTarget>(target, convert);
     }
 
-    private sealed class ConvertingProgress<TSource, TTarget>(IProgress<TTarget> target, Func<TSource, TTarget> convert) : IProgress<TSource>
+    private sealed class ConvertingProgress<TSource, TTarget> : IProgress<TSource>
     {
-        public void Report(TSource value) => target.Report(convert(value));
+        private readonly IProgress<TTarget> _target;
+        private readonly Func<TSource, TTarget> _convert;
+
+        public ConvertingProgress(IProgress<TTarget> target, Func<TSource, TTarget> convert)
+        {
+            _target = target;
+            _convert = convert;
+        }
+
+        public void Report(TSource value)
+        {
+            _target.Report(_convert(value));
+        }
     }
 }

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Presentation;
@@ -17,7 +17,7 @@ public class TaskExtensionsTests
     public void Forget_WhenTaskIsNull_ThrowsArgumentNullException()
     {
         Task task = null!;
-        var logger = Substitute.For<ILogger>();
+        ILogger logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
 
         Should.Throw<ArgumentNullException>(() => task.Forget(logger, "TestContext"));
@@ -35,9 +35,9 @@ public class TaskExtensionsTests
     [Fact]
     public void Forget_WhenTaskCompletesSuccessfully_DoesNotLogError()
     {
-        var logger = Substitute.For<ILogger>();
+        ILogger logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
-        var task = Task.CompletedTask;
+        Task task = Task.CompletedTask;
 
         task.Forget(logger, "SuccessContext");
 
@@ -52,10 +52,10 @@ public class TaskExtensionsTests
     [Fact]
     public void Forget_WhenTaskAlreadyFaulted_LogsErrorSynchronously()
     {
-        var logger = Substitute.For<ILogger>();
+        ILogger logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
-        var expectedException = new InvalidOperationException("Pre-faulted task test");
-        var task = Task.FromException(expectedException);
+        InvalidOperationException expectedException = new("Pre-faulted task test");
+        Task task = Task.FromException(expectedException);
 
         task.Forget(logger, "FaultedContext");
 
@@ -70,10 +70,10 @@ public class TaskExtensionsTests
     [Fact]
     public async Task Forget_WhenTaskFaultsAsynchronously_LogsError()
     {
-        var logger = Substitute.For<ILogger>();
+        ILogger logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
-        var tcs = new TaskCompletionSource();
-        var expectedException = new InvalidOperationException("Async fault test");
+        TaskCompletionSource tcs = new();
+        InvalidOperationException expectedException = new("Async fault test");
 
         tcs.Task.Forget(logger, "AsyncFaultContext");
 

@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+﻿namespace eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 
 public sealed record ScheduleBrowserCleanupResponse(bool IsActive, DateTime? NextDate);
 

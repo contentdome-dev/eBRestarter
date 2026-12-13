@@ -1,15 +1,20 @@
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 /// <summary>
 /// Configuration repository that keeps the settings in memory and counts the writes.
 /// </summary>
-internal sealed class InMemoryAppConfigRepository(AppConfig? initial = null) : IOutboundPortEVisitorConfigRepository
+internal sealed class InMemoryAppConfigRepository : IOutboundPortEVisitorConfigRepository
 {
-    public AppConfig Stored { get; private set; } = initial ?? new AppConfig();
+    public InMemoryAppConfigRepository(AppConfig? initial = null)
+    {
+        Stored = initial ?? new AppConfig();
+    }
+
+    public AppConfig Stored { get; private set; }
 
     public int SaveCount { get; private set; }
 
@@ -32,7 +37,7 @@ internal sealed class InMemoryAppConfigRepository(AppConfig? initial = null) : I
     /// <summary>A real <see cref="SettingsStoreService"/> on top of a new in-memory repository.</summary>
     public static (SettingsStoreService Store, InMemoryAppConfigRepository Repository) CreateStore(AppConfig? initial = null)
     {
-        var repository = new InMemoryAppConfigRepository(initial);
+        InMemoryAppConfigRepository repository = new(initial);
         return (new SettingsStoreService(repository), repository);
     }
 }

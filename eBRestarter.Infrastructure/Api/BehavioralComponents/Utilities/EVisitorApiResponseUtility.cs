@@ -1,10 +1,8 @@
-﻿using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text.Json;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 
@@ -28,7 +26,8 @@ public static partial class EVisitorApiResponseUtility
     public static double[] ParseDailyEarnings(string? jsonContent, int year, int month, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        var dailyEarnings = new double[DateTime.DaysInMonth(year, month)];
+
+        double[] dailyEarnings = new double[DateTime.DaysInMonth(year, month)];
 
         if (string.IsNullOrWhiteSpace(jsonContent))
         {
@@ -37,9 +36,9 @@ public static partial class EVisitorApiResponseUtility
 
         try
         {
-            using var jsonDocument = JsonDocument.Parse(jsonContent);
+            using JsonDocument jsonDocument = JsonDocument.Parse(jsonContent);
 
-            foreach (var (date, value) in ReadHistoricalEntries(jsonDocument.RootElement))
+            foreach ((DateTimeOffset date, double value) in ReadHistoricalEntries(jsonDocument.RootElement))
             {
                 if (date.Year == year && date.Month == month)
                 {
@@ -60,7 +59,8 @@ public static partial class EVisitorApiResponseUtility
     public static double[] ParseHourlyEarnings(string? jsonContent, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        var hourly = new double[HoursInDayCount];
+
+        double[] hourly = new double[HoursInDayCount];
 
         if (string.IsNullOrWhiteSpace(jsonContent))
         {
@@ -69,8 +69,9 @@ public static partial class EVisitorApiResponseUtility
 
         try
         {
-            using var jsonDocument = JsonDocument.Parse(jsonContent);
-            var root = jsonDocument.RootElement;
+            using JsonDocument jsonDocument = JsonDocument.Parse(jsonContent);
+
+            JsonElement root = jsonDocument.RootElement;
 
             if (root.ValueKind == JsonValueKind.Object)
             {
@@ -92,6 +93,7 @@ public static partial class EVisitorApiResponseUtility
     public static IpInfoData? ParseIpInfo(string jsonContent, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
+
         if (string.IsNullOrWhiteSpace(jsonContent))
         {
             return null;
@@ -99,8 +101,9 @@ public static partial class EVisitorApiResponseUtility
 
         try
         {
-            using var jsonDocument = JsonDocument.Parse(jsonContent);
-            var root = jsonDocument.RootElement;
+            using JsonDocument jsonDocument = JsonDocument.Parse(jsonContent);
+
+            JsonElement root = jsonDocument.RootElement;
 
             return new IpInfoData(
                 IpAddress: RetrieveStringSafe(root, IpPropertyName),
@@ -120,7 +123,8 @@ public static partial class EVisitorApiResponseUtility
     public static double[] ParseMonthlyEarnings(string? jsonContent, int year, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        var monthlyEarnings = new double[MonthsInYearCount];
+
+        double[] monthlyEarnings = new double[MonthsInYearCount];
 
         if (string.IsNullOrWhiteSpace(jsonContent))
         {
@@ -129,9 +133,9 @@ public static partial class EVisitorApiResponseUtility
 
         try
         {
-            using var jsonDocument = JsonDocument.Parse(jsonContent);
+            using JsonDocument jsonDocument = JsonDocument.Parse(jsonContent);
 
-            foreach (var (date, value) in ReadHistoricalEntries(jsonDocument.RootElement))
+            foreach ((DateTimeOffset date, double value) in ReadHistoricalEntries(jsonDocument.RootElement))
             {
                 if (date.Year == year)
                 {
@@ -159,12 +163,12 @@ public static partial class EVisitorApiResponseUtility
             yield break;
         }
 
-        foreach (var element in root.EnumerateArray())
+        foreach (JsonElement element in root.EnumerateArray())
         {
             if (element.ValueKind == JsonValueKind.Object
-                && element.TryGetProperty(FromW3CPropertyName, out var dateProperty)
+                && element.TryGetProperty(FromW3CPropertyName, out JsonElement dateProperty)
                 && dateProperty.ValueKind == JsonValueKind.String
-                && DateTimeOffset.TryParse(dateProperty.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+                && DateTimeOffset.TryParse(dateProperty.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset date))
             {
                 yield return (date, RetrieveValueSafe(element));
             }
@@ -173,7 +177,7 @@ public static partial class EVisitorApiResponseUtility
 
     private static void RoundToCents(double[] values)
     {
-        for (var index = 0; index < values.Length; index++)
+        for (int index = 0; index < values.Length; index++)
         {
             values[index] = Math.Round(values[index], 2);
         }
@@ -181,9 +185,9 @@ public static partial class EVisitorApiResponseUtility
 
     private static void ParseHourlyEarningsFromJsonArray(JsonElement root, double[] hourly)
     {
-        var index = 0;
+        int index = 0;
 
-        foreach (var element in root.EnumerateArray())
+        foreach (JsonElement element in root.EnumerateArray())
         {
             if (index >= HoursInDayCount)
             {
@@ -191,15 +195,16 @@ public static partial class EVisitorApiResponseUtility
             }
 
             hourly[index] = ReadHourlyValue(element);
+
             index++;
         }
     }
 
     private static void ParseHourlyEarningsFromJsonObject(JsonElement root, double[] hourly)
     {
-        foreach (var property in root.EnumerateObject())
+        foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (int.TryParse(property.Name, out var hour) && hour is >= 1 and <= HoursInDayCount)
+            if (int.TryParse(property.Name, out int hour) && hour is >= 1 and <= HoursInDayCount)
             {
                 hourly[hour - 1] = ReadHourlyValue(property.Value);
             }
@@ -207,14 +212,19 @@ public static partial class EVisitorApiResponseUtility
     }
 
     // TryGetDouble throws for strings and null, which stopped the parsing and left all later hours at 0.
-    private static double ReadHourlyValue(JsonElement element) =>
-        element.ValueKind == JsonValueKind.Number && element.TryGetDouble(out var value) && double.IsFinite(value)
-            ? Math.Round(value, 2)
-            : 0.0;
+    private static double ReadHourlyValue(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value) || !double.IsFinite(value))
+        {
+            return 0.0;
+        }
+
+        return Math.Round(value, 2);
+    }
 
     private static string RetrieveStringSafe(JsonElement element, string propertyName)
     {
-        if (element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String)
+        if (element.TryGetProperty(propertyName, out JsonElement property) && property.ValueKind == JsonValueKind.String)
         {
             return property.GetString() ?? DefaultFallbackString;
         }
@@ -224,15 +234,17 @@ public static partial class EVisitorApiResponseUtility
 
     private static double RetrieveValueSafe(JsonElement item)
     {
-        if (!item.TryGetProperty(ValuePropertyName, out var valueProperty))
+        if (!item.TryGetProperty(ValuePropertyName, out JsonElement valueProperty))
         {
             return 0.0;
         }
 
         double value = valueProperty.ValueKind switch
         {
-            JsonValueKind.Number when valueProperty.TryGetDouble(out var number) => number,
+            JsonValueKind.Number when valueProperty.TryGetDouble(out double number) => number,
+
             JsonValueKind.String => ParseNumberText(valueProperty.GetString()),
+
             _ => 0.0,
         };
 
@@ -243,8 +255,8 @@ public static partial class EVisitorApiResponseUtility
     // so "0,05" became 5.
     private static double ParseNumberText(string? text)
     {
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-            || double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, GermanCulture, out value))
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
+            double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, GermanCulture, out value))
         {
             return value;
         }

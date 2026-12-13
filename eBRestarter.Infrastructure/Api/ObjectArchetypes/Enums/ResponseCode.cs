@@ -16,9 +16,6 @@ public enum ResponseCode
 
     NoConnectionToServer = 404,
 
-    /// <summary>HTTP 404 Not Found. The value 404 already belongs to <see cref="NoConnectionToServer"/>.</summary>
-    NotFound = 1404,
-
     HTTPTimeout = 408,
 
     HttpRE429 = 429,
@@ -27,5 +24,8 @@ public enum ResponseCode
 
     HttpRE500 = 501,
 
-    HttpRE200 = 502
+    HttpRE200 = 502,
+
+    /// <summary>HTTP 404 Not Found. The value 404 already belongs to <see cref="NoConnectionToServer"/>.</summary>
+    NotFound = 1404
 }

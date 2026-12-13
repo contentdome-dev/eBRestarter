@@ -1,4 +1,4 @@
-namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// Stores the private data (secrets) of the local security authority (LSA). Only this wrapper calls Windows.

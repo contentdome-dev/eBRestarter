@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
+﻿using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Outbound;
+namespace eBRestarter.Application.Browsers.Ports.Outbound;
 
 public interface IOutboundPortBrowserDiscoveryProvider
 {

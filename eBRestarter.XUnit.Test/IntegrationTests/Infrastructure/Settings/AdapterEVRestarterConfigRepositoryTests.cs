@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 
@@ -24,7 +24,7 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
         Directory.CreateDirectory(_directory);
         _configPath = Path.Combine(_directory, "eBRestarterConfig.json");
 
-        var paths = Substitute.For<IOutboundPortOsAppPathProvider>();
+        IOutboundPortOsAppPathProvider paths = Substitute.For<IOutboundPortOsAppPathProvider>();
         paths.RetrieveConfigFilePath().Returns(_configPath);
 
         _sut = new AdapterEVRestarterConfigRepository(paths, new AdapterWindowsFileSystem(), TimeProvider.System, NullLogger<AdapterEVRestarterConfigRepository>.Instance);
@@ -41,7 +41,7 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
     [Fact]
     public void LoadConfig_ShouldCreateDefaults_WhenNoFileExists()
     {
-        var config = _sut.LoadConfig();
+        AppConfig config = _sut.LoadConfig();
 
         config.ShouldBe(new AppConfig());
         File.Exists(_configPath).ShouldBeTrue();
@@ -65,7 +65,7 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
         _sut.SaveConfig(new AppConfig { Username = "AlsoGood" });
         File.WriteAllText(_configPath, "{ \"Username\": \"Trunc");
 
-        var config = _sut.LoadConfig();
+        AppConfig config = _sut.LoadConfig();
 
         config.Username.ShouldBe("Good");
         Directory.GetFiles(_directory, "eBRestarterConfig.json.corrupt-*").ShouldHaveSingleItem();
@@ -78,7 +78,7 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
         File.WriteAllText(_configPath, "not json");
         File.WriteAllText(_configPath + ".bak", "not json either");
 
-        var config = _sut.LoadConfig();
+        AppConfig config = _sut.LoadConfig();
 
         config.ShouldBe(new AppConfig());
     }
@@ -114,7 +114,7 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
             }
             """);
 
-        var config = _sut.LoadConfig();
+        AppConfig config = _sut.LoadConfig();
 
         config.Username.ShouldBe("SurfUser");
         config.Browser.Selected.ShouldBe("Firefox");
@@ -130,13 +130,13 @@ public sealed class AdapterEVRestarterConfigRepositoryTests : IDisposable
     [Fact]
     public void SaveConfig_ShouldThrowInvalidOperationException_WhenTheWriteFails()
     {
-        var fileSystem = Substitute.For<IOutboundPortFileSystem>();
+        IOutboundPortFileSystem fileSystem = Substitute.For<IOutboundPortFileSystem>();
         fileSystem.When(fs => fs.WriteAllTextAtomic(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new IOException("disk full"));
-        var paths = Substitute.For<IOutboundPortOsAppPathProvider>();
+        IOutboundPortOsAppPathProvider paths = Substitute.For<IOutboundPortOsAppPathProvider>();
         paths.RetrieveConfigFilePath().Returns(_configPath);
-        var sut = new AdapterEVRestarterConfigRepository(paths, fileSystem, TimeProvider.System, NullLogger<AdapterEVRestarterConfigRepository>.Instance);
+        AdapterEVRestarterConfigRepository sut = new(paths, fileSystem, TimeProvider.System, NullLogger<AdapterEVRestarterConfigRepository>.Instance);
 
-        var exception = Should.Throw<InvalidOperationException>(() => sut.SaveConfig(new AppConfig()));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => sut.SaveConfig(new AppConfig()));
 
         exception.InnerException.ShouldBeOfType<IOException>();
     }

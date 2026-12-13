@@ -1,7 +1,8 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using eBRestarter.Core.Application.Browsers.UseCases;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -67,7 +68,7 @@ public sealed partial class ViewModelTurnOffEdgeStartupBoost : ObservableObject
         }
 
         IsInfoBarOpen = false;
-        var response = _toggleEdgeStartupBoostUseCase.Toggle(value);
+        ToggleEdgeStartupBoostResponse response = _toggleEdgeStartupBoostUseCase.Toggle(value);
 
         if (response.Success)
         {

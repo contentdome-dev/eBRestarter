@@ -15,7 +15,7 @@ public sealed class NavigationParameterHelperMutationTests
     [InlineData("-1", -1)]
     public void TryGetIndex_ShouldReadANumberOrANumericText(object parameter, int expected)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         NavigationParameterHelper.TryGetIndex(parameter, out int index).ShouldBeTrue();
 
@@ -30,7 +30,7 @@ public sealed class NavigationParameterHelperMutationTests
     [InlineData(2.0)]
     public void TryGetIndex_ShouldRefuse_WhenTheParameterIsNoIndex(object? parameter)
     {
-        using var culture = CultureScope.Invariant();
+        using CultureScope culture = CultureScope.Invariant();
 
         NavigationParameterHelper.TryGetIndex(parameter, out int index).ShouldBeFalse();
 

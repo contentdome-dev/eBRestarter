@@ -1,10 +1,10 @@
-﻿using FluentValidation;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Domain.Policies;
+using FluentValidation;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Domain.Policies;
 
 namespace eBRestarter.Infrastructure.RestartCycle.BehavioralComponents.Validators;
 
-public sealed class ManageRestarterCycleValidator : AbstractValidator<ManageRestarterCycleRequest>
+public sealed partial class ManageRestarterCycleValidator : AbstractValidator<ManageRestarterCycleRequest>
 {
 
     private const string BrowserTypeRequiredErrorMessage = "A valid browser type must be selected.";

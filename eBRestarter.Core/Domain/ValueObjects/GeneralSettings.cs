@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace eBRestarter.Core.Domain.ValueObjects;
+namespace eBRestarter.Domain.ValueObjects;
 
 /// <summary>
 /// General application settings and the eBesucher API credentials.
@@ -37,15 +37,23 @@ public sealed record GeneralSettings
     /// <summary>
     /// Replaces an unknown language index from an edited or older file with German, the language the options then show.
     /// </summary>
-    public GeneralSettings Normalize() => Language is GermanLanguageIndex or EnglishLanguageIndex
-        ? this
-        : this with { Language = GermanLanguageIndex };
+    public GeneralSettings Normalize()
+    {
+        if (Language is GermanLanguageIndex or EnglishLanguageIndex)
+        {
+            return this;
+        }
+
+        return this with { Language = GermanLanguageIndex };
+    }
 
     // Keeps the API key out of ToString() output (logs, debugger displays).
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"Theme = {Theme}, Language = {Language}, StartWithWindows = {StartWithWindows}, ");
+
         builder.Append($"StartRestarterWithProgramStart = {StartRestarterWithProgramStart}, HasApiCredentials = {HasApiCredentials}");
+
         return true;
     }
 }

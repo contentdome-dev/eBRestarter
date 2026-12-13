@@ -1,8 +1,8 @@
-﻿using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+﻿using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Settings.Ports.Outbound;
+namespace eBRestarter.Application.Settings.Ports.Outbound;
 
 /// <summary>
 /// Persistence of the settings file. Only <see cref="SettingsStoreService"/> uses this port; everything else

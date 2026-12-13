@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
@@ -41,8 +41,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         [Fact]
         public async Task DownloadFileAsync_ServerReturnsContent_WritesExactBytesToDisk()
         {
-            var contentBytes = Encoding.UTF8.GetBytes("Dies sind simulierte Binärdaten für den Download-Test.");
-            var sut = CreateSut(HttpStatusCode.OK, contentBytes);
+            byte[] contentBytes = Encoding.UTF8.GetBytes("Dies sind simulierte Binärdaten für den Download-Test.");
+            AdapterHttpClientDownloadHandler sut = CreateSut(HttpStatusCode.OK, contentBytes);
 
             await sut.DownloadFileAsync("https://example.com/setup.exe", _tempFilePath, null!, TestContext.Current.CancellationToken);
 
@@ -54,12 +54,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         public async Task DownloadFileAsync_ContentSpansMultipleChunks_ReportsProgressReaching100Percent()
         {
             const int contentSize = 10000;
-            var contentBytes = new byte[contentSize];
+            byte[] contentBytes = new byte[contentSize];
             new Random(RandomSeed).NextBytes(contentBytes);
 
-            var progressReports = new List<DownloadProgressStatus>();
-            var progress = new SynchronousProgress<DownloadProgressStatus>(progressReports.Add);
-            var sut = CreateSut(HttpStatusCode.OK, contentBytes);
+            List<DownloadProgressStatus> progressReports = new();
+            SynchronousProgress<DownloadProgressStatus> progress = new(progressReports.Add);
+            AdapterHttpClientDownloadHandler sut = CreateSut(HttpStatusCode.OK, contentBytes);
 
             await sut.DownloadFileAsync("https://test.com", _tempFilePath, progress, TestContext.Current.CancellationToken);
 
@@ -71,9 +71,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         [Fact]
         public async Task DownloadFileAsync_ServerReturnsNotFound_ThrowsHttpRequestException()
         {
-            var sut = CreateSut(HttpStatusCode.NotFound, []);
+            AdapterHttpClientDownloadHandler sut = CreateSut(HttpStatusCode.NotFound, []);
 
-            var act = () => sut.DownloadFileAsync("https://test.com/404", _tempFilePath, null!, CancellationToken.None);
+            Func<Task> act = () => sut.DownloadFileAsync("https://test.com/404", _tempFilePath, null!, CancellationToken.None);
 
             await Should.ThrowAsync<HttpRequestException>(act);
         }
@@ -81,11 +81,11 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         [Fact]
         public async Task DownloadFileAsync_TokenAlreadyCancelled_ThrowsOperationCanceledException()
         {
-            var sut = CreateSut(HttpStatusCode.OK, new byte[1024]);
-            using var cts = new CancellationTokenSource();
+            AdapterHttpClientDownloadHandler sut = CreateSut(HttpStatusCode.OK, new byte[1024]);
+            using CancellationTokenSource cts = new();
             cts.Cancel();
 
-            var act = () => sut.DownloadFileAsync("https://test.com", _tempFilePath, null!, cts.Token);
+            Func<Task> act = () => sut.DownloadFileAsync("https://test.com", _tempFilePath, null!, cts.Token);
 
             await Should.ThrowAsync<OperationCanceledException>(act);
         }
@@ -93,13 +93,13 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
         [Fact]
         public async Task DownloadFileAsync_WithHttpClientFactory_DownloadsSuccessfully()
         {
-            var contentBytes = Encoding.UTF8.GetBytes("Download via IHttpClientFactory integration test payload.");
-            var handler = new StubHttpMessageHandler(HttpStatusCode.OK, contentBytes);
-            using var httpClient = new HttpClient(handler);
-            var factoryMock = Substitute.For<IHttpClientFactory>();
+            byte[] contentBytes = Encoding.UTF8.GetBytes("Download via IHttpClientFactory integration test payload.");
+            StubHttpMessageHandler handler = new(HttpStatusCode.OK, contentBytes);
+            using HttpClient httpClient = new(handler);
+            IHttpClientFactory factoryMock = Substitute.For<IHttpClientFactory>();
             factoryMock.CreateClient(AdapterHttpClientDownloadHandler.HttpClientName).Returns(httpClient);
 
-            var sut = new AdapterHttpClientDownloadHandler(factoryMock, TimeProvider.System);
+            AdapterHttpClientDownloadHandler sut = new(factoryMock, TimeProvider.System);
 
             await sut.DownloadFileAsync("https://example.com/payload.bin", _tempFilePath, null!, TestContext.Current.CancellationToken);
 
@@ -109,13 +109,22 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
 
         private static AdapterHttpClientDownloadHandler CreateSut(HttpStatusCode statusCode, byte[] content)
         {
-            var handler = new StubHttpMessageHandler(statusCode, content);
+            StubHttpMessageHandler handler = new(statusCode, content);
 
             return new AdapterHttpClientDownloadHandler(new HttpClient(handler), TimeProvider.System);
         }
 
-        private sealed class StubHttpMessageHandler(HttpStatusCode statusCode, byte[] content) : HttpMessageHandler
+        private sealed class StubHttpMessageHandler : HttpMessageHandler
         {
+            private readonly HttpStatusCode _statusCode;
+            private readonly byte[] _content;
+
+            public StubHttpMessageHandler(HttpStatusCode statusCode, byte[] content)
+            {
+                _statusCode = statusCode;
+                _content = content;
+            }
+
             protected override Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request,
                 CancellationToken cancellationToken)
@@ -124,8 +133,8 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.Http
 
                 return Task.FromResult(new HttpResponseMessage
                 {
-                    StatusCode = statusCode,
-                    Content = new ByteArrayContent(content)
+                    StatusCode = _statusCode,
+                    Content = new ByteArrayContent(_content)
                 });
             }
         }

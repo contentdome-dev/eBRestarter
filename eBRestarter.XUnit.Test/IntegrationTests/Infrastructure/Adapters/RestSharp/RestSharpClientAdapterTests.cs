@@ -32,7 +32,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
         public RestSharpClientAdapterTests()
         {
             _loggerMock = new FakeLogger<RestSharpClient>();
-            var httpClientFactory = Substitute.For<IHttpClientFactory>();
+            IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
             httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
 
             _sut = new RestSharpClient(_loggerMock, httpClientFactory);
@@ -48,13 +48,13 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithStatusCode(200)
                        .WithBody("Test Content"));
 
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = $"{_server.Urls[0]}/test",
                 TimeoutSeconds = RequestTimeoutSeconds
             };
 
-            var result = await _sut.ExecuteGetAsync(requestModel);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.True(result.IsSuccess);
             Assert.Equal(ResponseCode.Success, result.StatusCode);
@@ -70,9 +70,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithHeader("X-Ratelimit-Remaining", "5")
                        .WithBody("OK"));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/ratelimit", TimeoutSeconds = RequestTimeoutSeconds };
+            ApiRequest requestModel = new() { Url = $"{_server.Urls[0]}/ratelimit", TimeoutSeconds = RequestTimeoutSeconds };
 
-            var result = await _sut.ExecuteGetAsync(requestModel);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.True(result.IsSuccess);
             Assert.Equal(ResponseCode.RequestLimit, result.StatusCode);
@@ -84,9 +84,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/unauthorized").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(401));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/unauthorized", TimeoutSeconds = RequestTimeoutSeconds };
+            ApiRequest requestModel = new() { Url = $"{_server.Urls[0]}/unauthorized", TimeoutSeconds = RequestTimeoutSeconds };
 
-            var result = await _sut.ExecuteGetAsync(requestModel);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.False(result.IsSuccess);
             Assert.Equal(ResponseCode.HttpRE401, result.StatusCode);
@@ -104,7 +104,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                     .WithHeader("Authorization", "Basic dXNlcjpwYXNz")
             ).RespondWith(Response.Create().WithStatusCode(200));
 
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = $"{_server.Urls[0]}/auth",
                 TimeoutSeconds = RequestTimeoutSeconds,
@@ -112,7 +112,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                 Password = "pass"
             };
 
-            var result = await _sut.ExecuteGetAsync(requestModel);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.True(result.IsSuccess, "The request failed, indicating that the Authorization header was missing or improperly formatted.");
         }
@@ -125,9 +125,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithStatusCode(200)
                        .WithDelay(TimeSpan.FromSeconds(6)));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/timeout", TimeoutSeconds = 1 };
+            ApiRequest requestModel = new() { Url = $"{_server.Urls[0]}/timeout", TimeoutSeconds = 1 };
 
-            var result = await _sut.ExecuteGetAsync(requestModel);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel);
 
             Assert.False(result.IsSuccess);
             Assert.True(result.StatusCode == ResponseCode.HTTPTimeout || result.StatusCode == ResponseCode.GeneralExceptionError);
@@ -136,10 +136,10 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
         [Fact]
         public async Task ExecuteGetAsync_WithCancelledToken_ThrowsOperationCanceledException()
         {
-            using var cts = new CancellationTokenSource();
+            using CancellationTokenSource cts = new();
             await cts.CancelAsync();
 
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = $"{_server.Urls[0]}/cancelled-test",
                 TimeoutSeconds = RequestTimeoutSeconds
@@ -157,10 +157,10 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithBody("Slow Content")
                        .WithDelay(TimeSpan.FromSeconds(5)));
 
-            using var cts = new CancellationTokenSource();
+            using CancellationTokenSource cts = new();
             cts.CancelAfter(TimeSpan.FromMilliseconds(200));
 
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = $"{_server.Urls[0]}/slow-cancel",
                 TimeoutSeconds = 10
@@ -175,9 +175,9 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/sync-test").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(200).WithBody("Sync Content"));
 
-            var requestModel = new ApiRequest { Url = $"{_server.Urls[0]}/sync-test", TimeoutSeconds = RequestTimeoutSeconds };
+            ApiRequest requestModel = new() { Url = $"{_server.Urls[0]}/sync-test", TimeoutSeconds = RequestTimeoutSeconds };
 
-            var result = _sut.ExecuteGet(requestModel);
+            ApiResponse result = _sut.ExecuteGet(requestModel);
 
             Assert.True(result.IsSuccess);
             Assert.Equal(ResponseCode.Success, result.StatusCode);
@@ -190,12 +190,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/rate-test").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(200).WithBody("Rate Content"));
 
-            var httpClientFactory = Substitute.For<IHttpClientFactory>();
+            IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
             httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
 
             // No timer refills the bucket between the requests, so the third request is limited however long the first
             // requests take on a cold start. The test refills the bucket itself after the replenishment period.
-            using var strictLimiter = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
+            using TokenBucketRateLimiter strictLimiter = new(new TokenBucketRateLimiterOptions
             {
                 TokenLimit = 2,
                 TokensPerPeriod = 2,
@@ -204,13 +204,13 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                 AutoReplenishment = false
             });
 
-            using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
-            var request = new ApiRequest { Url = $"{_server.Urls[0]}/rate-test", TimeoutSeconds = RequestTimeoutSeconds };
+            using RestSharpClient clientWithLimiter = new(_loggerMock, httpClientFactory, strictLimiter);
+            ApiRequest request = new() { Url = $"{_server.Urls[0]}/rate-test", TimeoutSeconds = RequestTimeoutSeconds };
 
-            var firstResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
-            var secondResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse firstResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse secondResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
-            var rateLimitedResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse rateLimitedResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             firstResult.IsSuccess.ShouldBeTrue();
             secondResult.IsSuccess.ShouldBeTrue();
@@ -219,7 +219,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
 
             await Task.Delay(450, TestContext.Current.CancellationToken);
             strictLimiter.TryReplenish().ShouldBeTrue();
-            var recoveredResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse recoveredResult = await clientWithLimiter.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             recoveredResult.IsSuccess.ShouldBeTrue();
         }
@@ -230,10 +230,10 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
             _server.Given(Request.Create().WithPath("/sync-rate-test").UsingGet())
                    .RespondWith(Response.Create().WithStatusCode(200).WithBody("Sync Content"));
 
-            var httpClientFactory = Substitute.For<IHttpClientFactory>();
+            IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
             httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
 
-            using var strictLimiter = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
+            using TokenBucketRateLimiter strictLimiter = new(new TokenBucketRateLimiterOptions
             {
                 TokenLimit = 1,
                 TokensPerPeriod = 1,
@@ -242,12 +242,12 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                 AutoReplenishment = false
             });
 
-            using var clientWithLimiter = new RestSharpClient(_loggerMock, httpClientFactory, strictLimiter);
-            var request = new ApiRequest { Url = $"{_server.Urls[0]}/sync-rate-test", TimeoutSeconds = RequestTimeoutSeconds };
+            using RestSharpClient clientWithLimiter = new(_loggerMock, httpClientFactory, strictLimiter);
+            ApiRequest request = new() { Url = $"{_server.Urls[0]}/sync-rate-test", TimeoutSeconds = RequestTimeoutSeconds };
 
-            var firstResult = clientWithLimiter.ExecuteGet(request);
+            ApiResponse firstResult = clientWithLimiter.ExecuteGet(request);
 
-            var secondResult = clientWithLimiter.ExecuteGet(request);
+            ApiResponse secondResult = clientWithLimiter.ExecuteGet(request);
 
             firstResult.IsSuccess.ShouldBeTrue();
             secondResult.IsSuccess.ShouldBeFalse();
@@ -262,22 +262,22 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
                        .WithStatusCode(200)
                        .WithBody(new string('X', 100)));
 
-            var httpClientFactory = Substitute.For<IHttpClientFactory>();
+            IHttpClientFactory httpClientFactory = Substitute.For<IHttpClientFactory>();
             httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
 
-            using var clientWithStrictSize = new RestSharpClient(
+            using RestSharpClient clientWithStrictSize = new(
                 _loggerMock,
                 httpClientFactory,
                 rateLimiter: null,
                 maxResponseSizeBytes: 50);
 
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = $"{_server.Urls[0]}/huge-payload",
                 TimeoutSeconds = RequestTimeoutSeconds
             };
 
-            var result = await clientWithStrictSize.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
+            ApiResponse result = await clientWithStrictSize.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
             result.StatusCode.ShouldBe(ResponseCode.Error);
@@ -286,20 +286,20 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
         [Fact]
         public async Task ExecuteGetAsync_WhenExceptionOccurs_ReturnsSanitizedErrorMessageWithoutLeakingExceptionDetails()
         {
-            var requestModel = new ApiRequest
+            ApiRequest requestModel = new()
             {
                 Url = "http://invalid uri with spaces:unreachable",
                 TimeoutSeconds = 1
             };
 
-            var result = await _sut.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
+            ApiResponse result = await _sut.ExecuteGetAsync(requestModel, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
             result.ErrorMessage.ShouldNotBeNull();
             result.ErrorMessage.ShouldNotContain("invalid uri with spaces");
             result.ErrorMessage.ShouldBe("An error occurred while executing the HTTP request.");
 
-            var loggedErrors = _loggerMock.Collector.GetSnapshot()
+            List<FakeLogRecord> loggedErrors = _loggerMock.Collector.GetSnapshot()
                 .Where(e => e.Level == LogLevel.Error)
                 .ToList();
             loggedErrors.ShouldNotBeEmpty();
@@ -308,7 +308,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
 
         private void VerifyLoggerWarningWasCalled()
         {
-            var matchingWarnings = _loggerMock.Collector.GetSnapshot()
+            List<FakeLogRecord> matchingWarnings = _loggerMock.Collector.GetSnapshot()
                 .Where(entry => entry.Level == LogLevel.Warning
                                 && entry.Message.Contains("api error", StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -325,18 +325,18 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
         [Fact]
         public async Task ExecuteGetAsync_WhenPollyTimeoutRejectedExceptionOccurs_ReturnsHttpTimeoutStatus()
         {
-            var customHttpClientFactory = Substitute.For<IHttpClientFactory>();
-            var throwingClient = new HttpClient(new ThrowingHttpMessageHandler(new TimeoutRejectedException("Polly timeout triggered")));
+            IHttpClientFactory customHttpClientFactory = Substitute.For<IHttpClientFactory>();
+            HttpClient throwingClient = new(new ThrowingHttpMessageHandler(new TimeoutRejectedException("Polly timeout triggered")));
             customHttpClientFactory.CreateClient(Arg.Any<string>()).Returns(throwingClient);
 
-            var sut = new RestSharpClient(_loggerMock, customHttpClientFactory);
-            var request = new ApiRequest
+            RestSharpClient sut = new(_loggerMock, customHttpClientFactory);
+            ApiRequest request = new()
             {
                 Url = "http://localhost:5000/api/test",
                 TimeoutSeconds = RequestTimeoutSeconds
             };
 
-            var result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
             result.StatusCode.ShouldBe(ResponseCode.HTTPTimeout);
@@ -346,29 +346,36 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Adapters.RestSh
         [Fact]
         public async Task ExecuteGetAsync_WhenPollyBrokenCircuitExceptionOccurs_ReturnsNoConnectionToServer()
         {
-            var customHttpClientFactory = Substitute.For<IHttpClientFactory>();
-            var throwingClient = new HttpClient(new ThrowingHttpMessageHandler(new BrokenCircuitException("Circuit is open")));
+            IHttpClientFactory customHttpClientFactory = Substitute.For<IHttpClientFactory>();
+            HttpClient throwingClient = new(new ThrowingHttpMessageHandler(new BrokenCircuitException("Circuit is open")));
             customHttpClientFactory.CreateClient(Arg.Any<string>()).Returns(throwingClient);
 
-            var sut = new RestSharpClient(_loggerMock, customHttpClientFactory);
-            var request = new ApiRequest
+            RestSharpClient sut = new(_loggerMock, customHttpClientFactory);
+            ApiRequest request = new()
             {
                 Url = "http://localhost:5000/api/test",
                 TimeoutSeconds = RequestTimeoutSeconds
             };
 
-            var result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
+            ApiResponse result = await sut.ExecuteGetAsync(request, TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeFalse();
             result.StatusCode.ShouldBe(ResponseCode.NoConnectionToServer);
             result.ErrorMessage.ShouldBe("An error occurred while executing the HTTP request.");
         }
 
-        private sealed class ThrowingHttpMessageHandler(Exception exceptionToThrow) : HttpMessageHandler
+        private sealed class ThrowingHttpMessageHandler : HttpMessageHandler
         {
+            private readonly Exception _exceptionToThrow;
+
+            public ThrowingHttpMessageHandler(Exception exceptionToThrow)
+            {
+                _exceptionToThrow = exceptionToThrow;
+            }
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                return Task.FromException<HttpResponseMessage>(exceptionToThrow);
+                return Task.FromException<HttpResponseMessage>(_exceptionToThrow);
             }
         }
     }

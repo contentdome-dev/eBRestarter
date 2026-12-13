@@ -42,9 +42,13 @@ public sealed partial class UC_StatusPill : UserControl
         set => SetValue(TextProperty, value);
     }
 
-    private static void OnSeverityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs eventArgs) =>
+    private static void OnSeverityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs eventArgs)
+    {
         ((UC_StatusPill)sender).ApplySeverity(useTransitions: true);
+    }
 
-    private void ApplySeverity(bool useTransitions) =>
+    private void ApplySeverity(bool useTransitions)
+    {
         VisualStateManager.GoToState(this, Severity.ToString(), useTransitions);
+    }
 }

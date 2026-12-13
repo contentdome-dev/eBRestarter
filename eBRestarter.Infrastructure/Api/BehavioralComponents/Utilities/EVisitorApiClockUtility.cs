@@ -1,5 +1,3 @@
-using System;
-
 namespace eBRestarter.Infrastructure.Api.BehavioralComponents.Utilities;
 
 /// <summary>
@@ -14,8 +12,7 @@ public static class EVisitorApiClockUtility
     // The Windows name of the time zone of Berlin. Should Windows not know it, the local time is the best remaining guess.
     private const string BerlinTimeZoneId = "W. Europe Standard Time";
 
-    private static readonly TimeZoneInfo ApiTimeZone =
-        TimeZoneInfo.TryFindSystemTimeZoneById(BerlinTimeZoneId, out TimeZoneInfo? berlin) ? berlin : TimeZoneInfo.Local;
+    private static readonly TimeZoneInfo ApiTimeZone = ResolveApiTimeZone();
 
     public static DateTimeOffset Now(TimeProvider timeProvider)
     {
@@ -27,8 +24,18 @@ public static class EVisitorApiClockUtility
     /// <summary>Midnight at the start of the given day in Berlin, with the offset that applies at that moment.</summary>
     public static DateTimeOffset StartOfDay(int year, int month, int day)
     {
-        var midnight = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
+        DateTime midnight = new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
 
         return new DateTimeOffset(midnight, ApiTimeZone.GetUtcOffset(midnight));
+    }
+
+    private static TimeZoneInfo ResolveApiTimeZone()
+    {
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(BerlinTimeZoneId, out TimeZoneInfo? berlin))
+        {
+            return berlin;
+        }
+
+        return TimeZoneInfo.Local;
     }
 }

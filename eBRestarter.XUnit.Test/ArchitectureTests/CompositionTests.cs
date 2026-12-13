@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 using eBRestarter.Infrastructure.Common.BehavioralComponents.Extensions.DependencyInjection;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -20,7 +20,7 @@ public sealed class CompositionTests
 {
     private static ServiceCollection CreateServices()
     {
-        var services = new ServiceCollection();
+        ServiceCollection services = new();
         services.AddLogging();
         services.AddInfrastructureServices();
         services.AddApplicationServices();
@@ -30,7 +30,7 @@ public sealed class CompositionTests
     [Fact]
     public void ApplicationAndInfrastructure_ShouldBuildWithValidation()
     {
-        using var provider = CreateServices().BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        using ServiceProvider provider = CreateServices().BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         provider.ShouldNotBeNull();
     }
@@ -38,22 +38,29 @@ public sealed class CompositionTests
     [Fact]
     public void EveryViewModelDependency_ShouldBeRegisteredOrProvidedByTheUi()
     {
-        var services = CreateServices();
-        var registered = services.Select(descriptor => descriptor.ServiceType).ToHashSet();
+        ServiceCollection services = CreateServices();
+        HashSet<Type> registered = services.Select(descriptor => descriptor.ServiceType).ToHashSet();
 
-        var viewModels = typeof(ViewModelRestartTask).Assembly.GetTypes()
+        List<Type> viewModels = typeof(ViewModelRestartTask).Assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(ObservableObject).IsAssignableFrom(type) && type.Name.StartsWith("ViewModel", StringComparison.Ordinal))
             .ToList();
 
         viewModels.ShouldNotBeEmpty();
 
-        var missing = viewModels
-            .SelectMany(viewModel => viewModel.GetConstructors().SelectMany(constructor => constructor.GetParameters())
-                .Select(parameter => (ViewModel: viewModel.Name, Parameter: parameter.ParameterType)))
-            .Where(dependency => !IsSatisfied(dependency.Parameter, registered))
-            .Select(dependency => $"{dependency.ViewModel}: {dependency.Parameter.Name}")
-            .Distinct()
-            .ToList();
+        HashSet<string> missing = [];
+        foreach (Type viewModel in viewModels)
+        {
+            foreach (ConstructorInfo constructor in viewModel.GetConstructors())
+            {
+                foreach (ParameterInfo parameter in constructor.GetParameters())
+                {
+                    if (!IsSatisfied(parameter.ParameterType, registered))
+                    {
+                        missing.Add($"{viewModel.Name}: {parameter.ParameterType.Name}");
+                    }
+                }
+            }
+        }
 
         missing.ShouldBeEmpty();
     }

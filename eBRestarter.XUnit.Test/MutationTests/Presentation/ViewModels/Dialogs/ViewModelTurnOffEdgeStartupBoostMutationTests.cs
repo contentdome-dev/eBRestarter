@@ -1,12 +1,12 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -28,14 +28,17 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
         _browserFactory.Create(BrowserType.Edge).IsInstalled.Returns(true);
     }
 
-    private ViewModelTurnOffEdgeStartupBoost Create() => new(
-        Substitute.For<IClipboardService>(),
-        _localization,
-        new ToggleEdgeStartupBoostUseCase(
-            _browserFactory,
-            Substitute.For<IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase>>(),
-            _boostSetting,
-            _systemInfo));
+    private ViewModelTurnOffEdgeStartupBoost Create()
+    {
+        return new(
+            Substitute.For<IClipboardService>(),
+            _localization,
+            new ToggleEdgeStartupBoostUseCase(
+                _browserFactory,
+                NullLogger<ToggleEdgeStartupBoostUseCase>.Instance,
+                _boostSetting,
+                _systemInfo));
+    }
 
     [Theory]
     [InlineData(true)]
@@ -44,7 +47,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     {
         _boostSetting.IsBrowserStartupBoostEnabled().Returns(isEnabled);
 
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
 
         sut.IsStartupBoostEnabled.ShouldBe(isEnabled);
         _boostSetting.DidNotReceiveWithAnyArgs().SetBrowserStartupBoost(default);
@@ -61,7 +64,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     {
         _systemInfo.IsUserAdministrator().Returns(isAdministrator);
 
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
 
         sut.IsAdministrator.ShouldBe(isAdministrator);
         sut.IsNotAdministrator.ShouldBe(expectedIsNotAdministrator);
@@ -73,7 +76,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     public void Toggle_ShouldChangeTheSettingAndConfirmIt(bool enable, string expectedMessage)
     {
         _boostSetting.IsBrowserStartupBoostEnabled().Returns(!enable);
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
 
         sut.IsStartupBoostEnabled = enable;
 
@@ -88,7 +91,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     public void Toggle_ShouldRevertTheSwitchAndShowAnError_WhenTheSettingCannotBeChanged()
     {
         _boostSetting.When(setting => setting.SetBrowserStartupBoost(true)).Throw(new UnauthorizedAccessException("no admin"));
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
 
         sut.IsStartupBoostEnabled = true;
 
@@ -104,7 +107,7 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     public void Toggle_ShouldWorkAgain_AfterAFailedChangeWasReverted()
     {
         _boostSetting.When(setting => setting.SetBrowserStartupBoost(true)).Throw(new UnauthorizedAccessException("no admin"));
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
         sut.IsStartupBoostEnabled = true;
         _boostSetting.ClearSubstitute(ClearOptions.CallActions);
 
@@ -117,9 +120,9 @@ public sealed class ViewModelTurnOffEdgeStartupBoostMutationTests
     [Fact]
     public void Toggle_ShouldCloseAnOpenInfoBarBeforeShowingTheNewResult()
     {
-        var sut = Create();
+        ViewModelTurnOffEdgeStartupBoost sut = Create();
         sut.CopyLinkCommand.Execute(null);
-        var infoBarStates = new List<bool>();
+        List<bool> infoBarStates = new();
         sut.PropertyChanged += (_, eventArgs) =>
         {
             if (eventArgs.PropertyName == nameof(ViewModelTurnOffEdgeStartupBoost.IsInfoBarOpen))

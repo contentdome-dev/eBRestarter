@@ -9,7 +9,7 @@ public sealed class ApiRequestMutationTests
     [Fact]
     public void Constructor_ShouldStartWithoutUrlAndCredentials()
     {
-        var request = new ApiRequest();
+        ApiRequest request = new();
 
         request.Url.ShouldBeEmpty();
         request.Username.ShouldBeNull();

@@ -1,20 +1,26 @@
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Settings.BehavioralComponents.Providers;
+namespace eBRestarter.Application.Settings.BehavioralComponents.Providers;
 
-public sealed class StartupConfigProvider(IInboundPortSettingsStore settingsStore) : IInboundPortStartupConfigProvider
+public sealed class StartupConfigProvider : IInboundPortStartupConfigProvider
 {
     private const int GermanLanguageIndex = 0;
     private const string DefaultEnglishCultureCode = "en-US";
     private const string DefaultGermanCultureCode = "de-DE";
     private const string DefaultThemeName = "Light";
 
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
+    private readonly IInboundPortSettingsStore _settingsStore;
+
+    public StartupConfigProvider(IInboundPortSettingsStore settingsStore)
+    {
+        _settingsStore = settingsStore;
+    }
 
     public StartupDisplayPreferences RetrieveStartupPreferences()
     {
-        var settings = _settingsStore.Current.Settings;
+        GeneralSettings settings = _settingsStore.Current.Settings;
 
         string languageCode = settings.Language == GermanLanguageIndex
             ? DefaultGermanCultureCode

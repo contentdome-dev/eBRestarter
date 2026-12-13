@@ -1,7 +1,4 @@
-﻿using System;
-using System.Threading.Tasks;
-
-namespace eBRestarter.Core.Application.ComputerRestart.Ports.Inbound;
+﻿namespace eBRestarter.Application.ComputerRestart.Ports.Inbound;
 
 public interface IInboundPortComputerRestartService
 {

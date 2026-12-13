@@ -1,7 +1,7 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Inbound;
+namespace eBRestarter.Application.Browsers.Ports.Inbound;
 
 /// <summary>
 /// The TabRestarter companion extension: deployment, configuration and its folder.

@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Common;
 
@@ -11,7 +11,7 @@ public sealed class ValidationResultMutationTests
     {
         string[] messages = ["Username missing.", "Runtime too short."];
 
-        var result = ValidationResult.Fail(messages);
+        ValidationResult result = ValidationResult.Fail(messages);
 
         result.IsValid.ShouldBeFalse();
         result.Errors.Select(error => error.ErrorMessage).ToArray().ShouldBe(messages);
@@ -20,7 +20,7 @@ public sealed class ValidationResultMutationTests
     [Fact]
     public void Fail_ShouldBeInvalidWithTheMessage_WhenGivenOneMessage()
     {
-        var result = ValidationResult.Fail("Username missing.");
+        ValidationResult result = ValidationResult.Fail("Username missing.");
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Username missing.");
@@ -29,7 +29,7 @@ public sealed class ValidationResultMutationTests
     [Fact]
     public void Success_ShouldBeValidWithoutErrors()
     {
-        var result = ValidationResult.Success();
+        ValidationResult result = ValidationResult.Success();
 
         result.IsValid.ShouldBeTrue();
         result.Errors.ShouldBeEmpty();

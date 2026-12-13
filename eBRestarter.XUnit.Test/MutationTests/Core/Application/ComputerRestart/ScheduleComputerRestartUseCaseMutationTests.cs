@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
-using eBRestarter.Core.Application.ComputerRestart.UseCases;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.ComputerRestart.UseCases;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.ComputerRestart;
@@ -15,7 +15,7 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
 
     private (ScheduleComputerRestartUseCase UseCase, InMemoryAppConfigRepository Repository) Create(int intervalDays = 1, int restartHour = 4)
     {
-        var (store, repository) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository? repository) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
             Computer = new ComputerRestartSettings
             {
@@ -31,9 +31,9 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
     [Fact]
     public void UpdateSchedule_ShouldKeepTheScheduledDate_WhenNothingChanged()
     {
-        var (sut, repository) = Create(intervalDays: 1, restartHour: 4);
+        (ScheduleComputerRestartUseCase? sut, InMemoryAppConfigRepository? repository) = Create(intervalDays: 1, restartHour: 4);
 
-        var settings = sut.UpdateSchedule(1, 4);
+        ComputerRestartSettings settings = sut.UpdateSchedule(1, 4);
 
         settings.NextRestartDate.ShouldBe(ScheduledRestart);
         repository.SaveCount.ShouldBe(0);
@@ -45,9 +45,9 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
     [InlineData(2, 22, 2027, 1, 17, 22)]
     public void UpdateSchedule_ShouldScheduleANewRestart_WhenIntervalOrHourChanged(int intervalDays, int restartHour, int year, int month, int day, int hour)
     {
-        var (sut, repository) = Create(intervalDays: 1, restartHour: 4);
+        (ScheduleComputerRestartUseCase? sut, InMemoryAppConfigRepository? repository) = Create(intervalDays: 1, restartHour: 4);
 
-        var settings = sut.UpdateSchedule(intervalDays, restartHour);
+        ComputerRestartSettings settings = sut.UpdateSchedule(intervalDays, restartHour);
 
         settings.ComputerRestartIntervalDays.ShouldBe(intervalDays);
         settings.RestartClockTime.ShouldBe(restartHour);
@@ -63,9 +63,9 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
     [InlineData(30, 23)]
     public void UpdateSchedule_ShouldKeepTheHourBetweenOneAndTwentyThree(int requestedHour, int expectedHour)
     {
-        var (sut, _) = Create(intervalDays: 1, restartHour: 12);
+        (ScheduleComputerRestartUseCase? sut, InMemoryAppConfigRepository _) = Create(intervalDays: 1, restartHour: 12);
 
-        var settings = sut.UpdateSchedule(2, requestedHour);
+        ComputerRestartSettings settings = sut.UpdateSchedule(2, requestedHour);
 
         settings.RestartClockTime.ShouldBe(expectedHour);
         settings.NextRestartDate.ShouldBe(new DateTime(2027, 1, 17, expectedHour, 0, 0));
@@ -74,7 +74,7 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
     [Fact]
     public void UpdateSchedule_ShouldKeepTheScheduledDate_WhenTheClampedHourIsUnchanged()
     {
-        var (sut, repository) = Create(intervalDays: 1, restartHour: 23);
+        (ScheduleComputerRestartUseCase? sut, InMemoryAppConfigRepository? repository) = Create(intervalDays: 1, restartHour: 23);
 
         sut.UpdateSchedule(1, 25).NextRestartDate.ShouldBe(ScheduledRestart);
         repository.SaveCount.ShouldBe(0);
@@ -83,9 +83,9 @@ public sealed class ScheduleComputerRestartUseCaseMutationTests
     [Fact]
     public void UpdateSchedule_ShouldRemoveTheRestart_WhenTheIntervalIsSetToZero()
     {
-        var (sut, repository) = Create(intervalDays: 1, restartHour: 4);
+        (ScheduleComputerRestartUseCase? sut, InMemoryAppConfigRepository? repository) = Create(intervalDays: 1, restartHour: 4);
 
-        var settings = sut.UpdateSchedule(0, 4);
+        ComputerRestartSettings settings = sut.UpdateSchedule(0, 4);
 
         settings.IsEnabled.ShouldBeFalse();
         settings.NextRestartDate.ShouldBeNull();

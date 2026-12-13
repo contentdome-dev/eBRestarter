@@ -1,11 +1,11 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.BehavioralComponents.Services;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Browsers;
@@ -28,7 +28,7 @@ public sealed class TabRestarterExtensionServiceMutationTests
     public TabRestarterExtensionServiceMutationTests()
     {
         _pathProvider.RetrieveExtensionFolderPath().Returns(ExtensionFolder);
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Username = "TestUser" });
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Username = "TestUser" });
 
         _sut = new TabRestarterExtensionService(_deployment, _pathProvider, _configRepository, _fileSystem, _processControl, store);
     }
@@ -36,9 +36,9 @@ public sealed class TabRestarterExtensionServiceMutationTests
     [Fact]
     public void SaveSettings_ShouldStoreTheSurfbarOfTheConfiguredUser()
     {
-        var expected = new TabRestarterSettings(TabRestarterLanguage.English, "https://www.ebesucher.de/surfbar/TestUser", TimeSpan.FromMinutes(2));
+        TabRestarterSettings expected = new(TabRestarterLanguage.English, "https://www.ebesucher.de/surfbar/TestUser", TimeSpan.FromMinutes(2));
 
-        var settings = _sut.SaveSettings(TabRestarterLanguage.English, TimeSpan.FromMinutes(2));
+        TabRestarterSettings settings = _sut.SaveSettings(TabRestarterLanguage.English, TimeSpan.FromMinutes(2));
 
         settings.ShouldBe(expected);
         _configRepository.Received(1).Save(expected);
@@ -66,7 +66,7 @@ public sealed class TabRestarterExtensionServiceMutationTests
     [MemberData(nameof(WaitTimesOutsideTheLimits))]
     public void SaveSettings_ShouldThrowArgumentOutOfRangeException_WithoutWriting_WhenTheWaitTimeIsOutsideTheLimits(TimeSpan waitTime)
     {
-        var exception = Should.Throw<ArgumentOutOfRangeException>(() => _sut.SaveSettings(TabRestarterLanguage.German, waitTime));
+        ArgumentOutOfRangeException exception = Should.Throw<ArgumentOutOfRangeException>(() => _sut.SaveSettings(TabRestarterLanguage.German, waitTime));
 
         exception.ParamName.ShouldBe("waitTime");
         _configRepository.DidNotReceiveWithAnyArgs().Save(default!);
@@ -100,7 +100,7 @@ public sealed class TabRestarterExtensionServiceMutationTests
     [Fact]
     public void EnsureDeployedAndLoadSettings_ShouldUseTheExtensionPorts()
     {
-        var stored = new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/TestUser", TimeSpan.FromSeconds(90));
+        TabRestarterSettings stored = new(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/TestUser", TimeSpan.FromSeconds(90));
         _configRepository.Load().Returns(stored);
 
         _sut.EnsureDeployed();

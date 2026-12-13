@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 public sealed record AutoLogonPreconditions(
     string CurrentUser,

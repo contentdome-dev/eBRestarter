@@ -32,5 +32,8 @@ public sealed partial class UC_IPInformation : UserControl
 
     public ViewModelGeneralOverview ViewModelGeneralOverview { get; }
 
-    private void DetailsButton_Click(object sender, RoutedEventArgs eventArgs) => AreDetailsVisible = !AreDetailsVisible;
+    private void DetailsButton_Click(object sender, RoutedEventArgs eventArgs)
+    {
+        AreDetailsVisible = !AreDetailsVisible;
+    }
 }

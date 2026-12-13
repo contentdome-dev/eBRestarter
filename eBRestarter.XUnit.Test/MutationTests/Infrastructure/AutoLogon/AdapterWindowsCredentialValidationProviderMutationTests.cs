@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
 using eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.AutoLogon;

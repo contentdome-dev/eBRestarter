@@ -1,28 +1,15 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed class AdapterVivaldiBrowserWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger<AdapterVivaldiBrowserWrapper> logger)
-    : AdapterChromiumBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public sealed class AdapterVivaldiBrowserWrapper
+    : AdapterChromiumBrowserBaseWrapper
 {
-
     private const string DefaultBrowserRegistryName = "Vivaldi";
     private const string DefaultDisplayName = "Vivaldi";
     private const string DefaultExeFileName = "vivaldi.exe";
@@ -36,6 +23,23 @@ public sealed class AdapterVivaldiBrowserWrapper(
     private const string MachineUninstallRegistryKeyPattern = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
     private const string Wow64UninstallRegistryKeyPattern = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{0}";
 
+    public AdapterVivaldiBrowserWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger<AdapterVivaldiBrowserWrapper> logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
+
 
 
     protected override string BrowserRegistryName => DefaultBrowserRegistryName;
@@ -44,12 +48,20 @@ public sealed class AdapterVivaldiBrowserWrapper(
     {
         get
         {
-            var uninstallPath = string.Format(CultureInfo.InvariantCulture, MachineUninstallRegistryKeyPattern, UninstallSubKey);
-            var uninstallPathWow = string.Format(CultureInfo.InvariantCulture, Wow64UninstallRegistryKeyPattern, UninstallSubKey);
+            string uninstallPath = string.Format(CultureInfo.InvariantCulture, MachineUninstallRegistryKeyPattern, UninstallSubKey);
+            string uninstallPathWow = string.Format(CultureInfo.InvariantCulture, Wow64UninstallRegistryKeyPattern, UninstallSubKey);
 
-            var versionObj = _settingsPort.GetUserValue(uninstallPath, DisplayVersionValueName)
-                ?? _settingsPort.GetSystemValue(uninstallPath, DisplayVersionValueName)
-                ?? _settingsPort.GetSystemValue(uninstallPathWow, DisplayVersionValueName);
+            object? versionObj = _settingsPort.GetUserValue(uninstallPath, DisplayVersionValueName);
+
+            if (versionObj is null)
+            {
+                versionObj = _settingsPort.GetSystemValue(uninstallPath, DisplayVersionValueName);
+            }
+
+            if (versionObj is null)
+            {
+                versionObj = _settingsPort.GetSystemValue(uninstallPathWow, DisplayVersionValueName);
+            }
 
             if (versionObj?.ToString() is { Length: > 0 } versionString)
             {

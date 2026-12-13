@@ -1,14 +1,16 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
 using System;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
 {
@@ -18,7 +20,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         private readonly IOutboundPortBrowserConfigRepository _mockStartupService;
         private readonly IOutboundPortBrowserFactory _mockBrowserFactory;
         private readonly IOutboundPortBrowser _mockEdgeBrowser;
-        private readonly IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase> _mockLogger;
+        private readonly FakeLogger<ToggleEdgeStartupBoostUseCase> _mockLogger;
         private readonly ToggleEdgeStartupBoostUseCase _sut;
 
         public ToggleEdgeStartupBoostUseCaseTests()
@@ -26,7 +28,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
             _mockStartupService = Substitute.For<IOutboundPortBrowserConfigRepository>();
             _mockBrowserFactory = Substitute.For<IOutboundPortBrowserFactory>();
             _mockEdgeBrowser = Substitute.For<IOutboundPortBrowser>();
-            _mockLogger = Substitute.For<IOutboundPortApplicationLogger<ToggleEdgeStartupBoostUseCase>>();
+            _mockLogger = new FakeLogger<ToggleEdgeStartupBoostUseCase>();
 
             _mockBrowserFactory
                 .Create(BrowserType.Edge)
@@ -46,7 +48,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         {
             _mockStartupService.IsBrowserStartupBoostEnabled().Returns(expectedState);
 
-            var result = _sut.IsEnabled();
+            bool result = _sut.IsEnabled();
 
             result.ShouldBe(expectedState);
             _mockStartupService.Received(1).IsBrowserStartupBoostEnabled();
@@ -59,7 +61,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         {
             _mockEdgeBrowser.IsInstalled.Returns(isInstalled);
 
-            var result = _sut.IsEdgeInstalled();
+            bool result = _sut.IsEdgeInstalled();
 
             result.ShouldBe(isInstalled);
 
@@ -71,7 +73,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
         [InlineData(false)]
         public void Toggle_ShouldCallStartupService_AndReturnSuccess(bool targetState)
         {
-            var result = _sut.Toggle(targetState);
+            ToggleEdgeStartupBoostResponse result = _sut.Toggle(targetState);
 
             _mockStartupService.Received(1).SetBrowserStartupBoost(targetState);
 
@@ -86,18 +88,17 @@ namespace eBRestarter.XUnit.Test.UnitTests.Core.Application.UseCases
                 .When(s => s.SetBrowserStartupBoost(Arg.Any<bool>()))
                 .Do(_ => throw new UnauthorizedAccessException("Zugriff auf Registry verweigert."));
 
-            var result = _sut.Toggle(true);
+            ToggleEdgeStartupBoostResponse result = _sut.Toggle(true);
 
             result.Success.ShouldBeFalse();
 
             result.NewState.ShouldBeFalse();
 
 
-            _mockLogger.Received(1).LogError(
-                LogEventIds.OperatingSystem.EdgeStartupBoostChanged,
-                Arg.Any<UnauthorizedAccessException>(),
-                Arg.Any<string>(),
-                Arg.Any<object[]>());
+            FakeLogRecord entry = _mockLogger.Collector.GetSnapshot().ShouldHaveSingleItem();
+            entry.Level.ShouldBe(LogLevel.Error);
+            entry.Id.Id.ShouldBe(LogEventIds.OperatingSystem.EdgeStartupBoostChanged);
+            entry.Exception.ShouldBeOfType<UnauthorizedAccessException>();
         }
     }
 }

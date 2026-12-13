@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.Platform.Ports.Outbound;
+﻿namespace eBRestarter.Application.Platform.Ports.Outbound;
 
 public interface IOutboundPortApplicationLifetime
 {

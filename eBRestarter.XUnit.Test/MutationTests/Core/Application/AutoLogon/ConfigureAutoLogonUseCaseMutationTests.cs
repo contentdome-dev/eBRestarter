@@ -1,12 +1,13 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.AutoLogon;
 
@@ -36,7 +37,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
         _sut = new ConfigureAutoLogonUseCase(
             _autoLogon,
             _credentialValidation,
-            Substitute.For<IOutboundPortApplicationLogger<ConfigureAutoLogonUseCase>>(),
+            NullLogger<ConfigureAutoLogonUseCase>.Instance,
             _systemInfo,
             _validator);
     }
@@ -53,7 +54,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     [Fact]
     public void Execute_ShouldNotCheckTheCredentials_WhenTheUsernameIsMissing()
     {
-        var outcome = _sut.Execute(Activation(username: " "));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(username: " "));
 
         (outcome is AutoLogonValidationError { Message: "Credentials missing." }).ShouldBeTrue();
         _credentialValidation.DidNotReceiveWithAnyArgs().ValidateCredentials(default!, default!, default!);
@@ -63,7 +64,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     [Fact]
     public void Execute_ShouldUseAnEmptyDomain_WhenNoDomainIsGiven()
     {
-        var outcome = _sut.Execute(Activation(domain: null));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(domain: null));
 
         (outcome is AutoLogonActivated).ShouldBeTrue();
         _credentialValidation.Received(1).ValidateCredentials(Username, string.Empty, Password);
@@ -76,7 +77,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
         _passwordlessEnabled = true;
         AllowSwitchingWindowsHello();
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: true));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: true));
 
         (outcome is AutoLogonActivated).ShouldBeTrue();
         Received.InOrder(() =>
@@ -92,7 +93,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     {
         _passwordlessEnabled = true;
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: true));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: true));
 
         (outcome is AutoLogonWindowsHelloBlockActive).ShouldBeTrue();
         Received.InOrder(() =>
@@ -110,7 +111,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
         AllowSwitchingWindowsHello();
         _autoLogon.When(port => port.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new UnauthorizedAccessException("Access denied."));
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: true));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: true));
 
         (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
         Received.InOrder(() =>
@@ -128,7 +129,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
         _autoLogon.When(port => port.SetPasswordlessAuth(true)).Throw(new UnauthorizedAccessException("Access denied."));
         _autoLogon.When(port => port.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new InvalidOperationException("Failed to enable AutoLogon."));
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: true));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: true));
 
         (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
         _autoLogon.Received(1).SetPasswordlessAuth(true);
@@ -139,7 +140,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     {
         _autoLogon.When(port => port.EnableAutoLogon(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())).Throw(new UnauthorizedAccessException("Access denied."));
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: false));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: false));
 
         (outcome is AutoLogonUnexpectedError).ShouldBeTrue();
         _autoLogon.DidNotReceiveWithAnyArgs().SetPasswordlessAuth(default);
@@ -150,7 +151,7 @@ public sealed class ConfigureAutoLogonUseCaseMutationTests
     {
         _autoLogon.IsPasswordlessAuthEnabled().Returns(false, true);
 
-        var outcome = _sut.Execute(Activation(disablePasswordless: false));
+        ConfigureAutoLogonResult outcome = _sut.Execute(Activation(disablePasswordless: false));
 
         (outcome is AutoLogonWindowsHelloBlockActive).ShouldBeTrue();
         _autoLogon.DidNotReceiveWithAnyArgs().SetPasswordlessAuth(default);

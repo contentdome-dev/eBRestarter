@@ -2,9 +2,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 
@@ -21,7 +22,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProviderMutationTests
 
     public AdapterWindowsBrowserDiscoveryProviderMutationTests()
     {
-        var browser = Substitute.For<IOutboundPortBrowser>();
+        IOutboundPortBrowser browser = Substitute.For<IOutboundPortBrowser>();
         browser.IsInstalled.Returns(true);
         browser.BrowserVersion.Returns("1.0");
         _browserFactory.Create(Arg.Any<BrowserType>()).Returns(browser);
@@ -30,7 +31,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProviderMutationTests
     [Fact]
     public async Task FindInstalledBrowsersAsync_ShouldDiscoverAgain_WhenTheCacheIsExactlyThirtySecondsOld()
     {
-        using var sut = CreateSut();
+        using AdapterWindowsBrowserDiscoveryProvider sut = CreateSut();
         await sut.FindInstalledBrowsersAsync();
 
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
@@ -43,7 +44,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProviderMutationTests
     [Fact]
     public async Task FindInstalledBrowsersAsync_ShouldUseTheCache_ShortlyBeforeItExpires()
     {
-        using var sut = CreateSut();
+        using AdapterWindowsBrowserDiscoveryProvider sut = CreateSut();
         await sut.FindInstalledBrowsersAsync();
 
         _timeProvider.Advance(TimeSpan.FromSeconds(30) - TimeSpan.FromTicks(1));
@@ -56,23 +57,23 @@ public sealed class AdapterWindowsBrowserDiscoveryProviderMutationTests
     [Fact]
     public async Task FindInstalledBrowsersAsync_ShouldLetAWaitingCallerUseTheResultOfTheRunningDiscovery()
     {
-        using var discoveryStarted = new SemaphoreSlim(0);
-        using var releaseDiscovery = new SemaphoreSlim(0);
-        var browser = Substitute.For<IOutboundPortBrowser>();
+        using SemaphoreSlim discoveryStarted = new(0);
+        using SemaphoreSlim releaseDiscovery = new(0);
+        IOutboundPortBrowser browser = Substitute.For<IOutboundPortBrowser>();
         _browserFactory.Create(Arg.Any<BrowserType>()).Returns(_ =>
         {
             discoveryStarted.Release();
             releaseDiscovery.Wait(SignalTimeout).ShouldBeTrue();
             return browser;
         });
-        using var sut = CreateSut();
+        using AdapterWindowsBrowserDiscoveryProvider sut = CreateSut();
 
-        var first = Task.Run(sut.FindInstalledBrowsersAsync, TestContext.Current.CancellationToken);
+        Task<IEnumerable<BrowserInfo>> first = Task.Run(sut.FindInstalledBrowsersAsync, TestContext.Current.CancellationToken);
         (await discoveryStarted.WaitAsync(SignalTimeout, TestContext.Current.CancellationToken)).ShouldBeTrue();
-        var second = sut.FindInstalledBrowsersAsync();
+        Task<IEnumerable<BrowserInfo>> second = sut.FindInstalledBrowsersAsync();
         second.IsCompleted.ShouldBeFalse();
         releaseDiscovery.Release(Enum.GetValues<BrowserType>().Length);
-        var results = await Task.WhenAll(first, second).WaitAsync(SignalTimeout, TestContext.Current.CancellationToken);
+        IEnumerable<BrowserInfo>[] results = await Task.WhenAll(first, second).WaitAsync(SignalTimeout, TestContext.Current.CancellationToken);
 
         results[1].ShouldBeSameAs(results[0]);
         sut.CacheMisses.ShouldBe(1);
@@ -83,7 +84,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProviderMutationTests
     [Fact]
     public async Task FindInstalledBrowsersAsync_ShouldThrowObjectDisposedException_AfterDispose()
     {
-        var sut = CreateSut();
+        AdapterWindowsBrowserDiscoveryProvider sut = CreateSut();
 
         sut.Dispose();
 

@@ -1,4 +1,3 @@
-#pragma warning disable S1075 // URIs should not be hardcoded
 namespace eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 public static class WebLinks

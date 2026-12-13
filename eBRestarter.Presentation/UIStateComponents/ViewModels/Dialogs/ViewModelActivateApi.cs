@@ -1,15 +1,16 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Api.ObjectArchetypes.Enums;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
 /// <summary>
-/// Dialog for entering (or importing) and verifying the eBesucher API credentials.
+/// Dialog for entering and verifying the eBesucher API credentials.
 /// </summary>
 public sealed partial class ViewModelActivateApi : ObservableObject
 {
@@ -17,9 +18,6 @@ public sealed partial class ViewModelActivateApi : ObservableObject
     private const string HexColorSuccess = "#7ED422";
     private const string KeyChecking = "ActivateApi_Checking";
     private const string KeyConnectionFailed = "ActivateApi_ConnectionFailed";
-    private const string KeyFileNotFound = "ActivateApi_FileNotFound";
-    private const string KeyImportError = "ActivateApi_ImportError";
-    private const string KeyImportSuccess = "ActivateApi_ImportSuccess";
     private const string KeyInvalidCredentials = "ActivateApi_InvalidCredentials";
     private const string KeySaveError = "ActivateApi_SaveError";
     private const string KeySuccess = "ActivateApi_Success";
@@ -38,7 +36,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
         _localization = localization;
         _logger = logger;
 
-        var credentials = _accountService.Credentials;
+        ApiCredentials? credentials = _accountService.Credentials;
         Username = credentials?.Username ?? string.Empty;
         ApiKey = credentials?.ApiKey ?? string.Empty;
     }
@@ -61,35 +59,6 @@ public sealed partial class ViewModelActivateApi : ObservableObject
 
     private bool CanSubmit => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(ApiKey) && !IsBusy;
 
-    /// <summary>Imports the credentials file of eBRestarter 1.x.</summary>
-    public void ImportLegacyFile(string filePath)
-    {
-        if (string.IsNullOrWhiteSpace(filePath))
-        {
-            ShowStatus(KeyFileNotFound, HexColorError);
-            return;
-        }
-
-        try
-        {
-            var credentials = _accountService.ReadLegacyCredentialsFile(filePath);
-            Username = credentials.Username;
-            ApiKey = credentials.ApiKey;
-            ShowStatus(KeyImportSuccess, HexColorSuccess);
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            ShowStatus(KeyFileNotFound, HexColorError);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(LogEventIds.Configuration.CredentialStoreLegacyImportFailed, exception, "Importing credentials from the legacy file failed.");
-            Username = string.Empty;
-            ApiKey = string.Empty;
-            ShowStatus(KeyImportError, HexColorError);
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task SubmitAsync()
     {
@@ -98,7 +67,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
 
         try
         {
-            var check = await _accountService.ActivateAsync(Username, ApiKey);
+            ApiCredentialsCheck check = await _accountService.ActivateAsync(Username, ApiKey);
 
             switch (check)
             {
@@ -115,7 +84,7 @@ public sealed partial class ViewModelActivateApi : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            _logger.LogError(LogEventIds.Configuration.ApiKeyEncryptionFailed, exception, "Saving the API credentials failed; the configuration was not written.");
+            LogApiCredentialsSaveFailed(exception);
             ShowStatus(KeySaveError, HexColorError);
         }
         finally
@@ -129,4 +98,10 @@ public sealed partial class ViewModelActivateApi : ObservableObject
         StatusMessage = _localization.RetrieveString(messageKey);
         StatusColor = color;
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Configuration.ApiKeyEncryptionFailed,
+        Level = LogLevel.Error,
+        Message = "Saving the API credentials failed; the configuration was not written.")]
+    private partial void LogApiCredentialsSaveFailed(Exception exception);
 }

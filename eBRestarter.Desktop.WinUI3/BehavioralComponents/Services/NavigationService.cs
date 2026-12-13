@@ -27,7 +27,7 @@ public sealed class NavigationService : INavigationHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (_frame is null || !_routes.TryResolveTarget(key, _frame.Content?.GetType(), out var pageType))
+        if (_frame is null || !_routes.TryResolveTarget(key, _frame.Content?.GetType(), out Type? pageType))
         {
             return false;
         }
@@ -35,7 +35,10 @@ public sealed class NavigationService : INavigationHost
         return _frame.Navigate(pageType, parameter!, transitionInfo!);
     }
 
-    public void RegisterRoute(string key, Type pageType) => _routes.RegisterRoute(key, pageType);
+    public void RegisterRoute(string key, Type pageType)
+    {
+        _routes.RegisterRoute(key, pageType);
+    }
 
     public string? FindRouteKey(Type pageType) => _routes.FindKey(pageType);
 }

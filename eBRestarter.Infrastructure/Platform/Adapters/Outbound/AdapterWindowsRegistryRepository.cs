@@ -1,10 +1,10 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
@@ -26,7 +26,7 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
         ArgumentNullException.ThrowIfNull(name);
 
-        using var key = Registry.CurrentUser.OpenSubKey(subKey, true);
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey, true);
         key?.DeleteValue(name, throwOnMissingValue: false);
     }
 
@@ -35,8 +35,8 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
         ArgumentNullException.ThrowIfNull(valueName);
 
-        using var machine = OpenLocalMachine();
-        using var key = machine.OpenSubKey(subKey, false);
+        using RegistryKey machine = OpenLocalMachine();
+        using RegistryKey? key = machine.OpenSubKey(subKey, false);
         return key?.GetValue(valueName);
     }
 
@@ -49,7 +49,7 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
         ArgumentNullException.ThrowIfNull(valueName);
 
-        using var key = Registry.CurrentUser.OpenSubKey(subKey, false);
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey, false);
         return key?.GetValue(valueName);
     }
 
@@ -57,7 +57,7 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subKey);
 
-        using var key = Registry.CurrentUser.OpenSubKey(subKey);
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(subKey);
         if (key is null)
         {
             return [];
@@ -83,9 +83,13 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
 
         try
         {
-            using var machine = OpenLocalMachine();
-            using var key = machine.CreateSubKey(subKey)
-                ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSystemSubKeyCompositeFormat, subKey));
+            using RegistryKey machine = OpenLocalMachine();
+            using RegistryKey? key = machine.CreateSubKey(subKey);
+            
+            if (key is null)
+            {
+                throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSystemSubKeyCompositeFormat, subKey));
+            }
 
             key.SetValue(name, value);
         }
@@ -101,8 +105,11 @@ public sealed class AdapterWindowsRegistryRepository : IOutboundPortSystemConfig
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
 
-        using var key = Registry.CurrentUser.CreateSubKey(subKey)
-            ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSubKeyCompositeFormat, subKey));
+        using RegistryKey? key = Registry.CurrentUser.CreateSubKey(subKey);
+        if (key is null)
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, FailedToCreateOrOpenSubKeyCompositeFormat, subKey));
+        }
 
         key.SetValue(name, value);
     }

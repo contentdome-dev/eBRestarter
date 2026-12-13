@@ -9,15 +9,15 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -108,7 +108,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         _isApiConfigured = _accountService.Credentials is not null;
         _apiCredentials = CredentialsOf(_settingsStore.Current.Settings);
 
-        var now = Now;
+        DateTime now = Now;
         _lastRefreshDate = now.Date;
         _nextRefreshDue = NextRefreshAfter(now);
         CurrentDay = _localization.RetrieveString(KeyGeneralToday);
@@ -165,7 +165,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
                 return _localization.RetrieveString(KeyApiIsNotEnabled);
             }
 
-            var now = Now;
+            DateTime now = Now;
             string title = SelectedPivotIndex switch
             {
                 0 => string.Format(CultureInfo.CurrentCulture, _localization.RetrieveString(KeyChartTitleHourly), now.ToString(DateFormatShortDate, CultureInfo.CurrentCulture)),
@@ -231,20 +231,20 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     /// </summary>
     public void ApplyChartPalette(ChartPalette palette)
     {
-        foreach (var series in Series.OfType<ColumnSeries<ObservableValue>>())
+        foreach (ColumnSeries<ObservableValue> series in Series.OfType<ColumnSeries<ObservableValue>>())
         {
             series.Fill = new SolidColorPaint(new SKColor(palette.SeriesColor));
         }
 
-        foreach (var axis in YAxes.OfType<Axis>())
+        foreach (Axis axis in YAxes.OfType<Axis>())
         {
             axis.SeparatorsPaint = new SolidColorPaint(new SKColor(palette.SeparatorColor)) { StrokeThickness = 1 };
+            ApplyAxisLabelColor(axis, palette.LabelColor);
         }
 
-        foreach (var axis in YAxes.Concat(_xAxesByPivotIndex.SelectMany(axes => axes)).OfType<Axis>())
+        foreach (Axis axis in GetAllXAxes())
         {
-            axis.LabelsPaint = new SolidColorPaint(new SKColor(palette.LabelColor));
-            axis.NamePaint = new SolidColorPaint(new SKColor(palette.LabelColor));
+            ApplyAxisLabelColor(axis, palette.LabelColor);
         }
     }
 
@@ -254,7 +254,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     /// </summary>
     public void FitXAxisLabels(double chartWidth)
     {
-        foreach (var axis in _xAxesByPivotIndex.SelectMany(axes => axes).OfType<Axis>())
+        foreach (Axis axis in GetAllXAxes())
         {
             int columnCount = axis.Labels?.Count ?? InitialHourlyChartSlotCount;
             int longestLabel = axis.Labels?.Max(label => label.Length) ?? HourLabelLength;
@@ -262,12 +262,22 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             double fittingTextSize = (columnWidth - XAxisLabelGap) / (longestLabel * XAxisCharacterWidth);
 
             axis.ForceStepToMin = fittingTextSize >= XAxisMinimumTextSize;
-            axis.TextSize = axis.ForceStepToMin ? Math.Min(fittingTextSize, AxisTextSize) : AxisTextSize;
+            if (axis.ForceStepToMin)
+            {
+                axis.TextSize = Math.Min(fittingTextSize, AxisTextSize);
+            }
+            else
+            {
+                axis.TextSize = AxisTextSize;
+            }
         }
     }
 
     [RelayCommand]
-    private void GoToAPILogin() => _navigationService.NavigateTo(RouteNameOptions, parameter: 1);
+    private void GoToAPILogin()
+    {
+        _navigationService.NavigateTo(RouteNameOptions, parameter: 1);
+    }
 
     private void OnSettingsChanged(object? sender, AppConfig config)
     {
@@ -280,8 +290,8 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void ApplyCredentialChange()
     {
-        var settings = _settingsStore.Current.Settings;
-        var credentials = CredentialsOf(settings);
+        GeneralSettings settings = _settingsStore.Current.Settings;
+        (string Username, string ApiKey) credentials = CredentialsOf(settings);
 
         // Also another account with valid credentials counts as a change: its points have to be loaded.
         if (_disposed || credentials == _apiCredentials)
@@ -319,15 +329,15 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     // The timer reloads at minute 5 of every hour.
     private static DateTime NextRefreshAfter(DateTime now)
     {
-        var refresh = now.Date.AddHours(now.Hour).AddMinutes(EarningsRefreshTriggerMinute);
+        DateTime refresh = now.Date.AddHours(now.Hour).AddMinutes(EarningsRefreshTriggerMinute);
 
         return refresh > now ? refresh : refresh.AddHours(1);
     }
 
     private double[] GenerateFakeEarningsData()
     {
-        var rnd = new Random(SelectedPivotIndex);
-        var now = Now;
+        Random rnd = new(SelectedPivotIndex);
+        DateTime now = Now;
         int count = SelectedPivotIndex switch
         {
             0 => 24,
@@ -336,7 +346,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             _ => 0
         };
 
-        var earningsValuesForPivot = new double[count];
+        double[] earningsValuesForPivot = new double[count];
         for (int i = 0; i < count; i++)
         {
             earningsValuesForPivot[i] = SelectedPivotIndex switch
@@ -364,16 +374,22 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private ICartesianAxis[][] BuildXAxesForAllPivots()
     {
-        var dayOfMonthLabels = new string[DaysPerMonthLabelCount];
+        string[] dayOfMonthLabels = new string[DaysPerMonthLabelCount];
         for (int day = 1; day <= DaysPerMonthLabelCount; day++)
         {
             dayOfMonthLabels[day - 1] = day.ToString(CultureInfo.InvariantCulture);
         }
 
         string monthsString = _localization.RetrieveString(KeyChartMonthsShort);
-        string[] monthLabels = !string.IsNullOrEmpty(monthsString)
-            ? monthsString.Split(',')
-            : CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedMonthNames[..12];
+        string[] monthLabels;
+        if (string.IsNullOrEmpty(monthsString))
+        {
+            monthLabels = CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedMonthNames[..12];
+        }
+        else
+        {
+            monthLabels = monthsString.Split(',');
+        }
 
         return
         [
@@ -387,17 +403,20 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
     /// The forced step labels every column; on its own, the chart leaves out labels even if they fit
     /// (see <see cref="FitXAxisLabels"/>).
     /// </summary>
-    private Axis CreateXAxis(string nameKey, string[]? labels = null) => new()
+    private Axis CreateXAxis(string nameKey, string[]? labels = null)
     {
-        ForceStepToMin = true,
-        Labels = labels,
-        LabelsRotation = 0,
-        MinStep = XAxisStep,
-        Name = _localization.RetrieveString(nameKey),
-        NameTextSize = AxisTextSize,
-        ShowSeparatorLines = false,
-        TextSize = AxisTextSize
-    };
+        return new()
+        {
+            ForceStepToMin = true,
+            Labels = labels,
+            LabelsRotation = 0,
+            MinStep = XAxisStep,
+            Name = _localization.RetrieveString(nameKey),
+            NameTextSize = AxisTextSize,
+            ShowSeparatorLines = false,
+            TextSize = AxisTextSize
+        };
+    }
 
     [ExceptionBoundary(ExceptionBoundaryKind.ThreadRoot, Justification = "UI background task and timer tick boundary for refreshing overview earnings and IP statistics.")]
     private async Task LoadDataAsync()
@@ -458,14 +477,27 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             UpdateChartData();
         }
 
-        var now = Now;
+        DateTime now = Now;
         CurrentMonth = now.ToString(DateFormatMonthFull, CultureInfo.CurrentCulture);
         CurrentYear = now.ToString(DateFormatYearFull, CultureInfo.CurrentCulture);
 
-        var nextRefreshTimeFormat = _localization.RetrieveString(retrievalFailed ? KeyEarningsLoadFailed : KeyGeneralNextRefresh);
-        ClockNextEarningsRefresh = _isApiConfigured
-            ? string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, NextRefreshAfter(now).ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture))
-            : string.Empty;
+        string nextRefreshKey = KeyGeneralNextRefresh;
+        if (retrievalFailed)
+        {
+            nextRefreshKey = KeyEarningsLoadFailed;
+        }
+
+        string nextRefreshTimeFormat = _localization.RetrieveString(nextRefreshKey);
+
+        if (_isApiConfigured)
+        {
+            string nextRefreshTime = NextRefreshAfter(now).ToString(DateFormatTimeHourMinute, CultureInfo.CurrentCulture);
+            ClockNextEarningsRefresh = string.Format(CultureInfo.CurrentCulture, nextRefreshTimeFormat, nextRefreshTime);
+        }
+        else
+        {
+            ClockNextEarningsRefresh = string.Empty;
+        }
 
         // The title contains the date, which changes while the app runs for days.
         OnPropertyChanged(nameof(ChartTitle));
@@ -484,7 +516,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
         }
 
         // Compared with the due time instead of one exact second: a busy or minimized window can skip timer ticks.
-        var now = Now;
+        DateTime now = Now;
         if (now < _nextRefreshDue)
         {
             return;
@@ -505,7 +537,7 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
 
     private void ResetChart()
     {
-        foreach (var chartValue in _chartValues)
+        foreach (ObservableValue chartValue in _chartValues)
         {
             chartValue.Value = 0;
         }
@@ -540,11 +572,34 @@ public sealed partial class ViewModelGeneralOverview : ObservableObject, IDispos
             return;
         }
 
-        double[] earningsValuesForPivot = UseScreenshotFakeData
-            ? GenerateFakeEarningsData()
-            : GetRealEarningsData();
+        double[] earningsValuesForPivot;
+        if (UseScreenshotFakeData)
+        {
+            earningsValuesForPivot = GenerateFakeEarningsData();
+        }
+        else
+        {
+            earningsValuesForPivot = GetRealEarningsData();
+        }
 
         SyncChartValues(earningsValuesForPivot);
+    }
+
+    private static void ApplyAxisLabelColor(Axis axis, uint labelColor)
+    {
+        axis.LabelsPaint = new SolidColorPaint(new SKColor(labelColor));
+        axis.NamePaint = new SolidColorPaint(new SKColor(labelColor));
+    }
+
+    private IEnumerable<Axis> GetAllXAxes()
+    {
+        foreach (ICartesianAxis[] axes in _xAxesByPivotIndex)
+        {
+            foreach (Axis axis in axes.OfType<Axis>())
+            {
+                yield return axis;
+            }
+        }
     }
 
     [LoggerMessage(

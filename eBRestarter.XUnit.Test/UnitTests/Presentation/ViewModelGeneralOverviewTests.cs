@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Api.Ports.Inbound;
+using eBRestarter.Application.Api.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
@@ -21,7 +21,7 @@ public sealed class ViewModelGeneralOverviewTests
 
     private static ViewModelGeneralOverview Create()
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore();
+        (Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore();
 
         return new ViewModelGeneralOverview(
             Substitute.For<IInboundPortEVisitorAccountService>(),
@@ -45,11 +45,11 @@ public sealed class ViewModelGeneralOverviewTests
     [InlineData(MonthView)]
     public void WideChart_ShouldLabelEveryColumnInTheRegularSize(int view)
     {
-        using var sut = Create();
+        using ViewModelGeneralOverview sut = Create();
 
         sut.FitXAxisLabels(chartWidth: 900);
 
-        var axis = XAxis(sut, view);
+        Axis axis = XAxis(sut, view);
         axis.ForceStepToMin.ShouldBeTrue();
         axis.MinStep.ShouldBe(1);
         axis.TextSize.ShouldBe(RegularTextSize);
@@ -58,11 +58,11 @@ public sealed class ViewModelGeneralOverviewTests
     [Fact]
     public void NarrowerChart_ShouldShrinkTheDayLabelsBeforeLeavingAnyOut()
     {
-        using var sut = Create();
+        using ViewModelGeneralOverview sut = Create();
 
         sut.FitXAxisLabels(chartWidth: 540);
 
-        var axis = XAxis(sut, DayView);
+        Axis axis = XAxis(sut, DayView);
         axis.ForceStepToMin.ShouldBeTrue();
         axis.TextSize.ShouldBeInRange(10, RegularTextSize - 0.1);
     }
@@ -70,11 +70,11 @@ public sealed class ViewModelGeneralOverviewTests
     [Fact]
     public void VeryNarrowChart_ShouldLetTheChartLeaveOutDayLabels()
     {
-        using var sut = Create();
+        using ViewModelGeneralOverview sut = Create();
 
         sut.FitXAxisLabels(chartWidth: 400);
 
-        var axis = XAxis(sut, DayView);
+        Axis axis = XAxis(sut, DayView);
         axis.ForceStepToMin.ShouldBeFalse();
         axis.TextSize.ShouldBe(RegularTextSize);
     }
@@ -82,7 +82,7 @@ public sealed class ViewModelGeneralOverviewTests
     [Fact]
     public void WideningTheChartAgain_ShouldRestoreAllDayLabels()
     {
-        using var sut = Create();
+        using ViewModelGeneralOverview sut = Create();
         sut.FitXAxisLabels(chartWidth: 400);
 
         sut.FitXAxisLabels(chartWidth: 900);

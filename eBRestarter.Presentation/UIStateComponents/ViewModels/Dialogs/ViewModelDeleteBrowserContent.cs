@@ -2,16 +2,17 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.BehavioralComponents.Helpers;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Browsers.BehavioralComponents.Helpers;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 
@@ -41,7 +42,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
     private readonly ILogger<ViewModelDeleteBrowserContent> _logger;
 
     private readonly bool _isBrowserKnown;
-    private BrowserType _selectedBrowserType;
+    private readonly BrowserType _selectedBrowserType;
     private CancellationTokenSource? _cancellationTokenSource;
 
     public ViewModelDeleteBrowserContent(
@@ -72,7 +73,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
         if (_isBrowserKnown)
         {
             _selectedBrowserType = browserType;
-            var description = browserCatalog.Describe(browserType);
+            BrowserInfo description = browserCatalog.Describe(browserType);
             BrowserName = description.Name;
             BrowserIconPath = description.IconPath;
         }
@@ -164,15 +165,15 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
 
         try
         {
-            var request = new DeleteBrowserContentRequest(
+            DeleteBrowserContentRequest request = new(
                 BrowserType: _selectedBrowserType,
                 DeleteCookies: IsDeleteCookiesChecked,
                 DeleteCache: IsDeleteInternetCacheChecked,
                 ForceCloseProcess: forceClose);
 
-            var progress = new Progress<DeleteBrowserContentProgress>(ApplyProgress);
+            Progress<DeleteBrowserContentProgress> progress = new(ApplyProgress);
 
-            var outcome = await _deleteBrowserContentUseCase.ExecuteAsync(request, progress, _cancellationTokenSource.Token);
+            DeleteBrowserContentResult outcome = await _deleteBrowserContentUseCase.ExecuteAsync(request, progress, _cancellationTokenSource.Token);
 
             switch (outcome)
             {
@@ -184,7 +185,13 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
                     IsProcessConflict = true;
                     break;
                 case DeleteBrowserContentFailure failure:
-                    StatusText = _localization.RetrieveString(failure.Reason == CleanupFailureReason.NothingToClean ? KeyNoPaths : KeyFailed);
+                    string failureKey = KeyFailed;
+                    if (failure.Reason == CleanupFailureReason.NothingToClean)
+                    {
+                        failureKey = KeyNoPaths;
+                    }
+
+                    StatusText = _localization.RetrieveString(failureKey);
                     break;
             }
         }
@@ -194,7 +201,7 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.Browser.BrowserCacheFileDeletionFailed, exception, "Browser cleanup failed unexpectedly.");
+            LogBrowserCleanupFailed(exception);
             StatusText = _localization.RetrieveString(KeyFailed);
         }
         finally
@@ -223,4 +230,10 @@ public sealed partial class ViewModelDeleteBrowserContent : ObservableObject
             ProgressText = $"{progress.CompletedSteps * 100 / progress.TotalSteps} %";
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheFileDeletionFailed,
+        Level = LogLevel.Error,
+        Message = "Browser cleanup failed unexpectedly.")]
+    private partial void LogBrowserCleanupFailed(Exception exception);
 }

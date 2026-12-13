@@ -1,17 +1,22 @@
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
+namespace eBRestarter.Application.Settings.BehavioralComponents.Services;
 
-public sealed class SettingsStoreService(IOutboundPortEVisitorConfigRepository repository) : IInboundPortSettingsStore
+public sealed class SettingsStoreService : IInboundPortSettingsStore
 {
     private const string SaveFailedExceptionMessage = "The settings change applies, but the configuration file could not be written.";
 
-    private readonly IOutboundPortEVisitorConfigRepository _repository = repository;
+    private readonly IOutboundPortEVisitorConfigRepository _repository;
     private readonly Lock _gate = new();
     private AppConfig? _current;
+
+    public SettingsStoreService(IOutboundPortEVisitorConfigRepository repository)
+    {
+        _repository = repository;
+    }
 
     public event EventHandler<AppConfig>? Changed;
 
@@ -23,7 +28,12 @@ public sealed class SettingsStoreService(IOutboundPortEVisitorConfigRepository r
         {
             lock (_gate)
             {
-                return _current ??= _repository.LoadConfig();
+                if (_current is null)
+                {
+                    _current = _repository.LoadConfig();
+                }
+
+                return _current;
             }
         }
     }
@@ -33,12 +43,26 @@ public sealed class SettingsStoreService(IOutboundPortEVisitorConfigRepository r
         ArgumentNullException.ThrowIfNull(change);
 
         AppConfig updated;
+
         InvalidOperationException? saveFailure = null;
 
         lock (_gate)
         {
-            var current = _current ??= _repository.LoadConfig();
-            updated = change(current) ?? throw new InvalidOperationException("A settings change must return a configuration.");
+            if (_current is null)
+            {
+                _current = _repository.LoadConfig();
+            }
+
+            AppConfig current = _current;
+
+            AppConfig? candidate = change(current);
+
+            if (candidate is null)
+            {
+                throw new InvalidOperationException("A settings change must return a configuration.");
+            }
+
+            updated = candidate;
 
             if (updated == current)
             {
@@ -63,7 +87,8 @@ public sealed class SettingsStoreService(IOutboundPortEVisitorConfigRepository r
 
         if (saveFailure is not null)
         {
-            var notSaved = new SettingsNotSavedException(SaveFailedExceptionMessage, saveFailure);
+            SettingsNotSavedException notSaved = new(SaveFailedExceptionMessage, saveFailure);
+
             SaveFailed?.Invoke(this, notSaved);
 
             throw notSaved;

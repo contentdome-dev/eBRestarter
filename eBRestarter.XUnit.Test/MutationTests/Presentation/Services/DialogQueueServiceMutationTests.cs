@@ -21,8 +21,8 @@ public sealed class DialogQueueServiceMutationTests
     [Fact]
     public async Task ShowWhenPossibleAsync_ShouldShowTheNextDialog_OnlyAfterTheOpenOneIsClosed()
     {
-        var firstDialog = new FakeDialog();
-        var secondDialog = new FakeDialog();
+        FakeDialog firstDialog = new();
+        FakeDialog secondDialog = new();
 
         Task<int> first = _sut.ShowWhenPossibleAsync(firstDialog.ShowAsync);
         Task<int> second = _sut.ShowWhenPossibleAsync(secondDialog.ShowAsync);
@@ -41,8 +41,8 @@ public sealed class DialogQueueServiceMutationTests
     [Fact]
     public async Task ShowWhenPossibleAsync_ShouldShowWaitingDialogsInTheOrderTheyWereRequested()
     {
-        var dialogs = Enumerable.Range(0, 3).Select(_ => new FakeDialog()).ToArray();
-        var order = new List<int>();
+        FakeDialog[] dialogs = Enumerable.Range(0, 3).Select(_ => new FakeDialog()).ToArray();
+        List<int> order = new();
 
         Task<int>[] results = dialogs
             .Select((dialog, index) => _sut.ShowWhenPossibleAsync(() =>
@@ -69,9 +69,9 @@ public sealed class DialogQueueServiceMutationTests
     [Fact]
     public async Task ShowWhenPossibleAsync_ShouldLetTheNextDialogOpen_WhenADialogFails()
     {
-        var failure = new InvalidOperationException("Dialog failed");
+        InvalidOperationException failure = new("Dialog failed");
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => _sut.ShowWhenPossibleAsync<int>(() => Task.FromException<int>(failure)));
+        InvalidOperationException thrown = await Should.ThrowAsync<InvalidOperationException>(() => _sut.ShowWhenPossibleAsync<int>(() => Task.FromException<int>(failure)));
 
         thrown.ShouldBeSameAs(failure);
         (await _sut.ShowWhenPossibleAsync(() => Task.FromResult(7)).WaitAsync(WaitTimeout)).ShouldBe(7);
@@ -108,6 +108,9 @@ public sealed class DialogQueueServiceMutationTests
             return _closed.Task;
         }
 
-        public void Close(int result) => _closed.SetResult(result);
+        public void Close(int result)
+        {
+            _closed.SetResult(result);
+        }
     }
 }

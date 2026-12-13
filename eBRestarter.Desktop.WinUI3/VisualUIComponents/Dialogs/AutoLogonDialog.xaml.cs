@@ -1,8 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.BehavioralComponents.Helpers.Interfaces;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 
@@ -29,7 +30,7 @@ public sealed partial class AutoLogonDialog : ContentDialog, IAutoLogonDialogInp
         bool isPasswordlessEnabled = false,
         bool isAdmin = false)
     {
-        var layout = AutoLogonDialogHelper.CreateLayout(username, domain, isPasswordlessEnabled, isAdmin);
+        AutoLogonDialogLayout layout = AutoLogonDialogHelper.CreateLayout(username, domain, isPasswordlessEnabled, isAdmin);
 
         TxtUsername.Text = layout.Username;
         TxtDomain.Text = layout.Domain;

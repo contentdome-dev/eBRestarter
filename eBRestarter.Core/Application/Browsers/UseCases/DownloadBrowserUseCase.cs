@@ -1,31 +1,37 @@
-﻿using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
-namespace eBRestarter.Core.Application.Browsers.UseCases;
+namespace eBRestarter.Application.Browsers.UseCases;
 
-public sealed class DownloadBrowserUseCase(
-    IOutboundPortHttpDownload downloadService,
-    IOutboundPortFileSystem fileSystemPort,
-    IOutboundPortApplicationLogger<DownloadBrowserUseCase> logger,
-    IOutboundPortOsAppPathProvider pathProvider,
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortExecutableSignatureVerifier signatureVerifier)
+public sealed partial class DownloadBrowserUseCase
 {
     private const string InstallerFileNameSuffix = "_Installer.exe";
     private const string UntrustedInstallerExceptionMessage = "The downloaded browser installer does not carry a valid, trusted code signature and was not executed.";
 
-    private readonly IOutboundPortHttpDownload _downloadService = downloadService;
-    private readonly IOutboundPortFileSystem _fileSystemPort = fileSystemPort;
-    private readonly IOutboundPortApplicationLogger<DownloadBrowserUseCase> _logger = logger;
-    private readonly IOutboundPortOsAppPathProvider _pathProvider = pathProvider;
-    private readonly IOutboundPortOsProcessControl _processControlPort = processControlPort;
-    private readonly IOutboundPortExecutableSignatureVerifier _signatureVerifier = signatureVerifier;
+    private readonly IOutboundPortHttpDownload _downloadService;
+    private readonly IOutboundPortFileSystem _fileSystemPort;
+    private readonly ILogger<DownloadBrowserUseCase> _logger;
+    private readonly IOutboundPortOsAppPathProvider _pathProvider;
+    private readonly IOutboundPortOsProcessControl _processControlPort;
+    private readonly IOutboundPortExecutableSignatureVerifier _signatureVerifier;
+
+    public DownloadBrowserUseCase(
+        IOutboundPortHttpDownload downloadService,
+        IOutboundPortFileSystem fileSystemPort,
+        ILogger<DownloadBrowserUseCase> logger,
+        IOutboundPortOsAppPathProvider pathProvider,
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortExecutableSignatureVerifier signatureVerifier)
+    {
+        _downloadService = downloadService;
+        _fileSystemPort = fileSystemPort;
+        _logger = logger;
+        _pathProvider = pathProvider;
+        _processControlPort = processControlPort;
+        _signatureVerifier = signatureVerifier;
+    }
 
     public void CleanupPartialDownload(string browserName)
     {
@@ -33,7 +39,7 @@ public sealed class DownloadBrowserUseCase(
 
         try
         {
-            var downloadPath = ResolveDownloadPath(browserName);
+            string downloadPath = ResolveDownloadPath(browserName);
 
             if (_fileSystemPort.FileExists(downloadPath))
             {
@@ -42,11 +48,7 @@ public sealed class DownloadBrowserUseCase(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            _logger.LogWarning(
-                LogEventIds.Update.BrowserInstallerCleanupFailed,
-                exception,
-                "Partial installer download for {BrowserName} could not be removed.",
-                browserName);
+            LogPartialDownloadCleanupFailed(_logger, exception, browserName);
         }
     }
 
@@ -79,7 +81,7 @@ public sealed class DownloadBrowserUseCase(
         IProgress<DownloadProgressStatus> progress,
         CancellationToken cancellationToken)
     {
-        var downloadPath = ResolveDownloadPath(browserName);
+        string downloadPath = ResolveDownloadPath(browserName);
 
         _fileSystemPort.CreateDirectory(_pathProvider.RetrieveDownloadsPath());
 
@@ -94,8 +96,8 @@ public sealed class DownloadBrowserUseCase(
 
     private string ResolveDownloadPath(string browserName)
     {
-        var downloadsFolder = _pathProvider.RetrieveDownloadsPath();
-        var fileName = $"{browserName}{InstallerFileNameSuffix}";
+        string downloadsFolder = _pathProvider.RetrieveDownloadsPath();
+        string fileName = $"{browserName}{InstallerFileNameSuffix}";
 
         return _fileSystemPort.CombinePaths(downloadsFolder, fileName);
     }
@@ -133,10 +135,19 @@ public sealed class DownloadBrowserUseCase(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(
-                LogEventIds.Update.BrowserInstallerCleanupFailed,
-                exception,
-                "The browser installer could not be deleted after it ran.");
+            LogInstallerCleanupFailed(_logger, exception);
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.BrowserPartialDownloadCleanupFailed,
+        Level = LogLevel.Warning,
+        Message = "Partial installer download for {BrowserName} could not be removed.")]
+    private static partial void LogPartialDownloadCleanupFailed(ILogger logger, Exception exception, string browserName);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.BrowserInstallerCleanupFailed,
+        Level = LogLevel.Warning,
+        Message = "The browser installer could not be deleted after it ran.")]
+    private static partial void LogInstallerCleanupFailed(ILogger logger, Exception exception);
 }

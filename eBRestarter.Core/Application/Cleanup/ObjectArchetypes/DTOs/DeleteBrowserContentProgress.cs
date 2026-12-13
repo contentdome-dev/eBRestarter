@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
 
 /// <summary>
 /// Progress of a browser cleanup. The UI turns <see cref="Stage"/> into a localized text.

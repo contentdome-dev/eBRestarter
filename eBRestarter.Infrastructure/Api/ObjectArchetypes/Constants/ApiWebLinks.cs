@@ -11,7 +11,7 @@ public static class ApiWebLinks
     /// <summary>The hourly points of <paramref name="day"/>, a day as eBesucher counts it in Berlin time.</summary>
     public static string HourlyEarningsOf(DateOnly day)
     {
-        var dateStr = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string dateStr = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         return $"https://www.ebesucher.de/api/visitor_exchange.json/account/earnings_hourly/{dateStr}?timezone=Europe%2FBerlin";
     }

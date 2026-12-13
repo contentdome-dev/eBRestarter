@@ -1,7 +1,7 @@
-﻿using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+﻿using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.Ports.Outbound;
+namespace eBRestarter.Application.Browsers.Ports.Outbound;
 
 /// <summary>
 /// A browser that eBRestarter runs in its own, dedicated profile.

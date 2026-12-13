@@ -3,8 +3,8 @@ using System.Globalization;
 using System.Threading;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 
 namespace eBRestarter.Presentation.BehavioralComponents.Providers;
@@ -13,7 +13,7 @@ namespace eBRestarter.Presentation.BehavioralComponents.Providers;
 /// Localized UI texts with a cache. A found text stays cached for an hour, a missing one for five minutes, and a
 /// change of the UI language empties the cache. A key without a text is shown as "[key]".
 /// </summary>
-public sealed class LocalizationProvider : ILocalizationProvider
+public sealed partial class LocalizationProvider : ILocalizationProvider
 {
     private const int CacheEvictionBatchSize = 250;
     private const int MaxCacheEntries = 500;
@@ -152,7 +152,7 @@ public sealed class LocalizationProvider : ILocalizationProvider
 
             long now = _timeProvider.GetTimestamp();
 
-            foreach (var kvp in _resourceStringCache)
+            foreach (KeyValuePair<string, CacheEntry> kvp in _resourceStringCache)
             {
                 if (now >= kvp.Value.ExpirationTimestamp)
                 {
@@ -166,7 +166,7 @@ public sealed class LocalizationProvider : ILocalizationProvider
             if (_resourceStringCache.Count >= MaxCacheEntries)
             {
                 int toEvict = _resourceStringCache.Count - (MaxCacheEntries - CacheEvictionBatchSize);
-                foreach (var key in _resourceStringCache.Keys)
+                foreach (string key in _resourceStringCache.Keys)
                 {
                     if (toEvict <= 0)
                     {
@@ -193,22 +193,21 @@ public sealed class LocalizationProvider : ILocalizationProvider
                 return resolvedValue;
             }
 
-            _logger.LogWarning(
-                LogEventIds.UserInterface.LocalizationLookupFailed,
-                "Resource key {ResourceKey} has no value in the current language; showing the bracketed key instead.",
-                resourceKey);
+            LogLocalizationLookupFailed(null, resourceKey, "no value in the current language");
 
             return $"[{resourceKey}]";
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(
-                LogEventIds.UserInterface.LocalizationLookupFailed,
-                exception,
-                "Looking up resource key {ResourceKey} failed; showing the bracketed key instead.",
-                resourceKey);
+            LogLocalizationLookupFailed(exception, resourceKey, "lookup failed");
 
             return $"[{resourceKey}]";
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.UserInterface.LocalizationLookupFailed,
+        Level = LogLevel.Warning,
+        Message = "Resource key {ResourceKey} could not be resolved ({Reason}); showing the bracketed key instead.")]
+    private partial void LogLocalizationLookupFailed(Exception? exception, string resourceKey, string reason);
 }

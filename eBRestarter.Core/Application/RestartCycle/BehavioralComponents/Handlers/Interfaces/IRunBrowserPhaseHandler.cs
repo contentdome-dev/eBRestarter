@@ -1,8 +1,8 @@
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
 
 public interface IRunBrowserPhaseHandler
 {

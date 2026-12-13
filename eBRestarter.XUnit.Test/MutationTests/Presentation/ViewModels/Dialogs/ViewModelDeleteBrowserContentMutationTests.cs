@@ -2,17 +2,17 @@ using System.ComponentModel;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Dialogs;
 using eBRestarter.XUnit.Test.MutationTests.Presentation.TestDoubles;
@@ -53,7 +53,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
 
     private ViewModelDeleteBrowserContent Create(string selectedBrowser = "Chrome")
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Browser = new BrowserSettings { Selected = selectedBrowser } });
+        (Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(new AppConfig { Browser = new BrowserSettings { Selected = selectedBrowser } });
 
         return new ViewModelDeleteBrowserContent(
             _browserCatalog,
@@ -61,7 +61,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
                 _browserFactory,
                 _fileDeletion,
                 _validator,
-                Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>()),
+                NullLogger<DeleteBrowserContentUseCase>.Instance),
             _localization,
             NullLogger<ViewModelDeleteBrowserContent>.Instance,
             store);
@@ -69,7 +69,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
 
     private static List<object?> Record(INotifyPropertyChanged sut, string propertyName)
     {
-        var values = new List<object?>();
+        List<object?> values = new();
         sut.PropertyChanged += (sender, eventArgs) =>
         {
             if (eventArgs.PropertyName == propertyName)
@@ -96,7 +96,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public void Constructor_ShouldDescribeTheConfiguredBrowser_IgnoringTheCase()
     {
-        var sut = Create("chrome");
+        ViewModelDeleteBrowserContent sut = Create("chrome");
 
         sut.BrowserName.ShouldBe("Google Chrome");
         sut.BrowserIconPath.ShouldBe("chrome.png");
@@ -111,7 +111,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public void Constructor_ShouldReportAConfigurationError_WhenTheBrowserIsUnknown()
     {
-        var sut = Create("Netscape");
+        ViewModelDeleteBrowserContent sut = Create("Netscape");
 
         sut.StatusText.ShouldBe("Cleanup_ConfigError Netscape");
         sut.BrowserName.ShouldBe("Cleanup_Loading");
@@ -125,7 +125,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [InlineData(false, false, false)]
     public void StartCleaning_ShouldRequireAtLeastOneKindOfContent(bool deleteCookies, bool deleteCache, bool expectedCanStart)
     {
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         sut.IsDeleteCookiesChecked = deleteCookies;
         sut.IsDeleteInternetCacheChecked = deleteCache;
@@ -136,9 +136,9 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task StartCleaning_ShouldShowEveryStageAndThePercentage()
     {
-        var sut = Create();
-        var statusTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.StatusText));
-        var progressTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.ProgressText));
+        ViewModelDeleteBrowserContent sut = Create();
+        List<object?> statusTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.StatusText));
+        List<object?> progressTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.ProgressText));
 
         await RunWithInlineProgressAsync(() => sut.StartCleaningCommand.ExecuteAsync(null));
 
@@ -160,7 +160,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
                 call.Arg<IProgress<int>>().Report(1);
                 return Task.FromResult(4);
             });
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         await RunWithInlineProgressAsync(() => sut.StartCleaningCommand.ExecuteAsync(null));
 
@@ -170,7 +170,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task StartCleaning_ShouldOnlyDeleteTheCheckedContent()
     {
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
         sut.IsDeleteInternetCacheChecked = false;
 
         await RunWithInlineProgressAsync(() => sut.StartCleaningCommand.ExecuteAsync(null));
@@ -184,9 +184,9 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task ForceCloseAndContinue_ShouldCloseTheBrowserFirst()
     {
-        var sut = Create();
-        var statusTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.StatusText));
-        var maximumValues = Record(sut, nameof(ViewModelDeleteBrowserContent.ProgressMaximum));
+        ViewModelDeleteBrowserContent sut = Create();
+        List<object?> statusTexts = Record(sut, nameof(ViewModelDeleteBrowserContent.StatusText));
+        List<object?> maximumValues = Record(sut, nameof(ViewModelDeleteBrowserContent.ProgressMaximum));
 
         await RunWithInlineProgressAsync(() => sut.ForceCloseAndContinueCommand.ExecuteAsync(null));
 
@@ -201,7 +201,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task StartCleaning_ShouldReportAConflict_WhileTheBrowserRuns()
     {
         _browser.IsRunning.Returns(true);
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
@@ -214,7 +214,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task CancelConflict_ShouldCloseTheConflictAndReportTheCancellation()
     {
         _browser.IsRunning.Returns(true);
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
         sut.CancelConflictCommand.Execute(null);
@@ -227,7 +227,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task ForceCloseAndContinue_ShouldCloseTheConflict()
     {
         _browser.IsRunning.Returns(true, false);
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
         await RunWithInlineProgressAsync(() => sut.ForceCloseAndContinueCommand.ExecuteAsync(null));
@@ -240,7 +240,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task StartCleaning_ShouldReportThatThereIsNothingToClean()
     {
         _browser.ResolvePaths().Returns(new BrowserPaths([], [], []));
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
@@ -251,7 +251,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task StartCleaning_ShouldReportAFailure_WhenTheRequestIsRejected()
     {
         _validator.Validate(Arg.Any<DeleteBrowserContentRequest>()).Returns(ValidationResult.Fail("invalid"));
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
@@ -262,7 +262,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task StartCleaning_ShouldReportAFailure_WhenTheCleanupThrows()
     {
         _validator.Validate(Arg.Any<DeleteBrowserContentRequest>()).Returns(_ => throw new InvalidOperationException("validator broken"));
-        var sut = Create();
+        ViewModelDeleteBrowserContent sut = Create();
 
         await sut.StartCleaningCommand.ExecuteAsync(null);
 
@@ -273,7 +273,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task CancelCleaning_ShouldStopTheRunningCleanupAndReportTheCancellation()
     {
-        var deletion = new TaskCompletionSource<int>();
+        TaskCompletionSource<int> deletion = new();
         CancellationToken deletionToken = default;
         _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -281,8 +281,8 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
                 deletionToken = call.Arg<CancellationToken>();
                 return deletion.Task;
             });
-        var sut = Create();
-        var running = sut.StartCleaningCommand.ExecuteAsync(null);
+        ViewModelDeleteBrowserContent sut = Create();
+        Task running = sut.StartCleaningCommand.ExecuteAsync(null);
 
         sut.IsBusy.ShouldBeTrue();
         sut.StartCleaningCommand.CanExecute(null).ShouldBeFalse();
@@ -304,7 +304,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public void StartCleaning_ShouldBeBlocked_WhenTheSettingsNameAnUnknownBrowser()
     {
-        var sut = Create("Netscape");
+        ViewModelDeleteBrowserContent sut = Create("Netscape");
 
         sut.StartCleaningCommand.CanExecute(null).ShouldBeFalse();
     }
@@ -313,7 +313,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     public async Task StartCleaning_ShouldCleanEdge_AsLongAsNoBrowserIsChosen()
     {
         _browserCatalog.Describe(BrowserType.Edge).Returns(new BrowserInfo { Name = "Microsoft Edge", IconPath = "edge.png" });
-        var sut = Create(string.Empty);
+        ViewModelDeleteBrowserContent sut = Create(string.Empty);
 
         sut.BrowserName.ShouldBe("Microsoft Edge");
         sut.StartCleaningCommand.CanExecute(null).ShouldBeTrue();
@@ -331,7 +331,7 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
     [Fact]
     public async Task TryAllowClosing_ShouldKeepTheDialogOpenAndCancelTheRunningCleanup()
     {
-        var deletion = new TaskCompletionSource<int>();
+        TaskCompletionSource<int> deletion = new();
         CancellationToken deletionToken = default;
         _fileDeletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -339,8 +339,8 @@ public sealed class ViewModelDeleteBrowserContentMutationTests
                 deletionToken = call.Arg<CancellationToken>();
                 return deletion.Task;
             });
-        var sut = Create();
-        var running = sut.StartCleaningCommand.ExecuteAsync(null);
+        ViewModelDeleteBrowserContent sut = Create();
+        Task running = sut.StartCleaningCommand.ExecuteAsync(null);
 
         sut.TryAllowClosing().ShouldBeFalse();
 

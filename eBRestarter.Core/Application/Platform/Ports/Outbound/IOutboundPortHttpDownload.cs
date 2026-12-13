@@ -1,9 +1,12 @@
-﻿using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.Platform.Ports.Outbound;
+namespace eBRestarter.Application.Platform.Ports.Outbound;
 
 public interface IOutboundPortHttpDownload
 {
+    /// <summary>
+    /// Downloads a file over HTTPS to <paramref name="destinationPath"/> while reporting progress.
+    /// </summary>
     /// <param name="url">An https address.</param>
     /// <param name="destinationPath">The file to write.</param>
     /// <param name="progress">Receives the progress.</param>

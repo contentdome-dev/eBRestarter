@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Domain.Services;
+namespace eBRestarter.Domain.Services;
 
 /// <summary>
 /// Definiert Planungsoperationen für Browser-Bereinigungen in der Domäne.

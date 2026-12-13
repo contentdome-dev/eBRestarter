@@ -5,9 +5,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using Microsoft.Extensions.Time.Testing;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
 {
@@ -24,10 +26,10 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         [Fact]
         public async Task GetInstalledBrowsersAsync_ShouldMapInstalledBrowserCorrectly()
         {
-            var service = new AdapterWindowsBrowserDiscoveryProvider(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
+            AdapterWindowsBrowserDiscoveryProvider service = new(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
             int enumCount = Enum.GetValues<BrowserType>().Length;
 
-            var mockInstalledBrowser = Substitute.For<IOutboundPortBrowser>();
+            IOutboundPortBrowser mockInstalledBrowser = Substitute.For<IOutboundPortBrowser>();
             mockInstalledBrowser.IsInstalled.Returns(true);
             mockInstalledBrowser.BrowserVersion.Returns("120.0.6099.109");
             mockInstalledBrowser.DisplayName.Returns("Mocked Browser");
@@ -38,12 +40,12 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
                 .Create(Arg.Any<BrowserType>())
                 .Returns(mockInstalledBrowser);
 
-            var result = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result = await service.FindInstalledBrowsersAsync();
 
-            var browserList = result.ToList();
+            List<BrowserInfo> browserList = result.ToList();
             browserList.Count.ShouldBe(enumCount);
 
-            var firstBrowser = browserList.First();
+            BrowserInfo firstBrowser = browserList.First();
             firstBrowser.IsInstalled.ShouldBeTrue();
             firstBrowser.Version.ShouldBe("120.0.6099.109");
             firstBrowser.Name.ShouldBe("Mocked Browser");
@@ -54,9 +56,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         [Fact]
         public async Task GetInstalledBrowsersAsync_ShouldMapUninstalledBrowserCorrectly()
         {
-            var service = new AdapterWindowsBrowserDiscoveryProvider(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
+            AdapterWindowsBrowserDiscoveryProvider service = new(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
 
-            var mockUninstalledBrowser = Substitute.For<IOutboundPortBrowser>();
+            IOutboundPortBrowser mockUninstalledBrowser = Substitute.For<IOutboundPortBrowser>();
             mockUninstalledBrowser.IsInstalled.Returns(false);
             mockUninstalledBrowser.BrowserVersion.Returns("ShouldBeIgnored");
             mockUninstalledBrowser.DisplayName.Returns("Missing Browser");
@@ -65,9 +67,9 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
                 .Create(Arg.Any<BrowserType>())
                 .Returns(mockUninstalledBrowser);
 
-            var result = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result = await service.FindInstalledBrowsersAsync();
 
-            var firstBrowser = result.First();
+            BrowserInfo firstBrowser = result.First();
             firstBrowser.IsInstalled.ShouldBeFalse();
             firstBrowser.Version.ShouldBe("Not installed");
         }
@@ -75,13 +77,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         [Fact]
         public async Task GetInstalledBrowsersAsync_ShouldSkipBrowser_WhenFactoryThrowsNotSupportedException()
         {
-            var service = new AdapterWindowsBrowserDiscoveryProvider(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
+            AdapterWindowsBrowserDiscoveryProvider service = new(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
 
             _mockBrowserFactory
                 .Create(Arg.Any<BrowserType>())
                 .Throws<NotSupportedException>();
 
-            var result = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result = await service.FindInstalledBrowsersAsync();
 
             result.ShouldBeEmpty();
         }
@@ -89,16 +91,16 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         [Fact]
         public async Task GetInstalledBrowsersAsync_ShouldHandleGeneralExceptions_Gracefully()
         {
-            var service = new AdapterWindowsBrowserDiscoveryProvider(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
+            AdapterWindowsBrowserDiscoveryProvider service = new(_mockBrowserFactory, Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance);
 
-            var buggyBrowserMock = Substitute.For<IOutboundPortBrowser>();
+            IOutboundPortBrowser buggyBrowserMock = Substitute.For<IOutboundPortBrowser>();
             buggyBrowserMock.IsInstalled.Throws(new InvalidOperationException("Registry Error"));
 
             _mockBrowserFactory
                 .Create(Arg.Any<BrowserType>())
                 .Returns(buggyBrowserMock);
 
-            var result = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result = await service.FindInstalledBrowsersAsync();
 
             result.ShouldBeEmpty();
         }
@@ -106,13 +108,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
         [Fact]
         public async Task FindInstalledBrowsersAsync_ShouldTrackCacheHitsAndMissesAccurately_WhenInvokedAcrossTtlWindow()
         {
-            var fakeTimeProvider = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
-            using var service = new AdapterWindowsBrowserDiscoveryProvider(
+            FakeTimeProvider fakeTimeProvider = new();
+            using AdapterWindowsBrowserDiscoveryProvider service = new(
                 _mockBrowserFactory,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<AdapterWindowsBrowserDiscoveryProvider>.Instance,
                 fakeTimeProvider);
 
-            var mockBrowser = Substitute.For<IOutboundPortBrowser>();
+            IOutboundPortBrowser mockBrowser = Substitute.For<IOutboundPortBrowser>();
             mockBrowser.IsInstalled.Returns(true);
             mockBrowser.BrowserVersion.Returns("130.0");
             mockBrowser.DisplayName.Returns("Chrome");
@@ -126,35 +128,35 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             service.CacheHits.ShouldBe(0);
             service.CacheMisses.ShouldBe(0);
 
-            var result1 = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result1 = await service.FindInstalledBrowsersAsync();
             result1.ShouldNotBeEmpty();
 
             service.CacheMisses.ShouldBe(1);
             service.CacheHits.ShouldBe(0);
 
             fakeTimeProvider.Advance(TimeSpan.FromSeconds(10));
-            var result2 = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result2 = await service.FindInstalledBrowsersAsync();
             result2.ShouldNotBeEmpty();
 
             service.CacheMisses.ShouldBe(1);
             service.CacheHits.ShouldBe(1);
 
             fakeTimeProvider.Advance(TimeSpan.FromSeconds(10));
-            var result3 = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result3 = await service.FindInstalledBrowsersAsync();
             result3.ShouldNotBeEmpty();
 
             service.CacheMisses.ShouldBe(1);
             service.CacheHits.ShouldBe(2);
 
             fakeTimeProvider.Advance(TimeSpan.FromSeconds(15));
-            var result4 = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result4 = await service.FindInstalledBrowsersAsync();
             result4.ShouldNotBeEmpty();
 
             service.CacheMisses.ShouldBe(2);
             service.CacheHits.ShouldBe(2);
 
             fakeTimeProvider.Advance(TimeSpan.FromSeconds(5));
-            var result5 = await service.FindInstalledBrowsersAsync();
+            IEnumerable<BrowserInfo> result5 = await service.FindInstalledBrowsersAsync();
             result5.ShouldNotBeEmpty();
 
             service.CacheMisses.ShouldBe(2);

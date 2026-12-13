@@ -10,6 +10,7 @@ using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Models;
 using eBRestarter.XUnit.Test.MutationTests.Infrastructure.TestDoubles;
+using System.Net.Http.Headers;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Api;
 
@@ -45,7 +46,7 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public void ExecuteGet_ShouldThrowArgumentNullException_WhenTheRequestIsNull()
     {
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         Should.Throw<ArgumentNullException>(() => sut.ExecuteGet(null!));
     }
@@ -53,7 +54,7 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public async Task ExecuteGetAsync_ShouldThrowArgumentNullException_WhenTheRequestIsNull()
     {
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         await Should.ThrowAsync<ArgumentNullException>(() => sut.ExecuteGetAsync(null!, TestContext.Current.CancellationToken));
     }
@@ -61,9 +62,9 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public void ExecuteGet_ShouldReturnAGeneralError_WhenTheUrlIsInvalid()
     {
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = sut.ExecuteGet(new ApiRequest { Url = "http://invalid uri with spaces:unreachable", TimeoutSeconds = 1 });
+        ApiResponse result = sut.ExecuteGet(new ApiRequest { Url = "http://invalid uri with spaces:unreachable", TimeoutSeconds = 1 });
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.GeneralExceptionError);
@@ -75,9 +76,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldMapAnExceptionToAStatusCode(Exception failure, ResponseCode expectedCode, string expectedMessage)
     {
         _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => throw failure);
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(expectedCode);
@@ -88,9 +89,9 @@ public sealed class RestSharpClientMutationTests
     public void ExecuteGet_ShouldMapAnExceptionToAStatusCode()
     {
         _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => throw new HttpRequestException("Too many", null, HttpStatusCode.TooManyRequests));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = sut.ExecuteGet(Request());
+        ApiResponse result = sut.ExecuteGet(Request());
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.HttpRE429);
@@ -105,13 +106,13 @@ public sealed class RestSharpClientMutationTests
     {
         UseHandler(new RecordingHttpMessageHandler(_ =>
         {
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ok") };
+            HttpResponseMessage response = new(HttpStatusCode.OK) { Content = new StringContent("ok") };
             response.Headers.Add("X-Ratelimit-Remaining", remaining);
             return response;
         }));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.StatusCode.ShouldBe(expectedCode);
@@ -126,9 +127,9 @@ public sealed class RestSharpClientMutationTests
     [InlineData("user", null)]
     public async Task ExecuteGetAsync_ShouldNotAuthenticate_WhenUsernameOrPasswordIsMissing(string? username, string? password)
     {
-        var handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
+        RecordingHttpMessageHandler handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
         UseHandler(handler);
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         await sut.ExecuteGetAsync(Request(username, password), TestContext.Current.CancellationToken);
 
@@ -138,13 +139,13 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public async Task ExecuteGetAsync_ShouldAuthenticateWithBasicAuth_WhenUsernameAndPasswordAreSet()
     {
-        var handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
+        RecordingHttpMessageHandler handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
         UseHandler(handler);
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         await sut.ExecuteGetAsync(Request("user", "pass"), TestContext.Current.CancellationToken);
 
-        var authorization = handler.Requests.ShouldHaveSingleItem().Headers.Authorization;
+        AuthenticationHeaderValue? authorization = handler.Requests.ShouldHaveSingleItem().Headers.Authorization;
         authorization.ShouldNotBeNull();
         authorization.Scheme.ShouldBe("Basic");
         authorization.Parameter.ShouldBe(Convert.ToBase64String(Encoding.UTF8.GetBytes("user:pass")));
@@ -153,12 +154,12 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public async Task ExecuteGetAsync_ShouldKeepThePooledHttpClientUsable()
     {
-        using var httpClient = new HttpClient(RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok"));
+        using HttpClient httpClient = new(RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok"));
         _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
-        var second = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse second = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         second.IsSuccess.ShouldBeTrue();
         second.Content.ShouldBe("ok");
@@ -170,9 +171,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldFallBackToTheDefaultSizeLimit_WhenTheConfiguredLimitIsNotPositive(long maxResponseSizeBytes)
     {
         UseHandler(RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, new string('x', 100)));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: maxResponseSizeBytes);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: maxResponseSizeBytes);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -183,9 +184,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldAcceptAResponse_WhenItHasExactlyTheMaximumSize(bool announceLength)
     {
         UseHandler(new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = Body(new string('x', 50), announceLength) }));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: 50);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: 50);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Content!.Length.ShouldBe(50);
@@ -195,9 +196,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldRejectAResponse_WhenOnlyItsBytesExceedTheMaximumSize()
     {
         UseHandler(new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = Body(new string('ä', 30), announceLength: false) }));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: 50);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, maxResponseSizeBytes: 50);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.Error);
@@ -211,9 +212,9 @@ public sealed class RestSharpClientMutationTests
             ReasonPhrase = "Custom Reason",
             Content = new StringContent("failure"),
         }));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.InternalServerError);
@@ -224,9 +225,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldReportTheTransportError_WhenNoResponseArrives()
     {
         UseHandler(new RecordingHttpMessageHandler(_ => throw new HttpRequestException("connection refused")));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.NoConnectionToServer);
@@ -243,9 +244,9 @@ public sealed class RestSharpClientMutationTests
     public async Task ExecuteGetAsync_ShouldMapTheHttpStatusOfAFailedResponse(HttpStatusCode statusCode, ResponseCode expectedCode)
     {
         UseHandler(RecordingHttpMessageHandler.Returning(statusCode, "failure"));
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(expectedCode);
@@ -254,26 +255,26 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public async Task Dispose_ShouldLeaveAnInjectedRateLimiterUsable()
     {
-        using var rateLimiter = new ConcurrencyLimiter(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
-        var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
+        using ConcurrencyLimiter rateLimiter = new(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
+        RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
 
         sut.Dispose();
         await sut.DisposeAsync();
 
-        using var lease = rateLimiter.AttemptAcquire();
+        using RateLimitLease lease = rateLimiter.AttemptAcquire();
         lease.IsAcquired.ShouldBeTrue();
     }
 
     [Fact]
     public void ExecuteGet_ShouldRejectTheRequestWithoutSendingIt_WhenNoPermitIsAvailable()
     {
-        var handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
+        RecordingHttpMessageHandler handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
         UseHandler(handler);
-        using var rateLimiter = new ConcurrencyLimiter(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
-        using var heldPermit = rateLimiter.AttemptAcquire();
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
+        using ConcurrencyLimiter rateLimiter = new(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
+        using RateLimitLease heldPermit = rateLimiter.AttemptAcquire();
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
 
-        var result = sut.ExecuteGet(Request());
+        ApiResponse result = sut.ExecuteGet(Request());
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.RequestLimit);
@@ -284,13 +285,13 @@ public sealed class RestSharpClientMutationTests
     [Fact]
     public async Task ExecuteGetAsync_ShouldRejectTheRequestWithoutSendingIt_WhenNoPermitIsAvailable()
     {
-        var handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
+        RecordingHttpMessageHandler handler = RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok");
         UseHandler(handler);
-        using var rateLimiter = new ConcurrencyLimiter(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
-        using var heldPermit = rateLimiter.AttemptAcquire();
-        using var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
+        using ConcurrencyLimiter rateLimiter = new(new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 });
+        using RateLimitLease heldPermit = rateLimiter.AttemptAcquire();
+        using RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory, rateLimiter);
 
-        var result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
+        ApiResponse result = await sut.ExecuteGetAsync(Request(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();
         result.StatusCode.ShouldBe(ResponseCode.RequestLimit);
@@ -302,7 +303,7 @@ public sealed class RestSharpClientMutationTests
     public void Dispose_ShouldReleaseTheOwnRateLimiter()
     {
         UseHandler(RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok"));
-        var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         sut.Dispose();
 
@@ -313,7 +314,7 @@ public sealed class RestSharpClientMutationTests
     public async Task DisposeAsync_ShouldReleaseTheOwnRateLimiter()
     {
         UseHandler(RecordingHttpMessageHandler.Returning(HttpStatusCode.OK, "ok"));
-        var sut = new RestSharpClient(new FakeLogger<RestSharpClient>(), _httpClientFactory);
+        RestSharpClient sut = new(new FakeLogger<RestSharpClient>(), _httpClientFactory);
 
         await sut.DisposeAsync();
 
@@ -322,7 +323,7 @@ public sealed class RestSharpClientMutationTests
 
     private static HttpContent Body(string text, bool announceLength)
     {
-        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(text));
+        ByteArrayContent content = new(Encoding.UTF8.GetBytes(text));
 
         if (!announceLength)
         {
@@ -332,14 +333,19 @@ public sealed class RestSharpClientMutationTests
         return content;
     }
 
-    private static ApiRequest Request(string? username = null, string? password = null) => new()
+    private static ApiRequest Request(string? username = null, string? password = null)
     {
-        Url = RequestUrl,
-        Username = username,
-        Password = password,
-        TimeoutSeconds = 30,
-    };
+        return new()
+        {
+            Url = RequestUrl,
+            Username = username,
+            Password = password,
+            TimeoutSeconds = 30,
+        };
+    }
 
-    private void UseHandler(HttpMessageHandler handler) =>
+    private void UseHandler(HttpMessageHandler handler)
+    {
         _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler, disposeHandler: false));
+    }
 }

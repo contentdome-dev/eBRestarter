@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Platform;
@@ -31,7 +31,7 @@ public sealed class AdapterWindowsStartupRepositoryMutationTests
     {
         _registry.When(registry => registry.DeleteUserValue(Arg.Any<string>(), Arg.Any<string>())).Throw(new UnauthorizedAccessException());
 
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().DisableAutoStart());
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().DisableAutoStart());
 
         exception.InnerException.ShouldBeOfType<UnauthorizedAccessException>();
     }
@@ -59,7 +59,7 @@ public sealed class AdapterWindowsStartupRepositoryMutationTests
     {
         _registry.GetUserValues(RunKey).Throws(new UnauthorizedAccessException());
 
-        var entries = CreateSut().RetrieveStartupEntries();
+        Dictionary<string, object> entries = CreateSut().RetrieveStartupEntries();
 
         entries.ShouldNotBeNull();
         entries.ShouldBeEmpty();
@@ -70,7 +70,7 @@ public sealed class AdapterWindowsStartupRepositoryMutationTests
     {
         _registry.When(registry => registry.SetSystemValue(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<object>())).Throw(new IOException("busy"));
 
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetAutoLogon(true));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetAutoLogon(true));
 
         exception.InnerException.ShouldBeOfType<IOException>();
     }
@@ -80,7 +80,7 @@ public sealed class AdapterWindowsStartupRepositoryMutationTests
     {
         _registry.When(registry => registry.SetSystemValue(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<object>())).Throw(new UnauthorizedAccessException("denied"));
 
-        var exception = Should.Throw<UnauthorizedAccessException>(() => CreateSut().SetBrowserStartupBoost(false));
+        UnauthorizedAccessException exception = Should.Throw<UnauthorizedAccessException>(() => CreateSut().SetBrowserStartupBoost(false));
 
         exception.Message.ShouldContain("Administrator");
         exception.InnerException.ShouldBeOfType<UnauthorizedAccessException>();
@@ -91,7 +91,7 @@ public sealed class AdapterWindowsStartupRepositoryMutationTests
     {
         _registry.When(registry => registry.SetSystemValue(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<object>())).Throw(new IOException("busy"));
 
-        var exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetBrowserStartupBoost(true));
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => CreateSut().SetBrowserStartupBoost(true));
 
         exception.InnerException.ShouldBeOfType<IOException>();
     }

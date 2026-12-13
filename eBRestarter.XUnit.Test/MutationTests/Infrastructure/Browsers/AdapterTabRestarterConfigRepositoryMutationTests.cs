@@ -4,11 +4,11 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
@@ -46,7 +46,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
     {
         GivenConfigFile(ValidJson);
 
-        var settings = CreateSut().Load();
+        TabRestarterSettings? settings = CreateSut().Load();
 
         settings.ShouldBe(new TabRestarterSettings(TabRestarterLanguage.English, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromSeconds(90)));
     }
@@ -119,7 +119,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
 
         CreateSut().Save(new TabRestarterSettings(language, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromSeconds(45)));
 
-        using var written = JsonDocument.Parse(WrittenJson());
+        using JsonDocument written = JsonDocument.Parse(WrittenJson());
         written.RootElement.GetProperty("LANGUAGE").GetString().ShouldBe(expectedCode);
         written.RootElement.GetProperty("ZIEL_URL").GetString().ShouldBe("https://www.ebesucher.de/surfbar/surfer");
         written.RootElement.GetProperty("WARTEZEIT_MS").GetInt32().ShouldBe(45000);
@@ -133,7 +133,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
 
         CreateSut().Save(new TabRestarterSettings(TabRestarterLanguage.German, "https://www.ebesucher.de/surfbar/surfer", TimeSpan.FromMinutes(TabRestarterSettings.MaximumWaitMinutes)));
 
-        using var written = JsonDocument.Parse(WrittenJson());
+        using JsonDocument written = JsonDocument.Parse(WrittenJson());
         written.RootElement.GetProperty("WARTEZEIT_MS").GetInt32().ShouldBe(2_147_460_000);
     }
 
@@ -162,7 +162,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
 
     private void ShouldHaveWarnedAboutTheUnreadableFile(Type exceptionType)
     {
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.UserInterface.ExtensionConfigReadFailed);
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Exception.ShouldBeAssignableTo(exceptionType);
@@ -176,7 +176,7 @@ public sealed class AdapterTabRestarterConfigRepositoryMutationTests
 
     private string WrittenJson()
     {
-        var call = _fileSystem.ReceivedCalls().Single(received => received.GetMethodInfo().Name == nameof(IOutboundPortFileSystem.WriteAllText));
+        NSubstitute.Core.ICall call = _fileSystem.ReceivedCalls().Single(received => received.GetMethodInfo().Name == nameof(IOutboundPortFileSystem.WriteAllText));
         call.GetArguments()[0].ShouldBe(ConfigPath);
 
         return (string)call.GetArguments()[1]!;

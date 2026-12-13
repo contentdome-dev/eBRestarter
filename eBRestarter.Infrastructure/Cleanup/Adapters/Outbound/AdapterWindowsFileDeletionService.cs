@@ -1,16 +1,16 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Logging;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 
 namespace eBRestarter.Infrastructure.Cleanup.Adapters.Outbound;
 
-public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletion
+public sealed partial class AdapterWindowsFileDeletionService : IOutboundPortFileDeletion
 {
     private const string AllFilesSearchPattern = "*";
     private const string ProtectedFirefoxExtensionFilter = "moz-extension";
@@ -45,7 +45,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
             int completedDirectories = 0;
             int filesNotDeleted = 0;
 
-            foreach (var dir in directories)
+            foreach (string dir in directories)
             {
                 if (token.IsCancellationRequested)
                 {
@@ -80,11 +80,14 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogSingleFileDeletionFailed(exception, filePath);
+            LogSingleFileDeletionFailed(_logger, exception, filePath);
             return false;
         }
     }
 
+    /// <summary>
+    /// Recursively deletes the contents of <paramref name="root"/> while skipping reparse points that lead outside it.
+    /// </summary>
     /// <returns>The number of files and folders whose content could not be deleted.</returns>
     private int ProcessDirectory(string root, CancellationToken token)
     {
@@ -95,13 +98,13 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
 
         if (LeadsOutOfItsFolder(root))
         {
-            _logger.LogReparsePointSkipped(root);
+            LogReparsePointSkipped(_logger, root);
 
             return 0;
         }
 
         int notDeleted = 0;
-        var pending = new Stack<string>();
+        Stack<string> pending = new();
         pending.Push(root);
 
         while (pending.Count > 0)
@@ -114,7 +117,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
                 notDeleted++;
             }
 
-            foreach (var file in files)
+            foreach (string file in files)
             {
                 if (token.IsCancellationRequested)
                 {
@@ -127,7 +130,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
                 }
             }
 
-            foreach (var subfolder in subfolders)
+            foreach (string subfolder in subfolders)
             {
                 pending.Push(subfolder);
             }
@@ -135,7 +138,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
 
         if (notDeleted > 0)
         {
-            _logger.LogFilesNotDeleted(notDeleted, root);
+            LogFilesNotDeleted(_logger, notDeleted, root);
         }
 
         try
@@ -144,7 +147,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogDirectoryNotRemoved(exception, root);
+            LogDirectoryNotRemoved(_logger, exception, root);
         }
 
         return notDeleted;
@@ -161,7 +164,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogDirectoryEnumerationFailed(exception, folder);
+            LogDirectoryEnumerationFailed(_logger, exception, folder);
             files = [];
             subfolders = [];
 
@@ -198,10 +201,12 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         return false;
     }
 
-    private static bool IsBelow(string path, string root) =>
-        path.Length > root.Length
-        && path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
-        && path[root.Length] is '\\' or '/';
+    private static bool IsBelow(string path, string root)
+    {
+        return path.Length > root.Length
+            && path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+            && path[root.Length] is '\\' or '/';
+    }
 
     private bool IsReparsePoint(string path)
     {
@@ -211,7 +216,7 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogReparsePointCheckFailed(exception, path);
+            LogReparsePointCheckFailed(_logger, exception, path);
             return true;
         }
     }
@@ -230,8 +235,70 @@ public sealed class AdapterWindowsFileDeletionService : IOutboundPortFileDeletio
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogFileDeletionFailed(exception, file);
+            LogFileDeletionFailed(_logger, exception, file);
             return false;
         }
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheDirectoryUnreadable,
+        Level = LogLevel.Debug,
+        Message = "Error while gathering files from directory: {Directory}")]
+    private static partial void LogDirectoryEnumerationFailed(
+        ILogger logger,
+        Exception exception,
+        string directory);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheDirectoryNotRemoved,
+        Level = LogLevel.Debug,
+        Message = "Directory could not be deleted (it might not be empty): {Directory}")]
+    private static partial void LogDirectoryNotRemoved(
+        ILogger logger,
+        Exception exception,
+        string directory);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheFileDeletionFailed,
+        Level = LogLevel.Debug,
+        Message = "Error while deleting file payload: {File}")]
+    private static partial void LogFileDeletionFailed(
+        ILogger logger,
+        Exception exception,
+        string file);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheSingleFileDeletionFailed,
+        Level = LogLevel.Warning,
+        Message = "Error while deleting individual file: {File}")]
+    private static partial void LogSingleFileDeletionFailed(
+        ILogger logger,
+        Exception exception,
+        string file);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheReparsePointSkipped,
+        Level = LogLevel.Debug,
+        Message = "Skipping reparse point (junction/symlink) {Directory} during cleanup to avoid deleting outside the cleanup root.")]
+    private static partial void LogReparsePointSkipped(
+        ILogger logger,
+        string directory);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheReparsePointEvaluationFailed,
+        Level = LogLevel.Warning,
+        Message = "Error while evaluating reparse point attributes for {Path}. Treating path as reparse point to prevent traversal outside cleanup root.")]
+    private static partial void LogReparsePointCheckFailed(
+        ILogger logger,
+        Exception exception,
+        string path);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Browser.BrowserCacheFilesNotDeleted,
+        Level = LogLevel.Warning,
+        Message = "{Count} files or folders in {Directory} could not be deleted; they may be in use or protected.")]
+    private static partial void LogFilesNotDeleted(
+        ILogger logger,
+        int count,
+        string directory);
 }

@@ -1,6 +1,6 @@
-﻿using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+﻿using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.SystemInfo.Ports.Outbound;
+namespace eBRestarter.Application.SystemInfo.Ports.Outbound;
 
 public interface IOutboundPortHardwareInfoProvider
 {

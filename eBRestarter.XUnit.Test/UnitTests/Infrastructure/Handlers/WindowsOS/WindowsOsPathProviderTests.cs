@@ -2,7 +2,7 @@ using NSubstitute;
 using Shouldly;
 using System.IO;
 using Xunit;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Handlers.WindowsOS

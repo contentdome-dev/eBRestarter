@@ -1,6 +1,3 @@
-using System;
-
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -12,7 +9,7 @@ public sealed partial class UC_Networktraffic : UserControl
 
     public UC_Networktraffic()
     {
-        ViewModelNetworkTraffic = App.AppHost!.Services.GetRequiredService<Func<ViewModelNetworkTraffic>>()();
+        ViewModelNetworkTraffic = App.CreateOwnedViewModel<ViewModelNetworkTraffic>();
 
         InitializeComponent();
 

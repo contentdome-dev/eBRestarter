@@ -10,13 +10,16 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters;
 /// </summary>
 public sealed partial class NoticeSeverityToInfoBarSeverityConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) => value switch
+    public object Convert(object value, Type targetType, object parameter, string language)
     {
-        NoticeSeverity.Success => InfoBarSeverity.Success,
-        NoticeSeverity.Warning => InfoBarSeverity.Warning,
-        NoticeSeverity.Error => InfoBarSeverity.Error,
-        _ => InfoBarSeverity.Informational,
-    };
+        return value switch
+        {
+            NoticeSeverity.Success => InfoBarSeverity.Success,
+            NoticeSeverity.Warning => InfoBarSeverity.Warning,
+            NoticeSeverity.Error => InfoBarSeverity.Error,
+            _ => InfoBarSeverity.Informational,
+        };
+    }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
 }

@@ -1,4 +1,4 @@
-using System;
+using eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -20,18 +20,21 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
         try
         {
             secretKey = InitLsaString(keyName);
+
             if (value is not null)
             {
                 secretValue = InitLsaString(value);
             }
 
-            var objectAttributes = new LsaObjectAttributes();
+            LsaObjectAttributes objectAttributes = new();
 
             // No system name: the policy of this computer.
-            var result = LsaOpenPolicy(IntPtr.Zero, ref objectAttributes, LsaPolicyAccessRights, out lsaPolicyHandle);
+            uint result = LsaOpenPolicy(IntPtr.Zero, ref objectAttributes, LsaPolicyAccessRights, out lsaPolicyHandle);
+
             if (result != 0)
             {
                 uint winError = LsaNtStatusToWinError(result);
+
                 throw new Win32Exception((int)winError, $"LsaOpenPolicy failed with NTSTATUS 0x{result:X8}.");
             }
 
@@ -50,6 +53,7 @@ public sealed partial class LsaSecretWrapper : ILsaSecretWrapper
             if (result != 0 && !isMissingSecretDeleted)
             {
                 uint winError = LsaNtStatusToWinError(result);
+
                 throw new Win32Exception((int)winError, $"LsaStorePrivateData failed with NTSTATUS 0x{result:X8}.");
             }
         }

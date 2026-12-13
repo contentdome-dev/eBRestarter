@@ -1,22 +1,23 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
-using eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Services;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Domain.Services;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Cleanup.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Services;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Domain.Services;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.RestartCycle;
 
@@ -65,9 +66,15 @@ public sealed class RestarterCycleServiceMutationTests
 
         _cleanupValidator.Validate(Arg.Any<DeleteBrowserContentRequest>()).Returns(ValidationResult.Success());
         _cycleValidator.Validate(Arg.Any<ManageRestarterCycleRequest>()).Returns(call =>
-            string.IsNullOrWhiteSpace(call.Arg<ManageRestarterCycleRequest>().Username)
-                ? ValidationResult.Fail("A username is required.")
-                : ValidationResult.Success());
+        {
+            ManageRestarterCycleRequest request = call.Arg<ManageRestarterCycleRequest>();
+            if (string.IsNullOrWhiteSpace(request.Username))
+            {
+                return ValidationResult.Fail("A username is required.");
+            }
+
+            return ValidationResult.Success();
+        });
 
         _delayPhase
             .ExecuteAsync(Arg.Any<RestartTaskState>(), Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
@@ -81,7 +88,7 @@ public sealed class RestarterCycleServiceMutationTests
             .ExecuteAsync(Arg.Any<ManageRestarterCycleRequest>(), Arg.Any<IOutboundPortBrowser>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
-                if (_runResults.TryDequeue(out var result))
+                if (_runResults.TryDequeue(out BrowserPhaseResult result))
                 {
                     return Task.FromResult(result);
                 }
@@ -90,11 +97,11 @@ public sealed class RestarterCycleServiceMutationTests
                 return WaitForCancellationAsync(call.Arg<CancellationToken>());
             });
 
-        var deleteUseCase = new DeleteBrowserContentUseCase(
+        DeleteBrowserContentUseCase deleteUseCase = new(
             _browserFactory,
             _fileDeletion,
             _cleanupValidator,
-            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
+            NullLogger<DeleteBrowserContentUseCase>.Instance);
 
         _sut = new RestarterCycleService(
             new BrowserCleanupScheduleService(_timeProvider),
@@ -103,7 +110,7 @@ public sealed class RestarterCycleServiceMutationTests
             _delayPhase,
             _runPhase,
             deleteUseCase,
-            Substitute.For<IOutboundPortApplicationLogger<RestarterCycleService>>(),
+            NullLogger<RestarterCycleService>.Instance,
             _timeProvider,
             _cycleValidator);
 
@@ -140,7 +147,7 @@ public sealed class RestarterCycleServiceMutationTests
 
     private async Task<Task> StartAndWaitForRunPhaseAsync()
     {
-        var cycle = _sut.StartAsync();
+        Task cycle = _sut.StartAsync();
         (await _waitingInRunPhase.WaitAsync(WaitTimeout)).ShouldBeTrue("the cycle did not reach the run phase");
         return cycle;
     }
@@ -160,7 +167,7 @@ public sealed class RestarterCycleServiceMutationTests
     {
         _settings.Update(config => config with { Browser = config.Browser with { Selected = selected } });
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         _browserFactory.Received(1).Create(expected);
         _browserFactory.DidNotReceive().Create(Arg.Is<BrowserType>(type => type != expected));
@@ -211,7 +218,7 @@ public sealed class RestarterCycleServiceMutationTests
     {
         _runResults.Enqueue(BrowserPhaseResult.BrowserClosed);
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         _browser.Received(2).Start(Arg.Any<string>());
         await _delayPhase.Received(1).ExecuteAsync(RestartTaskState.Cooldown, EmergencyCooldownSeconds, Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>());
@@ -223,8 +230,8 @@ public sealed class RestarterCycleServiceMutationTests
     [Fact]
     public async Task Cycle_ShouldNotStartAnotherRound_WhenItWasStoppedDuringAPhaseThatIgnoresTheStop()
     {
-        var inCooldown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCooldown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource inCooldown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseCooldown = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _runResults.Enqueue(BrowserPhaseResult.Completed);
         _delayPhase
             .ExecuteAsync(RestartTaskState.Cooldown, Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
@@ -234,9 +241,9 @@ public sealed class RestarterCycleServiceMutationTests
                 return releaseCooldown.Task;
             });
 
-        var cycle = _sut.StartAsync();
+        Task cycle = _sut.StartAsync();
         await inCooldown.Task.WaitAsync(WaitTimeout);
-        var stopping = _sut.StopAsync();
+        Task stopping = _sut.StopAsync();
         releaseCooldown.SetResult();
         await stopping.WaitAsync(WaitTimeout);
         await cycle.WaitAsync(WaitTimeout);
@@ -248,12 +255,12 @@ public sealed class RestarterCycleServiceMutationTests
     [Fact]
     public async Task Cycle_ShouldCloseTheRunningBrowser_BeforeTheScheduledCleanup()
     {
-        var browserRunning = true;
+        bool browserRunning = true;
         _browser.IsRunning.Returns(_ => browserRunning);
         _browser.When(browser => browser.CloseAsync(Arg.Any<CancellationToken>())).Do(_ => browserRunning = false);
         ScheduleMissedCleanup();
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         await _fileDeletion.Received(1).DeleteFilesAsync(
             Arg.Is<IReadOnlyList<string>>(directories => directories.Count == 2 && directories.Contains(CacheDirectory) && directories.Contains(CookiesDirectory)),
@@ -269,7 +276,7 @@ public sealed class RestarterCycleServiceMutationTests
     {
         ScheduleMissedCleanup();
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         ProgressSnapshot().ShouldNotContain(progress => progress.Notice == CycleNotice.CleanupFailed);
         await _delayPhase.DidNotReceive().ExecuteAsync(RestartTaskState.Cooldown, Arg.Any<int>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>());
@@ -286,7 +293,7 @@ public sealed class RestarterCycleServiceMutationTests
             .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
             .Do(_ => _settings.Update(config => config with { Browser = config.Browser.WithCleanupInterval(0, _timeProvider) }));
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         _settings.Current.Browser.DeleteBrowserCacheIntervalDays.ShouldBe(0);
         _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(DateTime.MinValue);
@@ -302,7 +309,7 @@ public sealed class RestarterCycleServiceMutationTests
             .When(deletion => deletion.DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>()))
             .Do(_ => _settings.Update(config => config with { Browser = config.Browser with { DeleteBrowserCacheIntervalDays = 3 } }));
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         _settings.Current.Browser.NextBrowserDeleteCacheDate.ShouldBe(Today.AddDays(3));
 
@@ -315,9 +322,9 @@ public sealed class RestarterCycleServiceMutationTests
         _cleanupValidator.Validate(Arg.Any<DeleteBrowserContentRequest>()).Returns(ValidationResult.Fail("Rejected."));
         ScheduleMissedCleanup();
 
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
-        var progress = ProgressSnapshot();
+        RestarterCycleProgress[] progress = ProgressSnapshot();
         progress.ShouldContain(new RestarterCycleProgress(RestartTaskState.Cleaning, 0));
         progress.ShouldContain(new RestarterCycleProgress(RestartTaskState.Cooldown, EmergencyCooldownSeconds, CycleNotice.CleanupFailed));
         await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
@@ -328,11 +335,11 @@ public sealed class RestarterCycleServiceMutationTests
     [Fact]
     public async Task StopAsync_ShouldAllowFurtherStopsAndStarts()
     {
-        var firstCycle = await StartAndWaitForRunPhaseAsync();
+        Task firstCycle = await StartAndWaitForRunPhaseAsync();
         await StopAsync(firstCycle);
 
         await _sut.StopAsync().WaitAsync(WaitTimeout);
-        var secondCycle = await StartAndWaitForRunPhaseAsync();
+        Task secondCycle = await StartAndWaitForRunPhaseAsync();
 
         _sut.IsRunning.ShouldBeTrue();
 
@@ -344,8 +351,8 @@ public sealed class RestarterCycleServiceMutationTests
     public async Task StopAsync_ShouldReturnOnlyAfterTheCycleHasEnded()
     {
         // The run phase ignores the stop request here, so the cycle can only end after the test releases it.
-        var inRunPhase = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRunPhase = new TaskCompletionSource<BrowserPhaseResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource inRunPhase = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<BrowserPhaseResult> releaseRunPhase = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _runPhase
             .ExecuteAsync(Arg.Any<ManageRestarterCycleRequest>(), Arg.Any<IOutboundPortBrowser>(), Arg.Any<Action<RestartTaskState, int>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -354,13 +361,13 @@ public sealed class RestarterCycleServiceMutationTests
                 return releaseRunPhase.Task;
             });
 
-        var cycle = _sut.StartAsync();
+        Task cycle = _sut.StartAsync();
         await inRunPhase.Task.WaitAsync(WaitTimeout);
-        var stopping = _sut.StopAsync();
-        var stoppedBeforeTheCycleEnded = stopping.IsCompleted;
+        Task stopping = _sut.StopAsync();
+        bool stoppedBeforeTheCycleEnded = stopping.IsCompleted;
         releaseRunPhase.SetResult(BrowserPhaseResult.Completed);
         await stopping.WaitAsync(WaitTimeout);
-        var finalProgress = ProgressSnapshot()[^1];
+        RestarterCycleProgress finalProgress = ProgressSnapshot()[^1];
         await cycle.WaitAsync(WaitTimeout);
 
         stoppedBeforeTheCycleEnded.ShouldBeFalse();
@@ -372,7 +379,7 @@ public sealed class RestarterCycleServiceMutationTests
     [Fact]
     public async Task StopAsync_ShouldNoLongerReportRunning_WhenTheFinalIdleStateIsReported()
     {
-        var runningWhenIdleWasReported = new List<bool>();
+        List<bool> runningWhenIdleWasReported = new();
         _sut.ProgressChanged += (_, progress) =>
         {
             if (progress.State == RestartTaskState.Idle)
@@ -380,7 +387,7 @@ public sealed class RestarterCycleServiceMutationTests
                 runningWhenIdleWasReported.Add(_sut.IsRunning);
             }
         };
-        var cycle = await StartAndWaitForRunPhaseAsync();
+        Task cycle = await StartAndWaitForRunPhaseAsync();
 
         await StopAsync(cycle);
 

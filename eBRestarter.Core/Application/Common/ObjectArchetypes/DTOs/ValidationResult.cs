@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Common.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.Common.ObjectArchetypes.DTOs;
 
 public sealed record ValidationResult(bool IsValid, IReadOnlyList<ValidationError> Errors)
 {
@@ -6,5 +6,10 @@ public sealed record ValidationResult(bool IsValid, IReadOnlyList<ValidationErro
 
     public static ValidationResult Fail(string errorMessage) => new(false, [new ValidationError(errorMessage)]);
 
-    public static ValidationResult Fail(IEnumerable<string> errorMessages) => new(false, [.. errorMessages.Select(m => new ValidationError(m))]);
+    public static ValidationResult Fail(IEnumerable<string> errorMessages)
+    {
+        ValidationError[] errors = [.. errorMessages.Select(message => new ValidationError(message))];
+
+        return new ValidationResult(false, errors);
+    }
 }

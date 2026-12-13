@@ -1,7 +1,7 @@
 using Shouldly;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Providers;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.BehavioralComponents.Providers;
+using eBRestarter.Application.Settings.ObjectArchetypes.DTOs;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Settings;
@@ -11,7 +11,7 @@ public sealed class StartupConfigProviderMutationTests
 {
     private static StartupDisplayPreferences Retrieve(int language, string theme)
     {
-        var (store, _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
+        (eBRestarter.Application.Settings.BehavioralComponents.Services.SettingsStoreService? store, InMemoryAppConfigRepository _) = InMemoryAppConfigRepository.CreateStore(new AppConfig
         {
             Settings = new GeneralSettings { Language = language, Theme = theme },
         });

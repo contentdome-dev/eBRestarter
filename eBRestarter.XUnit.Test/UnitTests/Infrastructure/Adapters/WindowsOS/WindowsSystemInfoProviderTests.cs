@@ -5,7 +5,7 @@ using System;
 using Xunit;
 using NSubstitute.ExceptionExtensions;
 using Microsoft.Extensions.Logging.Testing;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
@@ -35,7 +35,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetSystemValue(RegistryPathCurrentVersion, "DisplayVersion")
                          .Returns("22H2");
 
-            var result = _sut.RetrieveCurrentOsDisplayVersion();
+            string result = _sut.RetrieveCurrentOsDisplayVersion();
 
             result.ShouldBe("22H2");
         }
@@ -49,7 +49,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetSystemValue(RegistryPathCurrentVersion, "DisplayVersion")
                          .Returns(invalidValue);
 
-            var result = _sut.RetrieveCurrentOsDisplayVersion();
+            string result = _sut.RetrieveCurrentOsDisplayVersion();
 
             result.ShouldBe("Unknown");
         }
@@ -60,7 +60,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetSystemValue(Arg.Any<string>(), Arg.Any<string>())
                          .Throws(new UnauthorizedAccessException("No rights"));
 
-            var result = _sut.RetrieveCurrentOsDisplayVersion();
+            string result = _sut.RetrieveCurrentOsDisplayVersion();
 
             result.ShouldBe("Error");
         }
@@ -73,7 +73,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
 
             string expectedBuild = $"{Environment.OSVersion.Version.Build}.1234";
 
-            var result = _sut.RetrieveCurrentOsBuildVersion();
+            string result = _sut.RetrieveCurrentOsBuildVersion();
 
             result.ShouldBe(expectedBuild);
         }
@@ -86,7 +86,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
 
             string expectedBuild = $"{Environment.OSVersion.Version.Build}.0";
 
-            var result = _sut.RetrieveCurrentOsBuildVersion();
+            string result = _sut.RetrieveCurrentOsBuildVersion();
 
             result.ShouldBe(expectedBuild);
         }
@@ -97,7 +97,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetSystemValue(Arg.Any<string>(), Arg.Any<string>())
                          .Throws(new Exception("Registry error"));
 
-            var result = _sut.RetrieveCurrentOsBuildVersion();
+            string result = _sut.RetrieveCurrentOsBuildVersion();
 
             result.ShouldBe("Error");
         }
@@ -114,7 +114,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttp, "ProgId").Returns(progId);
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttps, "ProgId").Returns(progId);
 
-            var result = _sut.RetrieveCurrentStandardBrowserName();
+            string result = _sut.RetrieveCurrentStandardBrowserName();
 
             result.ShouldBe(expectedBrowserName);
         }
@@ -125,7 +125,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttp, "ProgId").Returns("ChromeHTML");
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttps, "ProgId").Returns("FirefoxURL");
 
-            var result = _sut.RetrieveCurrentStandardBrowserName();
+            string result = _sut.RetrieveCurrentStandardBrowserName();
 
             result.ShouldBe("Chrome");
         }
@@ -139,7 +139,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttp, "ProgId").Returns(httpProgId);
             _mockRegistry.GetUserValue(RegistryPathUserChoiceHttps, "ProgId").Returns(httpsProgId);
 
-            var result = _sut.RetrieveCurrentStandardBrowserName();
+            string result = _sut.RetrieveCurrentStandardBrowserName();
 
             result.ShouldBe("-");
         }
@@ -150,7 +150,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters.WindowsOS
             _mockRegistry.GetUserValue(Arg.Any<string>(), Arg.Any<string>())
                          .Throws(new UnauthorizedAccessException("No rights for HKCU"));
 
-            var result = _sut.RetrieveCurrentStandardBrowserName();
+            string result = _sut.RetrieveCurrentStandardBrowserName();
 
             result.ShouldBe("-");
         }

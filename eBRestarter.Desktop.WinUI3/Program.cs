@@ -26,7 +26,7 @@ public static partial class Program
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
-        var mainInstance = AppInstance.FindOrRegisterForKey(MainInstanceKey);
+        AppInstance mainInstance = AppInstance.FindOrRegisterForKey(MainInstanceKey);
 
         if (!mainInstance.IsCurrent)
         {
@@ -36,9 +36,9 @@ public static partial class Program
 
         mainInstance.Activated += OnActivatedByAnotherStart;
 
-        Application.Start(callbackParams =>
+        Microsoft.UI.Xaml.Application.Start(callbackParams =>
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+            DispatcherQueueSynchronizationContext context = new(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App();
         });
@@ -51,7 +51,7 @@ public static partial class Program
         // This process received the user's click, so it may pass the right to take the foreground on.
         AllowSetForegroundWindow(mainInstance.ProcessId);
 
-        var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        AppActivationArguments activation = AppInstance.GetCurrent().GetActivatedEventArgs();
 
         try
         {
@@ -64,7 +64,10 @@ public static partial class Program
         }
     }
 
-    private static void OnActivatedByAnotherStart(object? sender, AppActivationArguments args) => App.BringMainWindowToFront();
+    private static void OnActivatedByAnotherStart(object? sender, AppActivationArguments args)
+    {
+        App.BringMainWindowToFront();
+    }
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -9,13 +9,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.ObjectArchetypes.DTOs;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -149,11 +149,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            _logger.LogError(
-                LogEventIds.Update.BrowserInstallerCleanupFailed,
-                exception,
-                "The installer of {BrowserName} could not be run.",
-                _browserInfo.Name);
+            LogBrowserInstallerActivity(LogLevel.Error, exception, "The installer could not be run", _browserInfo.Name);
 
             return false;
         }
@@ -166,10 +162,15 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     }
 
     [RelayCommand]
-    private void ChooseBrowser() => _browserCatalog.SelectBrowser(_browserInfo.Type);
+    private void ChooseBrowser()
+    {
+        _browserCatalog.SelectBrowser(_browserInfo.Type);
+    }
 
-    private static double FormatMegabytesFromBytes(long byteCount) =>
-        byteCount / (1024d * 1024d);
+    private static double FormatMegabytesFromBytes(long byteCount)
+    {
+        return byteCount / (1024d * 1024d);
+    }
 
     private void NotifyBrowserInstallSnapshotChanged()
     {
@@ -212,23 +213,20 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(_browserInfo.DownloadUrl))
         {
-            _logger.LogWarning(
-                LogEventIds.Update.UpdateDownloadUrlMissing,
-                "No download URL is configured for {BrowserName}; the download was not started.",
-                _browserInfo.Name);
+            LogDownloadUrlMissing(_browserInfo.Name);
 
             return;
         }
 
         // Each download keeps its own source: a cancel resets the field right away, and a download started
         // afterwards replaces it, so the field cannot tell whether this download was cancelled.
-        var cancellationSource = new CancellationTokenSource();
+        CancellationTokenSource cancellationSource = new();
         _downloadCancellationTokenSource = cancellationSource;
 
         IsDownloadActive = true;
         RefreshBrowserVersionText();
 
-        var progressHandler = new Progress<DownloadProgressStatus>(downloadProgressStatus =>
+        Progress<DownloadProgressStatus> progressHandler = new(downloadProgressStatus =>
         {
             DownloadProgressValue = downloadProgressStatus.Percentage;
             DownloadSizeText = $"{FormatMegabytesFromBytes(downloadProgressStatus.BytesReceived):0.00} MB / {FormatMegabytesFromBytes(downloadProgressStatus.TotalBytes):0.00} MB";
@@ -236,7 +234,7 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
 
         try
         {
-            var downloadPath = await _downloadBrowserUseCase.DownloadInstallerAsync(
+            string downloadPath = await _downloadBrowserUseCase.DownloadInstallerAsync(
                 _browserInfo.Name,
                 _browserInfo.DownloadUrl,
                 progressHandler,
@@ -246,20 +244,16 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         }
         catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
         {
-            _logger.LogDebug(
-                LogEventIds.Update.BrowserInstallerCleanupFailed,
-                "Download of {BrowserName} was cancelled by the user; cleaning up the partial file.",
-                _browserInfo.Name);
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                LogBrowserInstallerActivity(LogLevel.Debug, null, "Download was cancelled by the user; cleaning up the partial file", _browserInfo.Name);
+            }
 
             _downloadBrowserUseCase.CleanupPartialDownload(_browserInfo.Name);
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                LogEventIds.Update.BrowserInstallerCleanupFailed,
-                ex,
-                "Downloading or installing {BrowserName} failed.",
-                _browserInfo.Name);
+            LogBrowserInstallerActivity(LogLevel.Error, ex, "Downloading or installing failed", _browserInfo.Name);
             _downloadBrowserUseCase.CleanupPartialDownload(_browserInfo.Name);
         }
         finally
@@ -299,4 +293,15 @@ public sealed partial class ViewModelBrowserItem : ObservableObject
         _browserInfo = updatedBrowserInfo;
         NotifyBrowserInstallSnapshotChanged();
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.BrowserInstallerCleanupFailed,
+        Message = "{Details} for {BrowserName}.")]
+    private partial void LogBrowserInstallerActivity(LogLevel level, Exception? exception, string details, string browserName);
+
+    [LoggerMessage(
+        EventId = LogEventIds.Update.UpdateDownloadUrlMissing,
+        Level = LogLevel.Warning,
+        Message = "No download URL is configured for {BrowserName}; the download was not started.")]
+    private partial void LogDownloadUrlMissing(string browserName);
 }

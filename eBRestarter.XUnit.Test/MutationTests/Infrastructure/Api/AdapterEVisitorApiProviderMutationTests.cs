@@ -3,7 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
@@ -65,7 +65,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
                 Content = call.Arg<ApiRequest>().Url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
             });
 
-        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+        EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
         result.ShouldBeNull();
     }
@@ -97,7 +97,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
                 };
             });
 
-        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+        EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
         result.ShouldBeNull();
         _logger.LatestRecord.Exception.ShouldBeOfType<HttpRequestException>().Message.ShouldBe($"The request for the {dataType} failed.");
@@ -110,7 +110,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
 
-        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+        EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
         ShouldBeEmptyEarnings(result);
     }
@@ -126,7 +126,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
                 Content = call.Arg<ApiRequest>().Url.Contains("earnings_hourly", StringComparison.Ordinal) ? HourlyJson : HistoricalJson,
             });
 
-        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+        EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
         result.ShouldNotBeNull();
         result.HourlyEarnings[2].ShouldBe(1.5);
@@ -143,7 +143,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
 
-        var result = await CreateSut().RetrieveEarningsAsync(Credentials);
+        EarningsData? result = await CreateSut().RetrieveEarningsAsync(Credentials);
 
         result.ShouldBeNull();
     }
@@ -153,7 +153,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = IpJson });
 
-        var result = await CreateSut().RetrieveIpInfoAsync();
+        IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
         result.ShouldBe(new IpInfoData("203.0.113.7", "host.example", "DE", "Germany"));
         await _restClient.Received(1).ExecuteGetAsync(
@@ -166,7 +166,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         RespondToEverything(new ApiResponse { IsSuccess = false, StatusCode = ResponseCode.InternalServerError, Content = IpJson });
 
-        var result = await CreateSut().RetrieveIpInfoAsync();
+        IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
         result.ShouldBeNull();
     }
@@ -178,7 +178,7 @@ public sealed class AdapterEVisitorApiProviderMutationTests
     {
         RespondToEverything(new ApiResponse { IsSuccess = true, StatusCode = ResponseCode.Success, Content = content });
 
-        var result = await CreateSut().RetrieveIpInfoAsync();
+        IpInfoData? result = await CreateSut().RetrieveIpInfoAsync();
 
         result.ShouldBeNull();
     }
@@ -197,14 +197,18 @@ public sealed class AdapterEVisitorApiProviderMutationTests
 
     private AdapterEVisitorApiProvider CreateSut() => new(_logger, _restClient, _timeProvider);
 
-    private void RespondToEverything(ApiResponse response) =>
+    private void RespondToEverything(ApiResponse response)
+    {
         _restClient.ExecuteGetAsync(Arg.Any<ApiRequest>(), Arg.Any<CancellationToken>()).Returns(response);
+    }
 
-    private Task<ApiResponse> ShouldHaveRequested(string url) =>
-        _restClient.Received(1).ExecuteGetAsync(
+    private Task<ApiResponse> ShouldHaveRequested(string url)
+    {
+        return _restClient.Received(1).ExecuteGetAsync(
             Arg.Is<ApiRequest>(request => request.Url == url
                 && request.Method == ApiHttpMethod.GET
                 && request.Username == Credentials.Username
                 && request.Password == Credentials.ApiKey),
             Arg.Any<CancellationToken>());
+    }
 }

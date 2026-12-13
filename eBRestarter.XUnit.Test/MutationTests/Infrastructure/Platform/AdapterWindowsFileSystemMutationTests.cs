@@ -90,7 +90,7 @@ public sealed class AdapterWindowsFileSystemMutationTests : IDisposable
     {
         string path = WriteFile("data.txt", "content");
 
-        using var reader = new StreamReader(_sut.OpenRead(path));
+        using StreamReader reader = new(_sut.OpenRead(path));
 
         reader.ReadToEnd().ShouldBe("content");
     }

@@ -17,14 +17,17 @@ public sealed class WinUIStringResourceWrapper : IStringResourceSource
 
     public WinUIStringResourceWrapper()
     {
-        var resourceManager = new ResourceManager();
+        ResourceManager resourceManager = new();
         _resourceContext = resourceManager.CreateResourceContext();
         _resourceMap = resourceManager.MainResourceMap;
     }
 
     public string LanguageOverride => ApplicationLanguages.PrimaryLanguageOverride;
 
-    public void UseLanguage(string language) => _resourceContext.QualifierValues[KeyQualifierLanguage] = language;
+    public void UseLanguage(string language)
+    {
+        _resourceContext.QualifierValues[KeyQualifierLanguage] = language;
+    }
 
     public string? FindString(string key) => _resourceMap.GetValue($"{ResourcePathPrefix}{key}", _resourceContext)?.ValueAsString;
 }

@@ -1,4 +1,4 @@
-namespace eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+namespace eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 public static class EVisitorLinks
 {

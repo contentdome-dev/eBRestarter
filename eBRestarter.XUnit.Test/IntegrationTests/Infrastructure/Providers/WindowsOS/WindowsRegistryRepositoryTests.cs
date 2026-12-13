@@ -28,7 +28,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
             string expectedValue = "Hello Registry!";
 
             _sut.SetUserValue(_tempTestKey, valueName, expectedValue);
-            var actualValue = _sut.GetUserValue(_tempTestKey, valueName);
+            object? actualValue = _sut.GetUserValue(_tempTestKey, valueName);
 
             actualValue.ShouldNotBeNull();
             actualValue.ToString().ShouldBe(expectedValue);
@@ -41,7 +41,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
             _sut.SetUserValue(_tempTestKey, valueName, "Trash");
 
             _sut.DeleteUserValue(_tempTestKey, valueName);
-            var resultAfterDelete = _sut.GetUserValue(_tempTestKey, valueName);
+            object? resultAfterDelete = _sut.GetUserValue(_tempTestKey, valueName);
 
             resultAfterDelete.ShouldBeNull();
             Should.NotThrow(() => _sut.DeleteUserValue(_tempTestKey, valueName));
@@ -66,7 +66,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
         [Fact]
         public void GetCurrentUserValues_ShouldReturnEmptyDictionary_WhenKeyDoesNotExist()
         {
-            var results = _sut.GetUserValues($@"Software\GhostKey_{Guid.NewGuid()}");
+            Dictionary<string, object> results = _sut.GetUserValues($@"Software\GhostKey_{Guid.NewGuid()}");
 
             results.ShouldNotBeNull();
             results.ShouldBeEmpty();
@@ -78,7 +78,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
             string winNtPath = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
             string valueName = "ProductName";
 
-            var result = _sut.GetSystemValue(winNtPath, valueName);
+            object? result = _sut.GetSystemValue(winNtPath, valueName);
 
             result.ShouldNotBeNull();
             string? productName = result.ToString();
@@ -94,16 +94,16 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
             Assert.SkipWhen(IsElevated(), "The test process has administrator rights; the test does not write to HKLM.");
             string hklmTestKey = $@"SOFTWARE\eBRestarter_HKLM_Test_{Guid.NewGuid()}";
 
-            var exception = Should.Throw<Exception>(() => _sut.SetSystemValue(hklmTestKey, "AdminTest", "Success"));
+            Exception exception = Should.Throw<Exception>(() => _sut.SetSystemValue(hklmTestKey, "AdminTest", "Success"));
 
             (exception is UnauthorizedAccessException or SecurityException).ShouldBeTrue();
-            using var key = Registry.LocalMachine.OpenSubKey(hklmTestKey);
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(hklmTestKey);
             key.ShouldBeNull();
         }
 
         private static bool IsElevated()
         {
-            using var identity = WindowsIdentity.GetCurrent();
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
@@ -111,7 +111,7 @@ namespace eBRestarter.XUnit.Test.IntegrationTests.Infrastructure.Providers.Windo
         {
             try
             {
-                using var baseKey = Registry.CurrentUser.OpenSubKey("Software", true);
+                using RegistryKey? baseKey = Registry.CurrentUser.OpenSubKey("Software", true);
                 if (baseKey != null)
                 {
                     string keyToDelete = _tempTestKey.Replace(@"Software\", "", StringComparison.OrdinalIgnoreCase);

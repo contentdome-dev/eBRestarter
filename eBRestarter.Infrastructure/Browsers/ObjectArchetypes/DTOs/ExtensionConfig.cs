@@ -1,4 +1,4 @@
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.ObjectArchetypes.DTOs;
 

@@ -1,8 +1,9 @@
 using System.Management;
 using Microsoft.Extensions.Logging.Testing;
 using Shouldly;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
 using eBRestarter.Infrastructure.SystemInfo.Adapters.Outbound;
+using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.SystemInfo;
 
@@ -17,11 +18,13 @@ public sealed class AdapterWmiHardwareProviderMutationTests
     {
         string expectedProcessor = QueryFirst("Win32_Processor", "Name") ?? "N/A";
         string expectedGraphicsCard = QueryFirst("Win32_VideoController", "Name") ?? "N/A";
-        string expectedMemory = long.TryParse(QueryFirst("Win32_OperatingSystem", "TotalVisibleMemorySize"), out long kilobytes)
-            ? (kilobytes * 1024).ToSizeSuffix()
-            : "N/A";
+        string expectedMemory = "N/A";
+        if (long.TryParse(QueryFirst("Win32_OperatingSystem", "TotalVisibleMemorySize"), out long kilobytes))
+        {
+            expectedMemory = (kilobytes * 1024).ToSizeSuffix();
+        }
 
-        var info = await CreateSut().RetrieveHardwareInfoAsync();
+        HardwareInfo info = await CreateSut().RetrieveHardwareInfoAsync();
 
         info.ShouldNotBeNull();
         info.ProcessorName.ShouldBe(expectedProcessor);
@@ -43,8 +46,8 @@ public sealed class AdapterWmiHardwareProviderMutationTests
 
     private static string? QueryFirst(string wmiClass, string property)
     {
-        using var searcher = new ManagementObjectSearcher($"SELECT {property} FROM {wmiClass}");
-        using var results = searcher.Get();
+        using ManagementObjectSearcher searcher = new($"SELECT {property} FROM {wmiClass}");
+        using ManagementObjectCollection results = searcher.Get();
 
         foreach (ManagementBaseObject result in results)
         {

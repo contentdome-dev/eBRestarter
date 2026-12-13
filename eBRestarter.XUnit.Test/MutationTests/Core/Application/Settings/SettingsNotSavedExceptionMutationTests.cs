@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.Settings;
 
@@ -15,9 +15,9 @@ public sealed class SettingsNotSavedExceptionMutationTests
     [Fact]
     public void Constructor_ShouldKeepTheMessageAndTheCause()
     {
-        var cause = new IOException("locked");
+        IOException cause = new("locked");
 
-        var exception = new SettingsNotSavedException("not saved", cause);
+        SettingsNotSavedException exception = new("not saved", cause);
 
         exception.Message.ShouldBe("not saved");
         exception.InnerException.ShouldBeSameAs(cause);

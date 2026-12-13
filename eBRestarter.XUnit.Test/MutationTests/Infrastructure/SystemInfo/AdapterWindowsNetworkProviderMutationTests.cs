@@ -19,7 +19,7 @@ public sealed class AdapterWindowsNetworkProviderMutationTests
     [Fact]
     public void RetrieveAllNetworkInterfaces_ShouldIncludeTheLoopbackInterface()
     {
-        var interfaces = new AdapterWindowsNetworkProvider().RetrieveAllNetworkInterfaces();
+        NetworkInterface[] interfaces = new AdapterWindowsNetworkProvider().RetrieveAllNetworkInterfaces();
 
         interfaces.ShouldNotBeNull();
         interfaces.ShouldContain(networkInterface => networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback);

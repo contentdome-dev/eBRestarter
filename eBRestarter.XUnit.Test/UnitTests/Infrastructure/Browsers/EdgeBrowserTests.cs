@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
 
@@ -12,15 +13,15 @@ public class EdgeBrowserTests
     [Fact]
     public void ResolvePaths_ShouldTargetTheDefaultProfileOfTheDedicatedUserDataDirectory()
     {
-        var doubles = new BrowserTestDoubles();
+        BrowserTestDoubles doubles = new();
         string expectedDefaultProfilePath = $@"{BrowserTestDoubles.ProfileOf(BrowserType.Edge)}\Default";
         doubles.FileSystem.DirectoryExists(expectedDefaultProfilePath).Returns(true);
         doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
-        var browser = new AdapterEdgeBrowserWrapper(
+        AdapterEdgeBrowserWrapper browser = new(
             doubles.ProcessControl, doubles.Registry, doubles.FileSystem, doubles.ProcessService, doubles.StoragePaths,
             new FakeLogger<AdapterEdgeBrowserWrapper>());
 
-        var paths = browser.ResolvePaths();
+        BrowserPaths paths = browser.ResolvePaths();
 
         paths.CacheDirs.ShouldContain($@"{expectedDefaultProfilePath}\GPUCache");
         paths.CookiesDirs.ShouldContain($@"{expectedDefaultProfilePath}\Network");

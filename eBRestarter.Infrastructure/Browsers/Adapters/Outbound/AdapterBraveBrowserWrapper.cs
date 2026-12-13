@@ -1,27 +1,13 @@
-﻿using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using Microsoft.Extensions.Logging;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed class AdapterBraveBrowserWrapper(
-    IOutboundPortOsProcessControl processControlPort,
-    IOutboundPortSystemConfigurationRepository settingsPort,
-    IOutboundPortFileSystem fileSystemPort,
-    IBrowserProcessService processService,
-    IOutboundPortOsAppPathProvider storagePaths,
-    ILogger<AdapterBraveBrowserWrapper> logger)
-    : AdapterChromiumBrowserBaseWrapper(
-        processControlPort,
-        settingsPort,
-        fileSystemPort,
-        processService,
-        storagePaths,
-        logger)
+public sealed class AdapterBraveBrowserWrapper : AdapterChromiumBrowserBaseWrapper
 {
-
     private const string ChromeWebStoreExtensionBaseUrl = "https://chrome.google.com/webstore/detail/ebesucher-addon/";
     private const string DefaultBrowserRegistryName = "Brave";
     private const string DefaultDisplayName = "Brave";
@@ -32,6 +18,23 @@ public sealed class AdapterBraveBrowserWrapper(
     private const string DefaultProgramFilesSubPath = @"BraveSoftware\Brave-Browser\Application";
     private const string DefaultRegistryKeyVersion = @"Software\BraveSoftware\Brave-Browser\BLBeacon";
     private const string DefaultUninstallSubKey = "BraveSoftware Brave-Browser";
+
+    public AdapterBraveBrowserWrapper(
+        IOutboundPortOsProcessControl processControlPort,
+        IOutboundPortSystemConfigurationRepository settingsPort,
+        IOutboundPortFileSystem fileSystemPort,
+        IBrowserProcessService processService,
+        IOutboundPortOsAppPathProvider storagePaths,
+        ILogger<AdapterBraveBrowserWrapper> logger)
+        : base(
+            processControlPort,
+            settingsPort,
+            fileSystemPort,
+            processService,
+            storagePaths,
+            logger)
+    {
+    }
 
 
 

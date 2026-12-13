@@ -1,13 +1,13 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Cleanup.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Cleanup.Ports.Outbound;
-using eBRestarter.Core.Application.Cleanup.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Cleanup.ObjectArchetypes.Enums;
+using eBRestarter.Application.Cleanup.Ports.Outbound;
+using eBRestarter.Application.Cleanup.UseCases;
 using eBRestarter.Infrastructure.Cleanup.BehavioralComponents.Validators;
 using eBRestarter.Infrastructure.Common.Adapters.Outbound;
 using eBRestarter.XUnit.Test.Shared.TestDoubles;
@@ -31,17 +31,19 @@ public sealed class DeleteBrowserContentUseCaseTests
             _browserFactory,
             _fileDeletion,
             new AdapterFluentValidationWrapper<DeleteBrowserContentRequest>(new DeleteBrowserContentValidator()),
-            Substitute.For<IOutboundPortApplicationLogger<DeleteBrowserContentUseCase>>());
+            NullLogger<DeleteBrowserContentUseCase>.Instance);
     }
 
     private static DeleteBrowserContentRequest Request(bool cookies = true, bool cache = true, bool forceClose = false) =>
         new(BrowserType.Chrome, DeleteCookies: cookies, DeleteCache: cache, ForceCloseProcess: forceClose);
 
-    private Task<DeleteBrowserContentResult> ExecuteAsync(DeleteBrowserContentRequest request, List<DeleteBrowserContentProgress>? updates = null) =>
-        _sut.ExecuteAsync(
+    private Task<DeleteBrowserContentResult> ExecuteAsync(DeleteBrowserContentRequest request, List<DeleteBrowserContentProgress>? updates = null)
+    {
+        return _sut.ExecuteAsync(
             request,
             new SynchronousProgress<DeleteBrowserContentProgress>(progress => updates?.Add(progress)),
             TestContext.Current.CancellationToken);
+    }
 
     [Fact]
     public async Task ExecuteAsync_ShouldThrowArgumentNullException_WhenRequestIsNull()
@@ -58,7 +60,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     [Fact]
     public async Task ExecuteAsync_ShouldReturnInvalidRequest_WhenNothingIsSelected()
     {
-        var result = await ExecuteAsync(Request(cookies: false, cache: false));
+        DeleteBrowserContentResult result = await ExecuteAsync(Request(cookies: false, cache: false));
 
         (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.InvalidRequest }).ShouldBeTrue();
         await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
@@ -69,7 +71,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     {
         _browser.ResolvePaths().Returns(new BrowserPaths([], [], []));
 
-        var result = await ExecuteAsync(Request());
+        DeleteBrowserContentResult result = await ExecuteAsync(Request());
 
         (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.NothingToClean }).ShouldBeTrue();
     }
@@ -79,7 +81,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     {
         _browser.IsRunning.Returns(true);
 
-        var result = await ExecuteAsync(Request());
+        DeleteBrowserContentResult result = await ExecuteAsync(Request());
 
         (result is DeleteBrowserContentProcessConflict).ShouldBeTrue();
         await _fileDeletion.DidNotReceiveWithAnyArgs().DeleteFilesAsync(default!, default!, default);
@@ -88,9 +90,9 @@ public sealed class DeleteBrowserContentUseCaseTests
     [Fact]
     public async Task ExecuteAsync_ShouldCloseTheBrowserFirst_WhenForceCloseIsRequested()
     {
-        var updates = new List<DeleteBrowserContentProgress>();
+        List<DeleteBrowserContentProgress> updates = new();
 
-        var result = await ExecuteAsync(Request(forceClose: true), updates);
+        DeleteBrowserContentResult result = await ExecuteAsync(Request(forceClose: true), updates);
 
         await _browser.Received(1).CloseAsync(Arg.Any<CancellationToken>());
         updates[0].Stage.ShouldBe(CleanupStage.ClosingBrowser);
@@ -124,7 +126,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     [Fact]
     public async Task ExecuteAsync_ShouldReportFinished_AfterAllDirectories()
     {
-        var updates = new List<DeleteBrowserContentProgress>();
+        List<DeleteBrowserContentProgress> updates = new();
 
         await ExecuteAsync(Request(), updates);
 
@@ -138,7 +140,7 @@ public sealed class DeleteBrowserContentUseCaseTests
             .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<int>(new IOException("locked")));
 
-        var result = await ExecuteAsync(Request());
+        DeleteBrowserContentResult result = await ExecuteAsync(Request());
 
         (result is DeleteBrowserContentFailure { Reason: CleanupFailureReason.Unexpected }).ShouldBeTrue();
     }
@@ -146,7 +148,7 @@ public sealed class DeleteBrowserContentUseCaseTests
     [Fact]
     public async Task ExecuteAsync_ShouldPropagateCancellation()
     {
-        using var cts = new CancellationTokenSource();
+        using CancellationTokenSource cts = new();
         await cts.CancelAsync();
         _fileDeletion
             .DeleteFilesAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<IProgress<int>>(), Arg.Any<CancellationToken>())

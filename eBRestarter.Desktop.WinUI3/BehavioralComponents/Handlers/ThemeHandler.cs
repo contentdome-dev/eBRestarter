@@ -10,26 +10,32 @@ using eBRestarter.Presentation.ObjectArchetypes.Enums;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Handlers;
 
-public sealed class ThemeHandler(
-    IAppWindowHelper appWindowHelper,
-    IMainWindowProvider mainWindowProvider) : IThemeHandler
+public sealed class ThemeHandler : IThemeHandler
 {
-    private readonly IAppWindowHelper _appWindowHelper = appWindowHelper;
-    private readonly IMainWindowProvider _mainWindowProvider = mainWindowProvider;
+    private readonly IAppWindowHelper _appWindowHelper;
+    private readonly IMainWindowProvider _mainWindowProvider;
+
+    public ThemeHandler(
+        IAppWindowHelper appWindowHelper,
+        IMainWindowProvider mainWindowProvider)
+    {
+        _appWindowHelper = appWindowHelper;
+        _mainWindowProvider = mainWindowProvider;
+    }
 
     public AppTheme CurrentTheme { get; private set; } = AppTheme.Light;
 
     public void SetTheme(AppTheme theme)
     {
         bool isDark = theme == AppTheme.Dark;
-        var elementTheme = theme switch
+        ElementTheme elementTheme = theme switch
         {
             AppTheme.Dark => ElementTheme.Dark,
             AppTheme.Light => ElementTheme.Light,
             _ => ElementTheme.Default
         };
 
-        var mainWindow = _mainWindowProvider.MainWindow;
+        Window? mainWindow = _mainWindowProvider.MainWindow;
 
         if (mainWindow?.Content is FrameworkElement rootElement)
         {
@@ -49,5 +55,8 @@ public sealed class ThemeHandler(
         CurrentTheme = theme;
     }
 
-    public void SetTheme(string themeName) => SetTheme(AppThemeHelper.ParseThemeName(themeName));
+    public void SetTheme(string themeName)
+    {
+        SetTheme(AppThemeHelper.ParseThemeName(themeName));
+    }
 }

@@ -8,7 +8,18 @@ public sealed class MainWindowProvider : IMainWindowProvider
 {
     private Window? _mainWindow;
 
-    public Window MainWindow => _mainWindow ?? throw new InvalidOperationException("MainWindow is not set yet.");
+    public Window MainWindow
+    {
+        get
+        {
+            if (_mainWindow is null)
+            {
+                throw new InvalidOperationException("MainWindow is not set yet.");
+            }
+
+            return _mainWindow;
+        }
+    }
 
     public void SetMainWindow(Window window)
     {

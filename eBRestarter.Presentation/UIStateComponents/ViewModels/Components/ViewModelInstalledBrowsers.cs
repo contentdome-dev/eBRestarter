@@ -1,16 +1,17 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Attributes;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Common.Attributes;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Settings.Ports.Inbound;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using eBRestarter.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 
@@ -87,11 +88,11 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
     /// <summary>Updates existing entries in place so that running downloads keep their state.</summary>
     public async Task LoadBrowsersSmartAsync()
     {
-        var freshBrowserInfos = await _browserCatalog.FindBrowsersAsync();
+        IReadOnlyList<BrowserInfo> freshBrowserInfos = await _browserCatalog.FindBrowsersAsync();
 
-        foreach (var browserInfo in freshBrowserInfos)
+        foreach (BrowserInfo browserInfo in freshBrowserInfos)
         {
-            var existingItem = Browsers.FirstOrDefault(item => item.BrowserType == browserInfo.Type);
+            ViewModelBrowserItem? existingItem = Browsers.FirstOrDefault(item => item.BrowserType == browserInfo.Type);
 
             if (existingItem is not null)
             {
@@ -116,12 +117,13 @@ public sealed partial class ViewModelInstalledBrowsers : ObservableObject, IDisp
     /// </summary>
     private void MarkSelectedBrowser(string selectedBrowser)
     {
-        foreach (var browser in Browsers)
+        foreach (ViewModelBrowserItem browser in Browsers)
         {
             browser.IsSelected = string.Equals(browser.BrowserType.ToString(), selectedBrowser, StringComparison.OrdinalIgnoreCase);
         }
 
-        BrowserInUseName = Browsers.FirstOrDefault(browser => browser.IsInUse)?.HeaderTitleBrowser ?? string.Empty;
+        ViewModelBrowserItem? browserInUse = Browsers.FirstOrDefault(browser => browser.IsInUse);
+        BrowserInUseName = browserInUse?.HeaderTitleBrowser ?? string.Empty;
     }
 
     private void OnSettingsChanged(object? sender, AppConfig config)

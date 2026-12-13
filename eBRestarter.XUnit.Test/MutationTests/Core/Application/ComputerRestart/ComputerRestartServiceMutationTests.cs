@@ -1,15 +1,17 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.ComputerRestart.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.BehavioralComponents.Services;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.Ports.Outbound;
+using eBRestarter.Application.ComputerRestart.BehavioralComponents.Services;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.BehavioralComponents.Services;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Outbound;
 using eBRestarter.XUnit.Test.MutationTests.Core.TestDoubles;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Application.ComputerRestart;
 
@@ -30,7 +32,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IOutboundPortApplicationLifetime _applicationLifetime = Substitute.For<IOutboundPortApplicationLifetime>();
-    private readonly IOutboundPortApplicationLogger<ComputerRestartService> _logger = Substitute.For<IOutboundPortApplicationLogger<ComputerRestartService>>();
+    private readonly FakeLogger<ComputerRestartService> _logger = new();
     private readonly IOutboundPortOsProcessControl _processControl = Substitute.For<IOutboundPortOsProcessControl>();
     private readonly IOutboundPortEVisitorConfigRepository _repository = Substitute.For<IOutboundPortEVisitorConfigRepository>();
     private readonly TrackingTimeProvider _timeProvider = new();
@@ -53,14 +55,20 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
             _timeProvider);
     }
 
-    public void Dispose() => _sut.Dispose();
-
-    private static ComputerRestartSettings Schedule(DateTime? nextRestart, int intervalDays = IntervalDays) => new()
+    public void Dispose()
     {
-        ComputerRestartIntervalDays = intervalDays,
-        RestartClockTime = RestartHour,
-        NextRestartDate = nextRestart,
-    };
+        _sut.Dispose();
+    }
+
+    private static ComputerRestartSettings Schedule(DateTime? nextRestart, int intervalDays = IntervalDays)
+    {
+        return new()
+        {
+            ComputerRestartIntervalDays = intervalDays,
+            RestartClockTime = RestartHour,
+            NextRestartDate = nextRestart,
+        };
+    }
 
     private void UseSchedule(ComputerRestartSettings computer)
     {
@@ -100,7 +108,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     public async Task Tick_ShouldSaveTheNextDateAndThenRestart_WhenTheTargetSlotIsReached(int secondsAfterTarget)
     {
         UseSchedule(Schedule(Target));
-        var expectedNextRestart = Target.AddDays(IntervalDays);
+        DateTime expectedNextRestart = Target.AddDays(IntervalDays);
 
         await RunSingleTickAtAsync(Target.AddSeconds(secondsAfterTarget));
 
@@ -181,8 +189,8 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     [Fact]
     public async Task Tick_ShouldKeepTheSchedulerRunning_WhenTheRestartSequenceFails()
     {
-        var closeAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var attempts = 0;
+        TaskCompletionSource closeAttempted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int attempts = 0;
         _processControl.CloseAllOpenProgramsAsync(Arg.Any<int>()).Returns(_ =>
         {
             if (Interlocked.Increment(ref attempts) > 1)
@@ -212,7 +220,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     [Fact]
     public async Task Tick_ShouldKeepTheApplicationRunning_WhenWindowsDoesNotAcceptTheRestart()
     {
-        var shutdownRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource shutdownRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _processControl.ShutdownComputer().Returns(_ =>
         {
             shutdownRequested.TrySetResult();
@@ -226,7 +234,10 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         await _sut.StopSchedulerAsync();
 
         _applicationLifetime.DidNotReceive().ExitApplication(Arg.Any<int>());
-        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartRebootNotAccepted, null, Arg.Any<string>());
+        _logger.Collector.GetSnapshot().Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartRebootNotAccepted
+            && entry.Exception is null).ShouldBe(1);
         _store.Current.Computer.NextRestartDate.ShouldBe(Target.AddDays(IntervalDays));
     }
 
@@ -241,15 +252,18 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         await _processControl.DidNotReceive().CloseAllOpenProgramsAsync(Arg.Any<int>());
         _processControl.DidNotReceive().ShutdownComputer();
         _applicationLifetime.DidNotReceive().ExitApplication(Arg.Any<int>());
-        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartSequenceFailed, Arg.Any<SettingsNotSavedException>(), Arg.Any<string>());
+        _logger.Collector.GetSnapshot().Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartNextDateSaveFailed
+            && entry.Exception is SettingsNotSavedException).ShouldBe(1);
         _store.Current.Computer.NextRestartDate.ShouldBe(Target.AddDays(IntervalDays));
     }
 
     [Fact]
     public async Task Tick_ShouldCheckAgainAtTheNextTick_WhenACheckFails()
     {
-        using var loads = new SemaphoreSlim(0);
-        var calls = 0;
+        using SemaphoreSlim loads = new(0);
+        int calls = 0;
         _repository.LoadConfig().Returns(_ =>
         {
             loads.Release();
@@ -263,7 +277,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         });
         StartSchedulerAt(Target);
 
-        for (var tick = 0; tick < 3; tick++)
+        for (int tick = 0; tick < 3; tick++)
         {
             _timeProvider.Clock.Advance(TickInterval);
             (await loads.WaitAsync(WaitTimeout)).ShouldBeTrue();
@@ -273,16 +287,22 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         await _sut.StopSchedulerAsync();
 
         _processControl.Received(1).ShutdownComputer();
-        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<IOException>(), Arg.Any<string>());
-        _logger.Received(1).LogDebug(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<string>(), Arg.Any<object?[]>());
+        IReadOnlyList<FakeLogRecord> records = _logger.Collector.GetSnapshot();
+        records.Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartCheckFailed
+            && entry.Exception is IOException).ShouldBe(1);
+        records.Count(entry =>
+            entry.Level == LogLevel.Debug
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartCheckFailedRepeated).ShouldBe(1);
     }
 
     [Fact]
     public async Task Tick_ShouldReportTheFirstFailureOfANewSeriesAsAnError_AfterASuccessfulCheck()
     {
-        using var loads = new SemaphoreSlim(0);
-        var saveAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var calls = 0;
+        using SemaphoreSlim loads = new(0);
+        TaskCompletionSource saveAttempted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
         _repository.LoadConfig().Returns(_ =>
         {
             loads.Release();
@@ -309,8 +329,15 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         await saveAttempted.Task.WaitAsync(WaitTimeout);
         await _sut.StopSchedulerAsync();
 
-        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<IOException>(), Arg.Any<string>());
-        _logger.Received(1).LogError(LogEventIds.RestarterCycle.RestartCheckFailed, Arg.Any<SettingsNotSavedException>(), Arg.Any<string>());
+        IReadOnlyList<FakeLogRecord> records = _logger.Collector.GetSnapshot();
+        records.Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartCheckFailed
+            && entry.Exception is IOException).ShouldBe(1);
+        records.Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Id.Id == LogEventIds.RestarterCycle.RestartCheckFailed
+            && entry.Exception is SettingsNotSavedException).ShouldBe(1);
     }
 
     [Fact]
@@ -338,7 +365,7 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
 
     private static DateTime? FindSkippedHour()
     {
-        for (var hour = new DateTime(2027, 1, 1, 1, 0, 0); hour.Year == 2027; hour = hour.AddHours(1))
+        for (DateTime hour = new(2027, 1, 1, 1, 0, 0); hour.Year == 2027; hour = hour.AddHours(1))
         {
             if (hour.Hour is >= ComputerRestartSettings.EarliestRestartHour and < ComputerRestartSettings.LatestRestartHour
                 && TimeZoneInfo.Local.IsInvalidTime(hour)
@@ -354,8 +381,8 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
     [Fact]
     public async Task StopSchedulerAsync_ShouldWaitUntilARunningRestartSequenceHasFinished()
     {
-        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource closeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _processControl.CloseAllOpenProgramsAsync(Arg.Any<int>()).Returns(_ =>
         {
             closeStarted.TrySetResult();
@@ -366,8 +393,8 @@ public sealed class ComputerRestartServiceMutationTests : IDisposable
         _timeProvider.Clock.Advance(TickInterval);
         await closeStarted.Task.WaitAsync(WaitTimeout);
 
-        var stopping = _sut.StopSchedulerAsync();
-        var stoppedBeforeTheSequenceFinished = stopping.IsCompleted;
+        Task stopping = _sut.StopSchedulerAsync();
+        bool stoppedBeforeTheSequenceFinished = stopping.IsCompleted;
         closing.SetResult();
         await stopping.WaitAsync(WaitTimeout);
 

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 using eBRestarter.Infrastructure.Browsers.BehavioralComponents.Services;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
@@ -150,8 +150,8 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public void FindProfileProcesses_ShouldReleaseTheProcessesOfThePreCheck()
     {
-        var first = Substitute.For<IProcess>();
-        var second = Substitute.For<IProcess>();
+        IProcess first = Substitute.For<IProcess>();
+        IProcess second = Substitute.For<IProcess>();
         _processes.GetProcessesByName("chrome").Returns([first, second]);
         CommandLines();
 
@@ -169,7 +169,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
 
         _sut.FindProfileProcesses(Executable, Profile).ShouldBeNull();
 
-        var entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         entry.Id.Id.ShouldBe(LogEventIds.Browser.BrowserProcessQueryFailed);
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Exception.ShouldBeSameAs(failure);
@@ -208,12 +208,12 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldOnlyAskTheProcessesToClose_WhenTheyExitWithinTheGracePeriod()
     {
-        var first = ClosingProcess(7);
-        var second = ClosingProcess(8);
+        IProcess first = ClosingProcess(7);
+        IProcess second = ClosingProcess(8);
 
         await _sut.CloseAsync(new[] { 7, 8 }, GracePeriod, TestContext.Current.CancellationToken);
 
-        foreach (var process in new[] { first, second })
+        foreach (IProcess? process in new[] { first, second })
         {
             process.Received(1).CloseMainWindow();
             process.DidNotReceiveWithAnyArgs().Kill(default);
@@ -230,9 +230,9 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldTerminateTheProcessTree_OnlyAfterTheGracePeriod()
     {
-        var process = HangingProcess(7);
+        IProcess process = HangingProcess(7);
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
 
         _time.Advance(GracePeriod - TimeSpan.FromTicks(1));
         closing.IsCompleted.ShouldBeFalse();
@@ -247,7 +247,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
             process.Kill(true);
             process.Dispose();
         });
-        var entry = _logger.Collector.GetSnapshot().Last();
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().Last();
         entry.Id.Id.ShouldBe(LogEventIds.Browser.BrowserForceTerminated);
         entry.Level.ShouldBe(LogLevel.Information);
         entry.Message.ShouldBe("Browser process 7 did not close within the grace period and was terminated.");
@@ -257,7 +257,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     public async Task CloseAsync_ShouldSkipAProcessThatHasAlreadyExited()
     {
         _processes.GetProcessById(6).Throws(new ArgumentException("Process with an Id of 6 is not running."));
-        var process = ClosingProcess(7);
+        IProcess process = ClosingProcess(7);
 
         await _sut.CloseAsync(new[] { 6, 7 }, GracePeriod, TestContext.Current.CancellationToken);
 
@@ -268,7 +268,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldNeitherCloseNorTerminateAProcessThatExitsBeforeTheRequest()
     {
-        var process = Substitute.For<IProcess>();
+        IProcess process = Substitute.For<IProcess>();
         process.HasExited.Returns(true);
         process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         _processes.GetProcessById(7).Returns(process);
@@ -283,7 +283,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldNotLogACloseRequest_WhenTheProcessHasNoWindow()
     {
-        var process = ClosingProcess(7);
+        IProcess process = ClosingProcess(7);
         process.CloseMainWindow().Returns(false);
 
         await _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
@@ -294,9 +294,9 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldContinue_WhenAProcessExitsDuringTheCloseRequest()
     {
-        var exiting = ClosingProcess(7);
+        IProcess exiting = ClosingProcess(7);
         exiting.CloseMainWindow().Throws(new InvalidOperationException("Process has exited."));
-        var other = ClosingProcess(8);
+        IProcess other = ClosingProcess(8);
 
         await _sut.CloseAsync(new[] { 7, 8 }, GracePeriod, TestContext.Current.CancellationToken);
 
@@ -308,17 +308,17 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldWarnAndTerminateTheOthers_WhenTerminatingAProcessFails()
     {
-        var failure = new Win32Exception(5, "Access is denied.");
-        var protectedProcess = HangingProcess(7);
+        Win32Exception failure = new(5, "Access is denied.");
+        IProcess protectedProcess = HangingProcess(7);
         protectedProcess.When(process => process.Kill(true)).Throw(failure);
-        var other = HangingProcess(8);
+        IProcess other = HangingProcess(8);
 
-        var closing = _sut.CloseAsync(new[] { 7, 8 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7, 8 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
         await closing;
 
         other.Received(1).Kill(true);
-        var entry = _logger.Collector.GetSnapshot().Single(record => record.Id.Id == LogEventIds.Browser.BrowserTerminationFailed);
+        FakeLogRecord entry = _logger.Collector.GetSnapshot().Single(record => record.Id.Id == LogEventIds.Browser.BrowserTerminationFailed);
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Exception.ShouldBeSameAs(failure);
         entry.Message.ShouldBe("Terminating browser process 7 failed.");
@@ -327,10 +327,10 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldIgnoreAProcessThatExitsWhileItIsTerminated()
     {
-        var process = HangingProcess(7);
+        IProcess process = HangingProcess(7);
         process.When(candidate => candidate.Kill(true)).Throw(new InvalidOperationException("Process has exited."));
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
         await closing;
 
@@ -341,10 +341,10 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldStopWithoutTerminating_WhenTheCallerCancels()
     {
-        var process = HangingProcess(7);
-        using var cancellation = new CancellationTokenSource();
+        IProcess process = HangingProcess(7);
+        using CancellationTokenSource cancellation = new();
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, cancellation.Token);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, cancellation.Token);
         await cancellation.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(closing);
@@ -374,7 +374,7 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     /// <summary>A process with a main window that exits when it is asked to close.</summary>
     private IProcess ClosingProcess(int id)
     {
-        var process = Substitute.For<IProcess>();
+        IProcess process = Substitute.For<IProcess>();
         process.Id.Returns(id);
         process.HasExited.Returns(false, true);
         process.CloseMainWindow().Returns(true);
@@ -387,8 +387,8 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     /// <summary>A process with a main window that keeps running until it is terminated, and then ends.</summary>
     private IProcess HangingProcess(int id, bool endsWhenTerminated = true)
     {
-        var process = Substitute.For<IProcess>();
-        var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IProcess process = Substitute.For<IProcess>();
+        TaskCompletionSource terminated = new(TaskCreationOptions.RunContinuationsAsynchronously);
         process.Id.Returns(id);
         process.HasExited.Returns(false);
         process.CloseMainWindow().Returns(true);
@@ -408,9 +408,9 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldWaitUntilATerminatedProcessHasEnded()
     {
-        var process = HangingProcess(7);
+        IProcess process = HangingProcess(7);
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
         await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
@@ -426,9 +426,9 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldStopWaitingAfterFiveSeconds_WhenATerminatedProcessDoesNotEnd()
     {
-        var process = HangingProcess(7, endsWhenTerminated: false);
+        IProcess process = HangingProcess(7, endsWhenTerminated: false);
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
 
         // The second wait belongs to the termination; its five seconds start when it begins.
@@ -444,10 +444,10 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [Fact]
     public async Task CloseAsync_ShouldNotWaitForAProcessThatCouldNotBeTerminated()
     {
-        var process = HangingProcess(7, endsWhenTerminated: false);
+        IProcess process = HangingProcess(7, endsWhenTerminated: false);
         process.When(candidate => candidate.Kill(true)).Throw(new Win32Exception(5, "Access is denied."));
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
 
         await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -457,14 +457,21 @@ public sealed class WindowsBrowserProcessServiceMutationTests
     [MemberData(nameof(WaitFailures))]
     public async Task CloseAsync_ShouldEnd_WhenATerminatedProcessCannotBeWaitedFor(Exception failure)
     {
-        var process = HangingProcess(7, endsWhenTerminated: false);
-        var neverEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IProcess process = HangingProcess(7, endsWhenTerminated: false);
+        TaskCompletionSource neverEnds = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int waits = 0;
-        process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(call => ++waits == 1
-            ? neverEnds.Task.WaitAsync(call.Arg<CancellationToken>())
-            : Task.FromException(failure));
+        process.WaitForExitAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            waits++;
+            if (waits == 1)
+            {
+                return neverEnds.Task.WaitAsync(call.Arg<CancellationToken>());
+            }
 
-        var closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
+            return Task.FromException(failure);
+        });
+
+        Task closing = _sut.CloseAsync(new[] { 7 }, GracePeriod, TestContext.Current.CancellationToken);
         _time.Advance(GracePeriod);
 
         await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

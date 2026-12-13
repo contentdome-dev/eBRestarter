@@ -1,6 +1,6 @@
-using eBRestarter.Core.Domain.Policies;
+using eBRestarter.Domain.Policies;
 
-namespace eBRestarter.Core.Domain.ValueObjects;
+namespace eBRestarter.Domain.ValueObjects;
 
 /// <summary>
 /// Schedule of the automatic computer restart.
@@ -29,13 +29,20 @@ public sealed record ComputerRestartSettings
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
 
+        DateTime? nextRestartDate = null;
+
+        if (intervalDays > 0)
+        {
+            nextRestartDate = timeProvider.GetLocalNow().Date.AddDays(intervalDays).AddHours(restartClockTime);
+        }
+
         return this with
         {
             ComputerRestartIntervalDays = Math.Max(intervalDays, 0),
+
             RestartClockTime = restartClockTime,
-            NextRestartDate = intervalDays > 0
-                ? timeProvider.GetLocalNow().Date.AddDays(intervalDays).AddHours(restartClockTime)
-                : null,
+
+            NextRestartDate = nextRestartDate,
         };
     }
 
@@ -44,9 +51,13 @@ public sealed record ComputerRestartSettings
     /// <summary>
     /// Moves interval and hour from an edited or older file into the ranges that the options offer.
     /// </summary>
-    public ComputerRestartSettings Normalize() => this with
+    public ComputerRestartSettings Normalize()
     {
-        ComputerRestartIntervalDays = ScheduleIntervalPolicy.ToSupported(ComputerRestartIntervalDays),
-        RestartClockTime = Math.Clamp(RestartClockTime, EarliestRestartHour, LatestRestartHour),
-    };
+        return this with
+        {
+            ComputerRestartIntervalDays = ScheduleIntervalPolicy.ToSupported(ComputerRestartIntervalDays),
+
+            RestartClockTime = Math.Clamp(RestartClockTime, EarliestRestartHour, LatestRestartHour),
+        };
+    }
 }

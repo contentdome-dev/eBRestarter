@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Outbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Outbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Infrastructure.Settings.BehavioralComponents.Serialization;
 
 namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
@@ -17,11 +17,7 @@ namespace eBRestarter.Infrastructure.Settings.Adapters.Outbound;
 /// The application restarts the computer on a schedule, so an interrupted write is a realistic case:
 /// a corrupted file falls back to the backup, then to the defaults, and is kept as <c>.corrupt</c> for analysis.
 /// </remarks>
-public sealed partial class AdapterEVRestarterConfigRepository(
-    IOutboundPortOsAppPathProvider pathProvider,
-    IOutboundPortFileSystem fileSystem,
-    TimeProvider timeProvider,
-    ILogger<AdapterEVRestarterConfigRepository> logger)
+public sealed partial class AdapterEVRestarterConfigRepository
     : IOutboundPortEVisitorConfigRepository
 {
     private const string BackupSuffix = ".bak";
@@ -31,51 +27,59 @@ public sealed partial class AdapterEVRestarterConfigRepository(
     // A virus scanner or a backup may hold the file for a moment; reading it again soon usually works.
     private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(100);
 
-    private readonly IOutboundPortFileSystem _fileSystem = fileSystem;
-    private readonly ILogger<AdapterEVRestarterConfigRepository> _logger = logger;
-    private readonly IOutboundPortOsAppPathProvider _pathProvider = pathProvider;
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IOutboundPortFileSystem _fileSystem;
+    private readonly ILogger<AdapterEVRestarterConfigRepository> _logger;
+    private readonly IOutboundPortOsAppPathProvider _pathProvider;
+    private readonly TimeProvider _timeProvider;
+
+    public AdapterEVRestarterConfigRepository(
+        IOutboundPortOsAppPathProvider pathProvider,
+        IOutboundPortFileSystem fileSystem,
+        TimeProvider timeProvider,
+        ILogger<AdapterEVRestarterConfigRepository> logger)
+    {
+        _pathProvider = pathProvider;
+        _fileSystem = fileSystem;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
 
     public AppConfig LoadConfig()
     {
-        var filePath = _pathProvider.RetrieveConfigFilePath();
-        var backupPath = filePath + BackupSuffix;
+        string filePath = _pathProvider.RetrieveConfigFilePath();
+        string backupPath = filePath + BackupSuffix;
 
         if (!_fileSystem.FileExists(filePath))
         {
-            return _fileSystem.FileExists(backupPath) && TryRead(backupPath, out var fromBackup)
-                ? RestoreFromBackup(fromBackup, filePath)
-                : CreateDefault(filePath);
+            return RestoreBackupOrCreateDefault(backupPath, filePath);
         }
 
-        if (TryRead(filePath, out var config))
+        if (TryRead(filePath, out AppConfig? config))
         {
             return config;
         }
 
         MoveCorruptFileAside(filePath);
 
-        return _fileSystem.FileExists(backupPath) && TryRead(backupPath, out var backup)
-            ? RestoreFromBackup(backup, filePath)
-            : CreateDefault(filePath);
+        return RestoreBackupOrCreateDefault(backupPath, filePath);
     }
 
     public void SaveConfig(AppConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        var filePath = _pathProvider.RetrieveConfigFilePath();
+        string filePath = _pathProvider.RetrieveConfigFilePath();
 
         try
         {
-            var directory = _fileSystem.GetDirectoryName(filePath);
+            string? directory = _fileSystem.GetDirectoryName(filePath);
 
             if (!string.IsNullOrEmpty(directory) && !_fileSystem.DirectoryExists(directory))
             {
                 _fileSystem.CreateDirectory(directory);
             }
 
-            var json = JsonSerializer.Serialize(config, AppConfigJsonContext.Default.AppConfig);
+            string json = JsonSerializer.Serialize(config, AppConfigJsonContext.Default.AppConfig);
             _fileSystem.WriteAllTextAtomic(filePath, json, filePath + BackupSuffix);
 
             LogConfigurationSaved(filePath);
@@ -90,8 +94,8 @@ public sealed partial class AdapterEVRestarterConfigRepository(
     {
         try
         {
-            var json = ReadWithRetry(path);
-            var parsed = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig);
+            string json = ReadWithRetry(path);
+            AppConfig? parsed = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig);
 
             if (parsed is not null)
             {
@@ -129,13 +133,26 @@ public sealed partial class AdapterEVRestarterConfigRepository(
 
     // Files written by older versions may contain explicit nulls for the nested sections, and edited files values the
     // options do not offer. Normalizing them here lets the options show exactly the values the app works with.
-    private static AppConfig Normalize(AppConfig config) => config with
+    private static AppConfig Normalize(AppConfig config)
     {
-        Username = config.Username ?? string.Empty,
-        Browser = (config.Browser ?? new BrowserSettings()).Normalize(),
-        Settings = (config.Settings ?? new GeneralSettings()).Normalize(),
-        Computer = (config.Computer ?? new ComputerRestartSettings()).Normalize(),
-    };
+        return config with
+        {
+            Username = config.Username ?? string.Empty,
+            Browser = (config.Browser ?? new BrowserSettings()).Normalize(),
+            Settings = (config.Settings ?? new GeneralSettings()).Normalize(),
+            Computer = (config.Computer ?? new ComputerRestartSettings()).Normalize(),
+        };
+    }
+
+    private AppConfig RestoreBackupOrCreateDefault(string backupPath, string filePath)
+    {
+        if (_fileSystem.FileExists(backupPath) && TryRead(backupPath, out AppConfig? backup))
+        {
+            return RestoreFromBackup(backup, filePath);
+        }
+
+        return CreateDefault(filePath);
+    }
 
     private AppConfig RestoreFromBackup(AppConfig backup, string filePath)
     {
@@ -147,14 +164,14 @@ public sealed partial class AdapterEVRestarterConfigRepository(
     private AppConfig CreateDefault(string filePath)
     {
         LogConfigurationCreated(filePath);
-        var defaults = new AppConfig();
+        AppConfig defaults = new();
         SaveConfig(defaults);
         return defaults;
     }
 
     private void MoveCorruptFileAside(string filePath)
     {
-        var corruptPath = filePath + string.Format(CultureInfo.InvariantCulture, CorruptSuffixPattern, _timeProvider.GetLocalNow());
+        string corruptPath = filePath + string.Format(CultureInfo.InvariantCulture, CorruptSuffixPattern, _timeProvider.GetLocalNow());
 
         try
         {

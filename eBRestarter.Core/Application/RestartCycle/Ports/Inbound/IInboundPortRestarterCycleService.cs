@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.RestartCycle.Ports.Inbound;
+namespace eBRestarter.Application.RestartCycle.Ports.Inbound;
 
 /// <summary>
 /// Runs the surf browser in a loop: start, run for the configured time, close, cooldown, and the scheduled

@@ -1,22 +1,23 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.AutoLogon.UseCases;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.ComputerRestart.UseCases;
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Application.Settings.UseCases;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.UseCases;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.ComputerRestart.UseCases;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Settings.UseCases;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Extensions;
 using eBRestarter.Presentation.BehavioralComponents.Handlers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Options;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
+using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
@@ -97,11 +98,17 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         LanguageList = new ReadOnlyCollection<LanguageOption>([.. uiOptionsProvider.GetAvailableLanguages()]);
         ThemeList = new ReadOnlyCollection<ThemeOption>([.. uiOptionsProvider.GetAvailableThemes()]);
 
-        var config = _settingsStore.Current;
+        AppConfig config = _settingsStore.Current;
         ComputerRestartClockTime = Math.Clamp(config.Computer.RestartClockTime, ComputerRestartClockTimeMin, ComputerRestartClockTimeMax);
-        SelectedComputerRestartOption = ComputerRestartList.FirstOrDefault(option => option.Days == config.Computer.ComputerRestartIntervalDays) ?? ComputerRestartList[0];
-        SelectedLanguageOption = LanguageList.FirstOrDefault(option => option.Index == config.Settings.Language) ?? LanguageList[0];
-        SelectedThemeOption = ThemeList.FirstOrDefault(option => option.Theme == ToAppTheme(config.Settings.Theme)) ?? ThemeList[0];
+        ComputerRestartOption? matchingRestartOption = ComputerRestartList.FirstOrDefault(option => option.Days == config.Computer.ComputerRestartIntervalDays);
+        SelectedComputerRestartOption = matchingRestartOption ?? ComputerRestartList[0];
+
+        LanguageOption? matchingLanguageOption = LanguageList.FirstOrDefault(option => option.Index == config.Settings.Language);
+        SelectedLanguageOption = matchingLanguageOption ?? LanguageList[0];
+
+        AppTheme savedTheme = ToAppTheme(config.Settings.Theme);
+        ThemeOption? matchingThemeOption = ThemeList.FirstOrDefault(option => option.Theme == savedTheme);
+        SelectedThemeOption = matchingThemeOption ?? ThemeList[0];
         UpdateRestartUiState(config.Computer);
 
         _isInitializing = false;
@@ -112,6 +119,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     }
 
     public int ComputerRestartClockTimeMax => ScheduleComputerRestartUseCase.LatestRestartHour;
+
     public int ComputerRestartClockTimeMin => ScheduleComputerRestartUseCase.EarliestRestartHour;
 
     public ReadOnlyCollection<ComputerRestartOption> ComputerRestartList { get; }
@@ -139,7 +147,10 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         UpdateRestartSchedule();
     }
 
-    partial void OnSelectedComputerRestartOptionChanged(ComputerRestartOption value) => UpdateRestartSchedule();
+    partial void OnSelectedComputerRestartOptionChanged(ComputerRestartOption value)
+    {
+        UpdateRestartSchedule();
+    }
 
     partial void OnStartWithWindowsChanged(bool value)
     {
@@ -154,6 +165,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     private async Task ToggleAutoStartAsync(bool shouldEnable)
     {
         bool isEnabled;
+
         (string TitleKey, string MessageKey, DialogIcon Icon)? notice = null;
 
         try
@@ -167,7 +179,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         }
         catch (InvalidOperationException exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.AutoStartOperationFailed, exception, "Changing the autostart of eBRestarter failed.");
+            LogAutoStartChangeFailed(exception);
             isEnabled = !shouldEnable;
             notice = (GeneralErrorKey, KeyAutoStartFailed, DialogIcon.Error);
         }
@@ -217,9 +229,9 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     [RelayCommand]
     private async Task ConfigureAutoLogonAsync()
     {
-        var preconditions = _configureAutoLogonUseCase.RetrievePreconditions();
+        AutoLogonPreconditions preconditions = _configureAutoLogonUseCase.RetrievePreconditions();
 
-        var dialogResult = await _dialogService.ShowAutoLogonDialogAsync(
+        AutoLogonDialogResult? dialogResult = await _dialogService.ShowAutoLogonDialogAsync(
             preconditions.CurrentUser,
             preconditions.CurrentDomain,
             preconditions.IsPasswordlessAuthEnabled,
@@ -230,7 +242,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             return;
         }
 
-        var result = _configureAutoLogonUseCase.Execute(new ConfigureAutoLogonRequest(
+        ConfigureAutoLogonResult result = _configureAutoLogonUseCase.Execute(new ConfigureAutoLogonRequest(
             IsDeactivateAction: dialogResult.IsDeactivateAction,
             DisablePasswordlessMode: dialogResult.DisablePasswordlessMode,
             RestorePasswordlessMode: dialogResult.RestorePasswordlessMode,
@@ -238,7 +250,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             Domain: dialogResult.Credentials?.Domain,
             Password: dialogResult.Credentials?.Password));
 
-        var (titleKey, messageKey, icon) = result switch
+        (string? titleKey, string? messageKey, DialogIcon icon) = result switch
         {
             AutoLogonDeactivated => (GeneralInfoKey, KeyAutoLogonDeactivated, DialogIcon.Information),
             AutoLogonActivated => (GeneralSuccessKey, KeyAutoLogonActivated, DialogIcon.Success),
@@ -253,7 +265,10 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
     }
 
     [RelayCommand]
-    private void OpenSettingsDataFolder() => _openSettingsFolderUseCase.Execute();
+    private void OpenSettingsDataFolder()
+    {
+        _openSettingsFolderUseCase.Execute();
+    }
 
     public void Dispose()
     {
@@ -266,22 +281,43 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
         _settingsStore.Changed -= OnSettingsChanged;
     }
 
-    private static AppTheme ToAppTheme(string? themeName) =>
-        string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
+    private static AppTheme ToAppTheme(string? themeName) => string.Equals(themeName, DarkThemeName, StringComparison.OrdinalIgnoreCase) ? AppTheme.Dark : AppTheme.Light;
 
     private void ApplyTheme(AppTheme theme)
     {
         string themeName = theme == AppTheme.Dark ? DarkThemeName : LightThemeName;
 
         _themeHandler.SetTheme(theme);
-        _settingsStore.Update(config => config with { Settings = config.Settings with { Theme = themeName } });
+        _settingsStore.Update(config =>
+        {
+            GeneralSettings updatedSettings = config.Settings with
+            {
+                Theme = themeName
+            };
+
+            return config with
+            {
+                Settings = updatedSettings
+            };
+        });
     }
 
     private async Task ChangeLanguageAsync(LanguageOption option)
     {
         try
         {
-            _settingsStore.Update(config => config with { Settings = config.Settings with { Language = option.Index } });
+            _settingsStore.Update(config =>
+            {
+                GeneralSettings updatedSettings = config.Settings with
+                {
+                    Language = option.Index
+                };
+
+                return config with
+                {
+                    Settings = updatedSettings
+                };
+            });
         }
         catch (SettingsNotSavedException)
         {
@@ -340,7 +376,7 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             return;
         }
 
-        var schedule = _scheduleComputerRestartUseCase.UpdateSchedule(SelectedComputerRestartOption.Days, ComputerRestartClockTime);
+        ComputerRestartSettings schedule = _scheduleComputerRestartUseCase.UpdateSchedule(SelectedComputerRestartOption.Days, ComputerRestartClockTime);
         UpdateRestartUiState(schedule);
     }
 
@@ -360,4 +396,10 @@ public sealed partial class ViewModelOptionsGeneral : ObservableObject, IDisposa
             nextRestart.ToString("d", CultureInfo.CurrentCulture),
             nextRestart.ToString("HH", CultureInfo.InvariantCulture));
     }
+
+    [LoggerMessage(
+        EventId = LogEventIds.OperatingSystem.AutoStartOperationFailed,
+        Level = LogLevel.Error,
+        Message = "Changing the autostart of eBRestarter failed.")]
+    private partial void LogAutoStartChangeFailed(Exception exception);
 }

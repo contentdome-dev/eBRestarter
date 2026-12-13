@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -10,20 +10,17 @@ using System.Text;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Platform.BehavioralComponents.Wrappers;
 
 namespace eBRestarter.Infrastructure.Platform.Adapters.Outbound;
 
 [SupportedOSPlatform("windows")]
-public sealed partial class AdapterWindowsProcessControlWrapper(
-    ILogger<AdapterWindowsProcessControlWrapper> logger,
-    IProcessWrapper processWrapper)
+public sealed partial class AdapterWindowsProcessControlWrapper
     : IOutboundPortOsProcessControl
 {
-
     private const string ExplorerExeFileName = "explorer.exe";
     private const string ExplorerProcessName = "explorer";
     private const string IdleProcessName = "Idle";
@@ -37,24 +34,31 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
     private const string User32DllName = "user32.dll";
     private const uint WmClose = 0x0010;
 
-
-    private readonly ILogger<AdapterWindowsProcessControlWrapper> _logger = logger;
-    private readonly IProcessWrapper _processWrapper = processWrapper;
+    private readonly ILogger<AdapterWindowsProcessControlWrapper> _logger;
+    private readonly IProcessWrapper _processWrapper;
 
     private static readonly CompositeFormat MsiInstallArgumentsCompositeFormat = CompositeFormat.Parse(MsiInstallArgumentsPattern);
+
+    public AdapterWindowsProcessControlWrapper(
+        ILogger<AdapterWindowsProcessControlWrapper> logger,
+        IProcessWrapper processWrapper)
+    {
+        _logger = logger;
+        _processWrapper = processWrapper;
+    }
 
 
     public async Task CloseAllOpenProgramsAsync(int timeoutMilliseconds)
     {
-        var processes = _processWrapper.GetProcesses();
+        IProcess[] processes = _processWrapper.GetProcesses();
 
         List<Task> pendingTasks = [];
         List<IProcess> processesToDispose = [];
 
-        using var currentProcess = Process.GetCurrentProcess();
+        using Process currentProcess = Process.GetCurrentProcess();
         string currentProcessName = currentProcess.ProcessName;
 
-        foreach (var process in processes)
+        foreach (IProcess process in processes)
         {
             if (ShouldIgnoreProcess(process, currentProcessName))
             {
@@ -79,8 +83,8 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         {
             string args = $"\"{folderPath}\"";
 
-            var windowsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            var explorerPath = Path.Combine(windowsFolder, ExplorerExeFileName);
+            string windowsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string explorerPath = Path.Combine(windowsFolder, ExplorerExeFileName);
 
             _processWrapper.Start(new ProcessStartInfo
             {
@@ -91,12 +95,12 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(LogEventIds.OperatingSystem.ExplorerOpened, "Explorer opened in: {Path}", folderPath);
+                LogExplorerOpened(folderPath);
             }
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.ExplorerOpenFailed, exception, "Error opening Explorer: {Path}", folderPath);
+            LogExplorerOpenFailed(exception, folderPath);
         }
     }
 
@@ -106,7 +110,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
         try
         {
-            var startInfo = new ProcessStartInfo
+            ProcessStartInfo startInfo = new()
             {
                 FileName = exeFilePath,
                 Arguments = arguments,
@@ -117,18 +121,15 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(
-                    LogEventIds.OperatingSystem.ProcessStarted,
-                    "Executable started: {Path} with arguments: {Args}",
-                    exeFilePath,
-                    LogRedaction.MaskUrlUserSegment(arguments));
+                string details = $"Executable started: {exeFilePath} with arguments: {LogRedaction.MaskUrlUserSegment(arguments)}";
+                LogProcessStarted(details);
             }
 
             return true;
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.ProcessStartFailed, exception, "Error starting the EXE: {Path}", exeFilePath);
+            LogProcessStartFailed(exception, exeFilePath);
 
             return false;
         }
@@ -141,7 +142,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         string systemFolder = Environment.GetFolderPath(Environment.SpecialFolder.System);
         string msiExecPath = Path.Combine(systemFolder, MsiExecExeFileName);
 
-        var startInfo = new ProcessStartInfo
+        ProcessStartInfo startInfo = new()
         {
             FileName = msiExecPath,
             Arguments = string.Format(CultureInfo.InvariantCulture, MsiInstallArgumentsCompositeFormat, installerPath),
@@ -153,13 +154,14 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
         try
         {
-            using var process = _processWrapper.Start(startInfo);
+            using IProcess? process = _processWrapper.Start(startInfo);
 
             if (process is null)
             {
                 if (_logger.IsEnabled(LogLevel.Warning))
                 {
-                    _logger.LogWarning(LogEventIds.OperatingSystem.InstallerNotStarted, "MSI process could not be started (null): {Path}", installerPath);
+                    string details = $"MSI process could not be started (null): {installerPath}";
+                    LogProcessNotStarted(details);
                 }
 
                 return;
@@ -172,17 +174,17 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (!string.IsNullOrWhiteSpace(error) && _logger.IsEnabled(LogLevel.Warning))
             {
-                _logger.LogWarning(LogEventIds.OperatingSystem.InstallerOutputReceived, "MSI Installer error output: {Error}", error);
+                LogInstallerOutputReceived(LogLevel.Warning, "error output", error);
             }
 
             if (!string.IsNullOrWhiteSpace(output) && _logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(LogEventIds.OperatingSystem.InstallerOutputReceived, "MSI Installer output: {Output}", output);
+                LogInstallerOutputReceived(LogLevel.Debug, "output", output);
             }
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.InstallerStartFailed, exception, "Error starting the MSI installer: {Path}", installerPath);
+            LogInstallerStartFailed(exception, installerPath);
         }
     }
 
@@ -190,28 +192,33 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
     {
         try
         {
-            _logger.LogInformation(LogEventIds.OperatingSystem.ProcessShutdownRequested, "Shutting down computer (Restart)...");
+            LogProcessShutdownRequested();
 
             string systemFolder = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string shutdownPath = Path.Combine(systemFolder, ShutdownExeFileName);
 
-            using var process = _processWrapper.Start(new ProcessStartInfo(shutdownPath, ShutdownRebootForceArguments) { UseShellExecute = true });
+            using IProcess? process = _processWrapper.Start(new ProcessStartInfo(shutdownPath, ShutdownRebootForceArguments) { UseShellExecute = true });
 
             // shutdown.exe ends at once; its exit code tells whether Windows accepted the restart.
-            int? exitCode = process is not null && process.WaitForExit(ShutdownCommandTimeoutMilliseconds) ? process.ExitCode : null;
+            int? exitCode = null;
+
+            if (process is not null && process.WaitForExit(ShutdownCommandTimeoutMilliseconds))
+            {
+                exitCode = process.ExitCode;
+            }
 
             if (exitCode == 0)
             {
                 return true;
             }
 
-            LogShutdownRejected(exitCode);
+            LogProcessShutdownFailed(null, $"Windows did not accept the restart (exit code of shutdown.exe: {exitCode}).");
 
             return false;
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.ProcessShutdownFailed, exception, "Error attempting to shut down the computer.");
+            LogProcessShutdownFailed(exception, "Error attempting to shut down the computer.");
 
             return false;
         }
@@ -231,12 +238,13 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(LogEventIds.OperatingSystem.ProcessStarted, "Executable started: {Path}", exeFilePath);
+                string details = $"Executable started: {exeFilePath}";
+                LogProcessStarted(details);
             }
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.ProcessStartFailed, exception, "Error starting the EXE: {Path}", exeFilePath);
+            LogProcessStartFailed(exception, exeFilePath);
         }
     }
 
@@ -251,26 +259,27 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
     {
         try
         {
-            var startInfo = new ProcessStartInfo
+            ProcessStartInfo startInfo = new()
             {
                 FileName = exeFilePath,
                 UseShellExecute = true
             };
 
-            using var process = _processWrapper.Start(startInfo);
+            using IProcess? process = _processWrapper.Start(startInfo);
 
             if (process is not null)
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
-                    _logger.LogDebug(LogEventIds.OperatingSystem.ProcessStarted, "Executable started and waiting for termination: {Path}", exeFilePath);
+                    string details = $"Executable started and waiting for termination: {exeFilePath}";
+                    LogProcessStarted(details);
                 }
 
                 await process.WaitForExitAsync().ConfigureAwait(false);
 
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
-                    _logger.LogDebug(LogEventIds.OperatingSystem.ProcessTerminated, "Executable was terminated with exit code {ExitCode}: {Path}", process.ExitCode, exeFilePath);
+                    LogProcessTerminated(process.ExitCode, exeFilePath);
                 }
 
                 return process.ExitCode;
@@ -278,7 +287,8 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (_logger.IsEnabled(LogLevel.Warning))
             {
-                _logger.LogWarning(LogEventIds.OperatingSystem.InstallerNotStarted, "Process could not be started (received null): {Path}", exeFilePath);
+                string details = $"Process could not be started (received null): {exeFilePath}";
+                LogProcessNotStarted(details);
             }
 
             return null;
@@ -318,7 +328,7 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
         }
         catch (Exception exception)
         {
-            _logger.LogError(LogEventIds.OperatingSystem.ProcessCloseRequestFailed, exception, "Error sending WM_CLOSE to process {Name}", process.ProcessName);
+            LogProcessCloseActivity(LogLevel.Error, exception, $"Error sending WM_CLOSE to process {process.ProcessName}");
             process.Dispose();
         }
     }
@@ -344,7 +354,8 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
     {
         if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(LogEventIds.OperatingSystem.ProcessCloseRequestFailed, "Waiting for the closure of {Count} programs (Timeout: {Timeout}ms)...", pendingTasks.Count, timeoutMilliseconds);
+            string details = $"Waiting for the closure of {pendingTasks.Count} programs (Timeout: {timeoutMilliseconds}ms)...";
+            LogProcessCloseActivity(LogLevel.Debug, null, details);
         }
 
         try
@@ -353,30 +364,65 @@ public sealed partial class AdapterWindowsProcessControlWrapper(
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(LogEventIds.OperatingSystem.ProcessesClosedGracefully, "All programs were successfully closed gracefully.");
+                LogProcessesClosedGracefully();
             }
         }
         catch (TimeoutException exception)
         {
             if (_logger.IsEnabled(LogLevel.Warning))
             {
-                _logger.LogWarning(LogEventIds.OperatingSystem.ProcessCloseTimeout, exception, "Timeout reached while waiting for programs to terminate.");
+                LogProcessCloseTimeout(exception);
             }
         }
         finally
         {
-            foreach (var process in processesToDispose)
+            foreach (IProcess process in processesToDispose)
             {
                 process.Dispose();
             }
         }
     }
 
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ExplorerOpened, Level = LogLevel.Debug, Message = "Explorer opened in: {Path}", SkipEnabledCheck = true)]
+    private partial void LogExplorerOpened(string path);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ExplorerOpenFailed, Level = LogLevel.Error, Message = "Error opening Explorer: {Path}")]
+    private partial void LogExplorerOpenFailed(Exception exception, string path);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessStarted, Level = LogLevel.Debug, Message = "{Details}", SkipEnabledCheck = true)]
+    private partial void LogProcessStarted(string details);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessStartFailed, Level = LogLevel.Error, Message = "Error starting the EXE: {Path}")]
+    private partial void LogProcessStartFailed(Exception exception, string path);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.InstallerNotStarted, Level = LogLevel.Warning, Message = "{Details}", SkipEnabledCheck = true)]
+    private partial void LogProcessNotStarted(string details);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.InstallerOutputReceived, Message = "MSI Installer {Kind}: {Output}", SkipEnabledCheck = true)]
+    private partial void LogInstallerOutputReceived(LogLevel level, string kind, string output);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.InstallerStartFailed, Level = LogLevel.Error, Message = "Error starting the MSI installer: {Path}")]
+    private partial void LogInstallerStartFailed(Exception exception, string path);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessShutdownRequested, Level = LogLevel.Information, Message = "Shutting down computer (Restart)...")]
+    private partial void LogProcessShutdownRequested();
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessShutdownFailed, Level = LogLevel.Error, Message = "{Details}")]
+    private partial void LogProcessShutdownFailed(Exception? exception, string details);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessTerminated, Level = LogLevel.Debug, Message = "Executable was terminated with exit code {ExitCode}: {Path}", SkipEnabledCheck = true)]
+    private partial void LogProcessTerminated(int exitCode, string path);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessCloseRequestFailed, Message = "{Details}")]
+    private partial void LogProcessCloseActivity(LogLevel level, Exception? exception, string details);
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessesClosedGracefully, Level = LogLevel.Debug, Message = "All programs were successfully closed gracefully.", SkipEnabledCheck = true)]
+    private partial void LogProcessesClosedGracefully();
+
+    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessCloseTimeout, Level = LogLevel.Warning, Message = "Timeout reached while waiting for programs to terminate.", SkipEnabledCheck = true)]
+    private partial void LogProcessCloseTimeout(Exception exception);
+
     [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessExitWaitFailed, Level = LogLevel.Warning,
         Message = "Could not wait for {Name} to close; the restart continues without waiting for it.")]
     private partial void LogProcessExitWaitFailed(Exception exception, string name);
-
-    [LoggerMessage(EventId = LogEventIds.OperatingSystem.ProcessShutdownFailed, Level = LogLevel.Error,
-        Message = "Windows did not accept the restart (exit code of shutdown.exe: {ExitCode}).")]
-    private partial void LogShutdownRejected(int? exitCode);
 }

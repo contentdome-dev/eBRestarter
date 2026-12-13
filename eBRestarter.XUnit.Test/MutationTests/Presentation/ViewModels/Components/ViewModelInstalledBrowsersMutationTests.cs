@@ -1,14 +1,13 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Inbound;
-using eBRestarter.Core.Application.Browsers.UseCases;
-using eBRestarter.Core.Application.Common.Ports.Outbound;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Inbound;
+using eBRestarter.Application.Browsers.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
@@ -31,13 +30,15 @@ public sealed class ViewModelInstalledBrowsersMutationTests
 
     private ImmediateUiDispatcher.ManualTimer Timer => _dispatcher.Timers.ShouldHaveSingleItem();
 
-    private void SetBrowsers(bool edgeInstalled) =>
+    private void SetBrowsers(bool edgeInstalled)
+    {
         _browserCatalog.FindBrowsersAsync().Returns(Task.FromResult<IReadOnlyList<BrowserInfo>>(new List<BrowserInfo>
         {
             new() { Type = BrowserType.Chrome, Name = "Google Chrome", IsInstalled = true, Version = "131" },
             new() { Type = BrowserType.Firefox, Name = "Mozilla Firefox", IsInstalled = true, Version = "133" },
             new() { Type = BrowserType.Edge, Name = "Microsoft Edge", IsInstalled = edgeInstalled, Version = edgeInstalled ? "131" : string.Empty },
         }));
+    }
 
     private ViewModelInstalledBrowsers Create(string selectedBrowser = "Chrome")
     {
@@ -49,7 +50,7 @@ public sealed class ViewModelInstalledBrowsersMutationTests
             new DownloadBrowserUseCase(
                 Substitute.For<IOutboundPortHttpDownload>(),
                 Substitute.For<IOutboundPortFileSystem>(),
-                Substitute.For<IOutboundPortApplicationLogger<DownloadBrowserUseCase>>(),
+                NullLogger<DownloadBrowserUseCase>.Instance,
                 Substitute.For<IOutboundPortOsAppPathProvider>(),
                 Substitute.For<IOutboundPortOsProcessControl>(),
                 Substitute.For<IOutboundPortExecutableSignatureVerifier>()),
@@ -59,13 +60,15 @@ public sealed class ViewModelInstalledBrowsersMutationTests
             _dispatcher);
     }
 
-    private static ViewModelBrowserItem Entry(ViewModelInstalledBrowsers sut, BrowserType type) =>
-        sut.Browsers.Single(browser => browser.BrowserType == type);
+    private static ViewModelBrowserItem Entry(ViewModelInstalledBrowsers sut, BrowserType type)
+    {
+        return sut.Browsers.Single(browser => browser.BrowserType == type);
+    }
 
     [Fact]
     public void Constructor_ShouldReportTheBrowserInUse_AndStartTheRefreshTimer()
     {
-        var sut = Create();
+        ViewModelInstalledBrowsers sut = Create();
 
         sut.HasBrowserInUse.ShouldBeTrue();
         Timer.IsRunning.ShouldBeTrue();
@@ -77,7 +80,7 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     {
         _browserCatalog.FindBrowsersAsync().Returns(new TaskCompletionSource<IReadOnlyList<BrowserInfo>>().Task);
 
-        var sut = Create();
+        ViewModelInstalledBrowsers sut = Create();
 
         sut.BrowserInUseName.ShouldBeEmpty();
         sut.HasBrowserInUse.ShouldBeFalse();
@@ -87,8 +90,8 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     [Fact]
     public void Tick_ShouldUpdateTheExistingEntries()
     {
-        var sut = Create();
-        var edge = Entry(sut, BrowserType.Edge);
+        ViewModelInstalledBrowsers sut = Create();
+        ViewModelBrowserItem edge = Entry(sut, BrowserType.Edge);
         SetBrowsers(edgeInstalled: true);
 
         Timer.Fire();
@@ -101,7 +104,7 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     [Fact]
     public void ChoosingABrowserThatIsNotInstalled_ShouldClearTheBrowserInUse()
     {
-        var sut = Create();
+        ViewModelInstalledBrowsers sut = Create();
 
         _store.Update(config => config with { Browser = config.Browser with { Selected = "Edge" } });
 
@@ -112,7 +115,7 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     [Fact]
     public void Tick_ShouldRefreshOnEveryTick()
     {
-        var sut = Create();
+        ViewModelInstalledBrowsers sut = Create();
         Timer.Fire();
         SetBrowsers(edgeInstalled: true);
 
@@ -125,8 +128,8 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     [Fact]
     public void Tick_ShouldBeSkipped_WhileThePreviousRefreshRuns()
     {
-        var sut = Create();
-        var pendingRefresh = new TaskCompletionSource<IReadOnlyList<BrowserInfo>>();
+        ViewModelInstalledBrowsers sut = Create();
+        TaskCompletionSource<IReadOnlyList<BrowserInfo>> pendingRefresh = new();
         _browserCatalog.FindBrowsersAsync().Returns(pendingRefresh.Task);
         Timer.Fire();
 
@@ -144,7 +147,7 @@ public sealed class ViewModelInstalledBrowsersMutationTests
     [Fact]
     public void Dispose_ShouldStopRefreshingAndFollowingTheSettings()
     {
-        var sut = Create();
+        ViewModelInstalledBrowsers sut = Create();
 
         sut.Dispose();
         _store.Update(config => config with { Browser = config.Browser with { Selected = "Firefox" } });

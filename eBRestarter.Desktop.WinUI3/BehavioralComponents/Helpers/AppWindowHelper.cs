@@ -1,5 +1,6 @@
 using System;
 using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 
@@ -11,7 +12,7 @@ public sealed class AppWindowHelper : IAppWindowHelper
     {
         ArgumentNullException.ThrowIfNull(window);
 
-        var titleBar = window.AppWindow.TitleBar;
+        AppWindowTitleBar titleBar = window.AppWindow.TitleBar;
         titleBar.ExtendsContentIntoTitleBar = true;
         titleBar.BackgroundColor = ColorHelper.FromArgb(255, 32, 37, 54);
 
@@ -23,7 +24,7 @@ public sealed class AppWindowHelper : IAppWindowHelper
     {
         ArgumentNullException.ThrowIfNull(window);
 
-        var titleBar = window.AppWindow.TitleBar;
+        AppWindowTitleBar titleBar = window.AppWindow.TitleBar;
 
         if (theme == ElementTheme.Dark)
         {

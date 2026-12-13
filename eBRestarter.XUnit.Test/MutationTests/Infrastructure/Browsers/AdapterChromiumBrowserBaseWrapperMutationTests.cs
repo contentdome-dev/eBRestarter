@@ -2,9 +2,10 @@ using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 using eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 using eBRestarter.XUnit.Test.UnitTests.Infrastructure.Browsers;
+using eBRestarter.Application.Browsers.ObjectArchetypes.DTOs;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Infrastructure.Browsers;
 
@@ -53,7 +54,7 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
     {
         RegisterAllInstallLocations();
         _doubles.FileSystem.FileExists(candidate).Returns(true);
-        var sut = CreateChrome();
+        AdapterChromeBrowserWrapper sut = CreateChrome();
 
         bool started = sut.Start("https://example.com");
 
@@ -100,7 +101,7 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
         _doubles.FileSystem.DirectoryExists(defaultProfile).Returns(true);
         _doubles.FileSystem.GetDirectories(Profile, "Profile *").Returns([secondProfile]);
 
-        var paths = CreateChrome().ResolvePaths();
+        BrowserPaths paths = CreateChrome().ResolvePaths();
 
         paths.CacheDirs.ShouldBe(
         [
@@ -122,7 +123,7 @@ public sealed class AdapterChromiumBrowserBaseWrapperMutationTests
         _doubles.FileSystem.DirectoryExists(defaultProfile).Returns(true);
         _doubles.FileSystem.GetDirectories(Arg.Any<string>(), Arg.Any<string>()).Throws(new DirectoryNotFoundException());
 
-        var paths = CreateChrome().ResolvePaths();
+        BrowserPaths paths = CreateChrome().ResolvePaths();
 
         paths.ExtensionsDirs.ShouldBe([$@"{defaultProfile}\Extensions"]);
         paths.CacheDirs.Count.ShouldBe(4);

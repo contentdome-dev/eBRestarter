@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Platform.Ports.Outbound;
 using eBRestarter.Infrastructure.Browsers.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
@@ -45,6 +45,9 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
     {
     }
 
+    /// <summary>
+    /// Initializes the deployment provider with explicit base directory and deployment source settings.
+    /// </summary>
     /// <param name="pathProvider">Provides the roaming application data folder the extension is deployed to.</param>
     /// <param name="logger">Receives a warning for each file of an older extension that cannot be removed.</param>
     /// <param name="applicationBaseDirectory">Folder of the app; contains the extension folder that is deployed.</param>
@@ -97,22 +100,22 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
         }
 
         // Navigate 6 directory levels up from the build output to reach the solution root directory.
-        var solutionDirectory = Path.GetFullPath(Path.Combine(_applicationBaseDirectory, DebugSolutionRelativePath));
+        string solutionDirectory = Path.GetFullPath(Path.Combine(_applicationBaseDirectory, DebugSolutionRelativePath));
         return Path.Combine(solutionDirectory, ExtensionProjectFolderName, ExtensionFolderName);
     }
 
     private static void CopyChangedFiles(string sourceDir, string targetDir)
     {
-        foreach (var dirPath in Directory.GetDirectories(sourceDir, AnyNameSearchPattern, SearchOption.AllDirectories))
+        foreach (string dirPath in Directory.GetDirectories(sourceDir, AnyNameSearchPattern, SearchOption.AllDirectories))
         {
-            var relativePath = Path.GetRelativePath(sourceDir, dirPath);
+            string relativePath = Path.GetRelativePath(sourceDir, dirPath);
             Directory.CreateDirectory(Path.Combine(targetDir, relativePath));
         }
 
-        foreach (var sourceFile in Directory.GetFiles(sourceDir, AllFilesSearchPattern, SearchOption.AllDirectories))
+        foreach (string sourceFile in Directory.GetFiles(sourceDir, AllFilesSearchPattern, SearchOption.AllDirectories))
         {
-            var relativePath = Path.GetRelativePath(sourceDir, sourceFile);
-            var targetFile = Path.Combine(targetDir, relativePath);
+            string relativePath = Path.GetRelativePath(sourceDir, sourceFile);
+            string targetFile = Path.Combine(targetDir, relativePath);
 
             if (File.Exists(targetFile) && (IsSettingsFile(relativePath) || HaveSameContent(sourceFile, targetFile)))
             {
@@ -125,9 +128,9 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
 
     private void RemoveFilesTheExtensionNoLongerHas(string sourceDir, string targetDir)
     {
-        foreach (var targetFile in Directory.GetFiles(targetDir, AnyNameSearchPattern, DeployedFilesEnumeration))
+        foreach (string targetFile in Directory.GetFiles(targetDir, AnyNameSearchPattern, DeployedFilesEnumeration))
         {
-            var relativePath = Path.GetRelativePath(targetDir, targetFile);
+            string relativePath = Path.GetRelativePath(targetDir, targetFile);
 
             if (IsSettingsFile(relativePath) || File.Exists(Path.Combine(sourceDir, relativePath)))
             {
@@ -146,12 +149,22 @@ public sealed partial class AdapterWindowsBrowserExtensionDeploymentProvider : I
         }
     }
 
-    private static bool IsSettingsFile(string relativePath) =>
-        string.Equals(relativePath, TabRestarterExtensionFiles.ConfigFileName, StringComparison.OrdinalIgnoreCase);
+    private static bool IsSettingsFile(string relativePath)
+    {
+        return string.Equals(relativePath, TabRestarterExtensionFiles.ConfigFileName, StringComparison.OrdinalIgnoreCase);
+    }
 
-    private static bool HaveSameContent(string firstFile, string secondFile) =>
-        new FileInfo(firstFile).Length == new FileInfo(secondFile).Length
-        && File.ReadAllBytes(firstFile).AsSpan().SequenceEqual(File.ReadAllBytes(secondFile));
+    private static bool HaveSameContent(string firstFile, string secondFile)
+    {
+        if (new FileInfo(firstFile).Length != new FileInfo(secondFile).Length)
+        {
+            return false;
+        }
+
+        byte[] firstBytes = File.ReadAllBytes(firstFile);
+        byte[] secondBytes = File.ReadAllBytes(secondFile);
+        return firstBytes.AsSpan().SequenceEqual(secondBytes);
+    }
 
     [LoggerMessage(EventId = LogEventIds.UserInterface.ExtensionObsoleteFileNotRemoved, Level = LogLevel.Warning,
         Message = "The file {File} of an older TabRestarter extension could not be removed from the deployed copy.")]

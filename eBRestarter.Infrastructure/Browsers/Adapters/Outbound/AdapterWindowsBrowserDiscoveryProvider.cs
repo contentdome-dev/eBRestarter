@@ -1,16 +1,16 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Models;
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Models;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.Browsers.Adapters.Outbound;
 
-public sealed class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowserDiscoveryProvider, IDisposable
+public sealed partial class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowserDiscoveryProvider, IDisposable
 {
     private const string BrowserTypeNotSupportedLogMessage = "Browser type {Type} is currently not supported by the factory implementation.";
     private const string ErrorEvaluatingBrowserDetailsLogMessage = "An error occurred while evaluating details for browser type {Type}";
@@ -95,7 +95,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowse
 
     private List<BrowserInfo> DiscoverInstalledBrowsers()
     {
-        var browsers = new List<BrowserInfo>(AllBrowserTypes.Length);
+        List<BrowserInfo> browsers = [with(AllBrowserTypes.Length)];
 
         foreach (BrowserType type in AllBrowserTypes)
         {
@@ -109,7 +109,7 @@ public sealed class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowse
                 string iconPath = browserLogic.IconPath;
                 string downloadUrl = browserLogic.DownloadUrl;
 
-                var browserInfo = new BrowserInfo
+                BrowserInfo browserInfo = new()
                 {
                     Type = type,
                     Name = displayName,
@@ -123,11 +123,11 @@ public sealed class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowse
             }
             catch (NotSupportedException exception)
             {
-                _logger.LogWarning(LogEventIds.Browser.BrowserTypeNotSupported, exception, BrowserTypeNotSupportedLogMessage, type);
+                LogBrowserTypeNotSupported(exception, type);
             }
             catch (Exception exception)
             {
-                _logger.LogError(LogEventIds.Browser.BrowserDetailEvaluationFailed, exception, ErrorEvaluatingBrowserDetailsLogMessage, type);
+                LogErrorEvaluatingBrowserDetails(exception, type);
             }
         }
 
@@ -148,4 +148,10 @@ public sealed class AdapterWindowsBrowserDiscoveryProvider : IOutboundPortBrowse
         cached = [];
         return false;
     }
+
+    [LoggerMessage(EventId = LogEventIds.Browser.BrowserTypeNotSupported, Level = LogLevel.Warning, Message = BrowserTypeNotSupportedLogMessage)]
+    private partial void LogBrowserTypeNotSupported(Exception exception, BrowserType type);
+
+    [LoggerMessage(EventId = LogEventIds.Browser.BrowserDetailEvaluationFailed, Level = LogLevel.Error, Message = ErrorEvaluatingBrowserDetailsLogMessage)]
+    private partial void LogErrorEvaluatingBrowserDetails(Exception exception, BrowserType type);
 }

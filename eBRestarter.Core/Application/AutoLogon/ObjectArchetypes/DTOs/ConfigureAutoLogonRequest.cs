@@ -1,4 +1,4 @@
-﻿namespace eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+namespace eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 
 public sealed record ConfigureAutoLogonRequest(
     bool IsDeactivateAction,
@@ -9,11 +9,13 @@ public sealed record ConfigureAutoLogonRequest(
     string? Password = null
 )
 {
-#pragma warning disable S2068 // Hard-coded credentials are security-sensitive
+    private static readonly string MaskedValue = new('*', 5);
+
     public override string ToString()
-        => $"{nameof(ConfigureAutoLogonRequest)} {{ {nameof(IsDeactivateAction)} = {IsDeactivateAction}, "
-           + $"{nameof(DisablePasswordlessMode)} = {DisablePasswordlessMode}, "
-           + $"{nameof(RestorePasswordlessMode)} = {RestorePasswordlessMode}, "
-           + $"{nameof(Username)} = {Username}, {nameof(Domain)} = {Domain}, {nameof(Password)} = ***** }}";
-#pragma warning restore S2068
+    {
+        return $"{nameof(ConfigureAutoLogonRequest)} {{ {nameof(IsDeactivateAction)} = {IsDeactivateAction}, "
+               + $"{nameof(DisablePasswordlessMode)} = {DisablePasswordlessMode}, "
+               + $"{nameof(RestorePasswordlessMode)} = {RestorePasswordlessMode}, "
+               + $"{nameof(Username)} = {Username}, {nameof(Domain)} = {Domain}, {nameof(Password)} = {MaskedValue} }}";
+    }
 }

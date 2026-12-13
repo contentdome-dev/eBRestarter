@@ -1,10 +1,11 @@
 using NSubstitute;
 using Shouldly;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.DTOs;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.DTOs;
 using eBRestarter.Presentation.BehavioralComponents.Helpers;
 using eBRestarter.Presentation.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using eBRestarter.Presentation.ObjectArchetypes.Models.DialogResults;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Presentation.Helpers;
 
@@ -46,7 +47,7 @@ public sealed class AutoLogonDialogHelperMutationTests
     [Fact]
     public void CreateLayout_ShouldLeaveTheFieldsEmpty_WhenNoUserOrDomainIsKnown()
     {
-        var layout = AutoLogonDialogHelper.CreateLayout(null, null, isPasswordlessEnabled: false, isAdmin: false);
+        AutoLogonDialogLayout layout = AutoLogonDialogHelper.CreateLayout(null, null, isPasswordlessEnabled: false, isAdmin: false);
 
         layout.Username.ShouldBeEmpty();
         layout.Domain.ShouldBeEmpty();
@@ -60,7 +61,7 @@ public sealed class AutoLogonDialogHelperMutationTests
         _input.GetCredentials().Returns(Credentials);
         _input.DisablePasswordlessMode.Returns(disablePasswordless);
 
-        var result = AutoLogonDialogHelper.CreateResult(DialogChoice.Primary, _input);
+        AutoLogonDialogResult? result = AutoLogonDialogHelper.CreateResult(DialogChoice.Primary, _input);
 
         result.ShouldNotBeNull();
         result.IsDeactivateAction.ShouldBeFalse();
@@ -76,7 +77,7 @@ public sealed class AutoLogonDialogHelperMutationTests
     {
         _input.RestorePasswordlessMode.Returns(restorePasswordless);
 
-        var result = AutoLogonDialogHelper.CreateResult(DialogChoice.Secondary, _input);
+        AutoLogonDialogResult? result = AutoLogonDialogHelper.CreateResult(DialogChoice.Secondary, _input);
 
         result.ShouldNotBeNull();
         result.IsDeactivateAction.ShouldBeTrue();

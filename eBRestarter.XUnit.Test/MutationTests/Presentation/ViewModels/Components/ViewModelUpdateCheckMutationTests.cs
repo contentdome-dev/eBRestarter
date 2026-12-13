@@ -3,11 +3,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
-using eBRestarter.Core.Application.Platform.Ports.Outbound;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.Update.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Update.Ports.Outbound;
-using eBRestarter.Core.Application.Update.UseCases;
+using eBRestarter.Application.Platform.Ports.Outbound;
+using eBRestarter.Application.Update.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Update.ObjectArchetypes.Enums;
+using eBRestarter.Application.Update.Ports.Outbound;
+using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Presentation.BehavioralComponents.Providers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using eBRestarter.Presentation.ObjectArchetypes.Enums;
@@ -34,16 +34,19 @@ public sealed class ViewModelUpdateCheckMutationTests
         _versionProvider.RetrieveAppVersion().Returns("2.0.0");
     }
 
-    private ViewModelUpdateCheck Create() => new(
-        _dialogService,
-        _localization,
-        NullLogger<ViewModelUpdateCheck>.Instance,
-        new ManageApplicationUpdatesUseCase(_updatePort, _versionProvider));
+    private ViewModelUpdateCheck Create()
+    {
+        return new(
+            _dialogService,
+            _localization,
+            NullLogger<ViewModelUpdateCheck>.Instance,
+            new ManageApplicationUpdatesUseCase(_updatePort, _versionProvider));
+    }
 
     [Fact]
     public void Constructor_ShouldShowThePrefixedVersionAndNoUpdateMessage()
     {
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         sut.VersionText.ShouldBe("Version: 2.0.0");
         sut.UpdateMessage.ShouldBeEmpty();
@@ -55,7 +58,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task CheckForUpdates_ShouldAnnounceTheNewVersionAndInstallNothing_WhenTheUserDeclines()
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion);
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -71,7 +74,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion);
         _dialogService.ShowConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>()).Returns(true);
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -83,7 +86,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task CheckForUpdates_ShouldReportThatTheAppIsUpToDate_WhenNoUpdateExists()
     {
         _updatePort.CheckForUpdateAsync().Returns(new UpdateInfo { IsUpdateAvailable = false, LatestVersion = "2.0.0" });
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -97,7 +100,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task CheckForUpdates_ShouldClearAnEarlierUpdateMessage_WhenNoUpdateExistsAnyMore()
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion, new UpdateInfo { IsUpdateAvailable = false });
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
@@ -110,7 +113,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task CheckForUpdates_ShouldShowAnError_WhenTheCheckFails()
     {
         _updatePort.CheckForUpdateAsync().ThrowsAsync(new HttpRequestException("offline"));
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -123,7 +126,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task CheckForUpdates_ShouldShowAnErrorAndKeepTheEarlierResult_WhenTheCheckReportsAFailure()
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion, new UpdateInfo { CheckFailed = true });
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
         string earlierMessage = sut.UpdateMessage;
 
@@ -140,11 +143,11 @@ public sealed class ViewModelUpdateCheckMutationTests
     [Fact]
     public async Task CheckForUpdates_ShouldBlockAnotherCheck_WhileItRuns()
     {
-        var pendingCheck = new TaskCompletionSource<UpdateInfo>();
+        TaskCompletionSource<UpdateInfo> pendingCheck = new();
         _updatePort.CheckForUpdateAsync().Returns(pendingCheck.Task);
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
-        var running = sut.CheckForUpdatesCommand.ExecuteAsync(null);
+        Task running = sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
         sut.IsCheckingForUpdates.ShouldBeTrue();
         sut.CheckForUpdatesCommand.CanExecute(null).ShouldBeFalse();
@@ -159,11 +162,11 @@ public sealed class ViewModelUpdateCheckMutationTests
     [Fact]
     public async Task PerformUpdate_ShouldInstallTheAvailableUpdate_AndMarkTheWorkWhileItRuns()
     {
-        var pendingCheck = new TaskCompletionSource<UpdateInfo>();
+        TaskCompletionSource<UpdateInfo> pendingCheck = new();
         _updatePort.CheckForUpdateAsync().Returns(pendingCheck.Task);
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
-        var running = sut.PerformUpdateCommand.ExecuteAsync(null);
+        Task running = sut.PerformUpdateCommand.ExecuteAsync(null);
 
         sut.IsCheckingForUpdates.ShouldBeTrue();
 
@@ -182,7 +185,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion);
         _updatePort.DownloadAndInstallAsync(NewerVersion).Returns(outcome);
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.PerformUpdateCommand.ExecuteAsync(null);
 
@@ -194,7 +197,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task PerformUpdate_ShouldReportThatTheAppIsUpToDate_WhenTheUpdateIsGoneMeanwhile()
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion, new UpdateInfo { IsUpdateAvailable = false });
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
         await sut.CheckForUpdatesCommand.ExecuteAsync(null);
 
         await sut.PerformUpdateCommand.ExecuteAsync(null);
@@ -209,7 +212,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     public async Task PerformUpdate_ShouldShowTheCheckError_WhenTheCheckBeforeTheDownloadFails()
     {
         _updatePort.CheckForUpdateAsync().Returns(new UpdateInfo { CheckFailed = true });
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.PerformUpdateCommand.ExecuteAsync(null);
 
@@ -222,7 +225,7 @@ public sealed class ViewModelUpdateCheckMutationTests
     {
         _updatePort.CheckForUpdateAsync().Returns(NewerVersion);
         _updatePort.DownloadAndInstallAsync(Arg.Any<UpdateInfo>()).ThrowsAsync(new IOException("disk full"));
-        var sut = Create();
+        ViewModelUpdateCheck sut = Create();
 
         await sut.PerformUpdateCommand.ExecuteAsync(null);
 

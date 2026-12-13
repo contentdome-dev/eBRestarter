@@ -3,12 +3,11 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 
 using Microsoft.Extensions.Logging.Testing;
-using eBRestarter.Core.Application.Api.ObjectArchetypes.DTOs;
+using eBRestarter.Application.Api.ObjectArchetypes.DTOs;
 using eBRestarter.Infrastructure.Api.Adapters.Outbound;
 using eBRestarter.Infrastructure.Api.BehavioralComponents.Clients;
 using eBRestarter.Infrastructure.Api.ObjectArchetypes.Constants;
@@ -46,7 +45,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                 .ExecuteGetAsync(Arg.Is<ApiRequest>(req => req.Url == ApiWebLinks.IpLink))
                 .Returns(new ApiResponse { IsSuccess = true, Content = json });
 
-            var result = await _sut.RetrieveIpInfoAsync();
+            IpInfoData? result = await _sut.RetrieveIpInfoAsync();
 
             result.ShouldNotBeNull();
             result.IpAddress.ShouldBe("192.168.1.1");
@@ -62,13 +61,13 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(new ApiResponse { IsSuccess = false });
 
-            var resultFail = await _sut.RetrieveIpInfoAsync();
+            IpInfoData? resultFail = await _sut.RetrieveIpInfoAsync();
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
                 .Returns(new ApiResponse { IsSuccess = true, Content = "Invalid { JSON [" });
 
-            var resultInvalid = await _sut.RetrieveIpInfoAsync();
+            IpInfoData? resultInvalid = await _sut.RetrieveIpInfoAsync();
 
             resultFail.ShouldBeNull();
             resultInvalid.ShouldBeNull();
@@ -77,7 +76,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
         [Fact]
         public async Task GetEarningsAsync_ShouldFetchAndAggregateDataCorrectly()
         {
-            var credentials = new ApiCredentials("user", "pass");
+            ApiCredentials credentials = new("user", "pass");
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
@@ -96,7 +95,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = historicalJson };
                 });
 
-            var result = await _sut.RetrieveEarningsAsync(credentials);
+            EarningsData? result = await _sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(10.5);
@@ -113,7 +112,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
         [Fact]
         public async Task GetEarningsAsync_ShouldHandleHourlyArrayFallback_Correctly()
         {
-            var credentials = new ApiCredentials("u", "p");
+            ApiCredentials credentials = new("u", "p");
 
             _mockRestClient
                 .ExecuteGetAsync(Arg.Any<ApiRequest>())
@@ -125,7 +124,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = "[]" };
                 });
 
-            var result = await _sut.RetrieveEarningsAsync(credentials);
+            EarningsData? result = await _sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(15.0);
@@ -136,15 +135,15 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
         [Fact]
         public async Task GetEarningsAsync_ShouldUseInjectedTimeProvider_WhenProvided()
         {
-            var fixedDate = new DateTimeOffset(2026, 7, 15, 14, 30, 0, TimeSpan.Zero);
-            var fakeTime = new FakeTimeProvider(fixedDate);
+            DateTimeOffset fixedDate = new(2026, 7, 15, 14, 30, 0, TimeSpan.Zero);
+            FakeTimeProvider fakeTime = new(fixedDate);
 
-            var sut = new AdapterEVisitorApiProvider(
+            AdapterEVisitorApiProvider sut = new(
                 _mockLogger,
                 _mockRestClient,
                 fakeTime);
 
-            var credentials = new ApiCredentials("testuser", "testkey");
+            ApiCredentials credentials = new("testuser", "testkey");
 
             string expectedHourlyUrl = ApiWebLinks.HourlyEarningsOf(new DateOnly(2026, 7, 15));
 
@@ -158,7 +157,7 @@ namespace eBRestarter.XUnit.Test.UnitTests.Infrastructure.Adapters
                     return new ApiResponse { IsSuccess = true, Content = "[]" };
                 });
 
-            var result = await sut.RetrieveEarningsAsync(credentials);
+            EarningsData? result = await sut.RetrieveEarningsAsync(credentials);
 
             result.ShouldNotBeNull();
             result.HourlyEarnings[0].ShouldBe(25.0);

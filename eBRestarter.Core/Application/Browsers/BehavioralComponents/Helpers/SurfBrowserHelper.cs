@@ -1,6 +1,6 @@
-using eBRestarter.Core.Application.Browsers.ObjectArchetypes.Enums;
+using eBRestarter.Application.Browsers.ObjectArchetypes.Enums;
 
-namespace eBRestarter.Core.Application.Browsers.BehavioralComponents.Helpers;
+namespace eBRestarter.Application.Browsers.BehavioralComponents.Helpers;
 
 /// <summary>
 /// The browser the surf cycle uses: the one chosen in the settings, Edge as long as none is chosen.
@@ -12,6 +12,9 @@ public static class SurfBrowserHelper
 {
     public const BrowserType DefaultBrowser = BrowserType.Edge;
 
+    /// <summary>
+    /// Resolves the configured browser name to a <see cref="BrowserType"/>, defaulting to <see cref="DefaultBrowser"/> when empty.
+    /// </summary>
     /// <param name="selected">The browser name stored in the settings.</param>
     /// <param name="browserType">The browser to use; <see cref="DefaultBrowser"/> if the result is <see langword="false"/>.</param>
     /// <returns><see langword="false"/> if the settings name a browser that eBRestarter does not know.</returns>
@@ -25,14 +28,19 @@ public static class SurfBrowserHelper
         }
 
         // Only exact names: Enum.TryParse would also accept numbers and comma lists from an edited file.
-        string? name = Array.Find(Enum.GetNames<BrowserType>(), candidate => candidate.Equals(selected.Trim(), StringComparison.OrdinalIgnoreCase));
+        string trimmed = selected.Trim();
 
-        if (name is null)
+        foreach (BrowserType candidate in Enum.GetValues<BrowserType>())
         {
-            return false;
+            string candidateName = candidate.ToString();
+
+            if (candidateName.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                browserType = candidate;
+                return true;
+            }
         }
 
-        browserType = Enum.Parse<BrowserType>(name);
-        return true;
+        return false;
     }
 }

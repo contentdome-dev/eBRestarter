@@ -12,8 +12,15 @@ public static class AppThemeHelper
     /// <summary>
     /// The theme to apply at startup: the saved one, otherwise the light theme.
     /// </summary>
-    public static string SelectStartupThemeName(string? savedThemeName) =>
-        !string.IsNullOrEmpty(savedThemeName) ? savedThemeName : DefaultThemeName;
+    public static string SelectStartupThemeName(string? savedThemeName)
+    {
+        if (string.IsNullOrEmpty(savedThemeName))
+        {
+            return DefaultThemeName;
+        }
+
+        return savedThemeName;
+    }
 
     /// <summary>
     /// Reads a theme name without regard to case. Only "Dark" selects the dark theme; every other name, also

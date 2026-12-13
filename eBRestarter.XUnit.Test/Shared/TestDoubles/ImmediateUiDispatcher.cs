@@ -17,23 +17,37 @@ internal sealed class ImmediateUiDispatcher : IUiDispatcher
 
     public IUiTimer CreateTimer(TimeSpan interval)
     {
-        var timer = new ManualTimer(interval);
+        ManualTimer timer = new(interval);
         Timers.Add(timer);
         return timer;
     }
 
-    internal sealed class ManualTimer(TimeSpan interval) : IUiTimer
+    internal sealed class ManualTimer : IUiTimer
     {
         public event EventHandler? Tick;
 
-        public TimeSpan Interval { get; } = interval;
+        public ManualTimer(TimeSpan interval)
+        {
+            Interval = interval;
+        }
+
+        public TimeSpan Interval { get; }
 
         public bool IsRunning { get; private set; }
 
-        public void Start() => IsRunning = true;
+        public void Start()
+        {
+            IsRunning = true;
+        }
 
-        public void Stop() => IsRunning = false;
+        public void Stop()
+        {
+            IsRunning = false;
+        }
 
-        public void Fire() => Tick?.Invoke(this, EventArgs.Empty);
+        public void Fire()
+        {
+            Tick?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

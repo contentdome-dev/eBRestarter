@@ -1,19 +1,27 @@
-using eBRestarter.Core.Application.Browsers.Ports.Outbound;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.DTOs;
-using eBRestarter.Core.Application.RestartCycle.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.Settings.Ports.Inbound;
+using eBRestarter.Application.Browsers.Ports.Outbound;
+using eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers.Interfaces;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.DTOs;
+using eBRestarter.Application.RestartCycle.ObjectArchetypes.Enums;
+using eBRestarter.Application.Settings.Ports.Inbound;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.RestartCycle.BehavioralComponents.Handlers;
+namespace eBRestarter.Application.RestartCycle.BehavioralComponents.Handlers;
 
-public sealed class RunBrowserPhaseHandler(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider) : IRunBrowserPhaseHandler
+public sealed class RunBrowserPhaseHandler : IRunBrowserPhaseHandler
 {
     private const int BrowserAliveCheckIntervalSeconds = 5;
     private const int StartupGracePeriodSeconds = 2;
 
     private static readonly TimeSpan OneSecondInterval = TimeSpan.FromSeconds(1);
 
-    private readonly IInboundPortSettingsStore _settingsStore = settingsStore;
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IInboundPortSettingsStore _settingsStore;
+    private readonly TimeProvider _timeProvider;
+
+    public RunBrowserPhaseHandler(IInboundPortSettingsStore settingsStore, TimeProvider timeProvider)
+    {
+        _settingsStore = settingsStore;
+        _timeProvider = timeProvider;
+    }
 
     public async Task<BrowserPhaseResult> ExecuteAsync(
         ManageRestarterCycleRequest request,
@@ -25,28 +33,32 @@ public sealed class RunBrowserPhaseHandler(IInboundPortSettingsStore settingsSto
         ArgumentNullException.ThrowIfNull(currentBrowser);
         ArgumentNullException.ThrowIfNull(reportProgress);
 
-        using var timer = new PeriodicTimer(OneSecondInterval, _timeProvider);
+        using PeriodicTimer timer = new(OneSecondInterval, _timeProvider);
 
         for (int secondsRemaining = request.RuntimeSeconds; secondsRemaining >= 0; secondsRemaining--)
         {
             token.ThrowIfCancellationRequested();
 
-            bool isAliveCheckDue =
-                request.CheckBrowserAliveRoutine &&
-                secondsRemaining < request.RuntimeSeconds - StartupGracePeriodSeconds &&
-                secondsRemaining % BrowserAliveCheckIntervalSeconds == 0;
+            int elapsedSeconds = request.RuntimeSeconds - secondsRemaining;
+            bool isPastStartupGracePeriod = elapsedSeconds > StartupGracePeriodSeconds;
+            bool isCheckIntervalTick = secondsRemaining % BrowserAliveCheckIntervalSeconds == 0;
 
-            if (isAliveCheckDue && !currentBrowser.IsRunning)
+            if (request.CheckBrowserAliveRoutine && isPastStartupGracePeriod && isCheckIntervalTick && !currentBrowser.IsRunning)
             {
                 return BrowserPhaseResult.BrowserClosed;
             }
 
             // Read on every tick: the user may change the cleanup schedule while the browser runs.
-            var browserSettings = _settingsStore.Current.Browser;
-            if (browserSettings.IsCleanupEnabled
-                && _timeProvider.GetLocalNow().DateTime >= browserSettings.NextBrowserDeleteCacheDate)
+            BrowserSettings browserSettings = _settingsStore.Current.Browser;
+
+            if (browserSettings.IsCleanupEnabled)
             {
-                return BrowserPhaseResult.CleanupDue;
+                DateTime currentTime = _timeProvider.GetLocalNow().DateTime;
+
+                if (currentTime >= browserSettings.NextBrowserDeleteCacheDate)
+                {
+                    return BrowserPhaseResult.CleanupDue;
+                }
             }
 
             reportProgress(RestartTaskState.Running, secondsRemaining);

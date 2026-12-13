@@ -1,5 +1,5 @@
 using Shouldly;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Domain.ValueObjects;
 
 namespace eBRestarter.XUnit.Test.MutationTests.Core.Domain;
 
@@ -11,7 +11,7 @@ public sealed class GeneralSettingsMutationTests
     [Fact]
     public void Constructor_ShouldUseTheLightThemeWithoutCredentials()
     {
-        var settings = new GeneralSettings();
+        GeneralSettings settings = new();
 
         settings.Theme.ShouldBe("Light");
         settings.ApiUsername.ShouldBe(string.Empty);
@@ -33,7 +33,7 @@ public sealed class GeneralSettingsMutationTests
     [Fact]
     public void WithoutApiCredentials_ShouldClearUsernameAndKey()
     {
-        var settings = new GeneralSettings().WithApiCredentials("user", ApiKey).WithoutApiCredentials();
+        GeneralSettings settings = new GeneralSettings().WithApiCredentials("user", ApiKey).WithoutApiCredentials();
 
         settings.ShouldBe(new GeneralSettings());
     }
@@ -41,9 +41,9 @@ public sealed class GeneralSettingsMutationTests
     [Fact]
     public void ToString_ShouldListTheSettingsButNotTheApiKey()
     {
-        var settings = new GeneralSettings { Language = 1, StartWithWindows = true }.WithApiCredentials("user", ApiKey);
+        GeneralSettings settings = new GeneralSettings { Language = 1, StartWithWindows = true }.WithApiCredentials("user", ApiKey);
 
-        var text = settings.ToString();
+        string text = settings.ToString();
 
         text.ShouldBe("GeneralSettings { Theme = Light, Language = 1, StartWithWindows = True, StartRestarterWithProgramStart = False, HasApiCredentials = True }");
         text.ShouldNotContain(ApiKey);
@@ -56,9 +56,9 @@ public sealed class GeneralSettingsMutationTests
     [InlineData(-1, 0)]
     public void Normalize_ShouldReplaceAnUnknownLanguageWithGerman(int language, int expected)
     {
-        var settings = new GeneralSettings { Language = language, ApiUsername = "user", ApiKey = "key" };
+        GeneralSettings settings = new() { Language = language, ApiUsername = "user", ApiKey = "key" };
 
-        var normalized = settings.Normalize();
+        GeneralSettings normalized = settings.Normalize();
 
         normalized.ShouldBe(settings with { Language = expected });
     }
@@ -66,7 +66,7 @@ public sealed class GeneralSettingsMutationTests
     [Fact]
     public void Normalize_ShouldReturnTheSameSettings_WhenTheLanguageIsKnown()
     {
-        var settings = new GeneralSettings { Language = GeneralSettings.EnglishLanguageIndex };
+        GeneralSettings settings = new() { Language = GeneralSettings.EnglishLanguageIndex };
 
         settings.Normalize().ShouldBeSameAs(settings);
     }

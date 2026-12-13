@@ -1,25 +1,29 @@
-﻿using System.DirectoryServices.AccountManagement;
+using System.DirectoryServices.AccountManagement;
 using Microsoft.Extensions.Logging;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Enums;
-using eBRestarter.Core.Application.AutoLogon.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Application.AutoLogon.Ports.Outbound;
-using eBRestarter.Core.Application.Common.BehavioralComponents.Extensions;
-using eBRestarter.Core.Application.Common.ObjectArchetypes.Constants;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Enums;
+using eBRestarter.Application.AutoLogon.ObjectArchetypes.Exceptions;
+using eBRestarter.Application.AutoLogon.Ports.Outbound;
+using eBRestarter.Application.Common.BehavioralComponents.Extensions;
+using eBRestarter.Application.Common.ObjectArchetypes.Constants;
 
 namespace eBRestarter.Infrastructure.AutoLogon.Adapters.Outbound;
 
-public sealed class AdapterWindowsCredentialValidationProvider(
-    IOutboundPortActiveDirectoryProvider adProviderPort,
-    ILogger<AdapterWindowsCredentialValidationProvider> logger) : IOutboundPortCredentialValidationProvider
+public sealed partial class AdapterWindowsCredentialValidationProvider : IOutboundPortCredentialValidationProvider
 {
-
     private const string CredentialValidationErrorLogMessage = "Credential validation for user {User} in scope {Scope} failed with an unexpected error; treating the credentials as invalid.";
     private const string CredentialValidationRejectedLogMessage = "Credential validation REJECTED for user {User} in scope {Scope}.";
     private const string PrincipalServerDownMessage = "PrincipalServerDown";
 
+    private readonly IOutboundPortActiveDirectoryProvider _adProviderPort;
+    private readonly ILogger<AdapterWindowsCredentialValidationProvider> _logger;
 
-    private readonly IOutboundPortActiveDirectoryProvider _adProviderPort = adProviderPort;
-    private readonly ILogger<AdapterWindowsCredentialValidationProvider> _logger = logger;
+    public AdapterWindowsCredentialValidationProvider(
+        IOutboundPortActiveDirectoryProvider adProviderPort,
+        ILogger<AdapterWindowsCredentialValidationProvider> logger)
+    {
+        _adProviderPort = adProviderPort;
+        _logger = logger;
+    }
 
 
     public bool ValidateCredentials(string username, string domain, string password)
@@ -28,9 +32,13 @@ public sealed class AdapterWindowsCredentialValidationProvider(
         ArgumentNullException.ThrowIfNull(password);
 
         // For a local account, the dialog says to leave the domain empty.
-        var contextScope = string.IsNullOrWhiteSpace(domain) || string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
-            ? DirectoryContextScope.Machine
-            : DirectoryContextScope.Domain;
+        bool isLocalAccount = string.IsNullOrWhiteSpace(domain) || string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+
+        DirectoryContextScope contextScope = DirectoryContextScope.Domain;
+        if (isLocalAccount)
+        {
+            contextScope = DirectoryContextScope.Machine;
+        }
 
         try
         {
@@ -38,7 +46,7 @@ public sealed class AdapterWindowsCredentialValidationProvider(
 
             if (!isValid)
             {
-                _logger.LogWarning(LogEventIds.Security.CredentialValidationRejected, CredentialValidationRejectedLogMessage, LogRedaction.MaskIdentifier(username), contextScope);
+                LogCredentialValidationRejected(LogRedaction.MaskIdentifier(username), contextScope);
             }
 
             return isValid;
@@ -49,9 +57,15 @@ public sealed class AdapterWindowsCredentialValidationProvider(
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(LogEventIds.Security.CredentialValidationErrored, exception, CredentialValidationErrorLogMessage, LogRedaction.MaskIdentifier(username), contextScope);
+            LogCredentialValidationError(exception, LogRedaction.MaskIdentifier(username), contextScope);
 
             return false;
         }
     }
+
+    [LoggerMessage(EventId = LogEventIds.Security.CredentialValidationRejected, Level = LogLevel.Warning, Message = CredentialValidationRejectedLogMessage)]
+    private partial void LogCredentialValidationRejected(string user, DirectoryContextScope scope);
+
+    [LoggerMessage(EventId = LogEventIds.Security.CredentialValidationErrored, Level = LogLevel.Warning, Message = CredentialValidationErrorLogMessage)]
+    private partial void LogCredentialValidationError(Exception exception, string user, DirectoryContextScope scope);
 }

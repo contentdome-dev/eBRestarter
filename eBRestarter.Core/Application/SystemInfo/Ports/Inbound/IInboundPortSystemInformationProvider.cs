@@ -1,7 +1,6 @@
-﻿using System.Threading.Tasks;
-using eBRestarter.Core.Application.SystemInfo.ObjectArchetypes.DTOs;
+﻿using eBRestarter.Application.SystemInfo.ObjectArchetypes.DTOs;
 
-namespace eBRestarter.Core.Application.SystemInfo.Ports.Inbound;
+namespace eBRestarter.Application.SystemInfo.Ports.Inbound;
 
 public interface IInboundPortSystemInformationProvider
 {

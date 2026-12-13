@@ -1,7 +1,7 @@
-using eBRestarter.Core.Application.Settings.ObjectArchetypes.Exceptions;
-using eBRestarter.Core.Domain.ValueObjects;
+using eBRestarter.Application.Settings.ObjectArchetypes.Exceptions;
+using eBRestarter.Domain.ValueObjects;
 
-namespace eBRestarter.Core.Application.Settings.Ports.Inbound;
+namespace eBRestarter.Application.Settings.Ports.Inbound;
 
 /// <summary>
 /// Single owner of the application settings.

@@ -1,6 +1,6 @@
 using System.DirectoryServices.AccountManagement;
 
-namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers;
+namespace eBRestarter.Infrastructure.AutoLogon.BehavioralComponents.Wrappers.Interfaces;
 
 /// <summary>
 /// Validates credentials against a Windows directory (local accounts, the domain or an application directory).
