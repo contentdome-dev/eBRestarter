@@ -18,7 +18,9 @@ public sealed class WinUIStringResourceWrapper : IStringResourceSource
     public WinUIStringResourceWrapper()
     {
         ResourceManager resourceManager = new();
+
         _resourceContext = resourceManager.CreateResourceContext();
+
         _resourceMap = resourceManager.MainResourceMap;
     }
 

@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml.Controls;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Components;
 using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml.Controls;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 

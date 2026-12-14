@@ -28,6 +28,7 @@ public sealed partial class UC_RestartTask : UserControl
     public static Style StartStopStyle(bool isActive)
     {
         string styleKey = StoppedButtonStyleKey;
+
         if (isActive)
         {
             styleKey = RunningButtonStyleKey;

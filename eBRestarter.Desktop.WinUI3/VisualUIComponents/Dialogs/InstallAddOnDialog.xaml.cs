@@ -5,16 +5,21 @@ namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Dialogs;
 
 public sealed partial class InstallAddOnDialog : ContentDialog
 {
-    public ViewModelInstallAddOn ViewModelInstallAddOn { get; }
-
     public InstallAddOnDialog()
     {
-        InitializeComponent();
-
         ViewModelInstallAddOn = App.CreateOwnedViewModel<ViewModelInstallAddOn>();
-
         DataContext = ViewModelInstallAddOn;
 
-        Closed += (_, _) => ViewModelInstallAddOn.Dispose();
+        InitializeComponent();
+
+        Closed += OnDialogClosed;
+    }
+
+    public ViewModelInstallAddOn ViewModelInstallAddOn { get; }
+
+    private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs eventArgs)
+    {
+        Closed -= OnDialogClosed;
+        ViewModelInstallAddOn.Dispose();
     }
 }

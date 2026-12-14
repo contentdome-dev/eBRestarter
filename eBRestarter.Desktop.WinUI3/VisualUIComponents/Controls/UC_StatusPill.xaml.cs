@@ -27,7 +27,7 @@ public sealed partial class UC_StatusPill : UserControl
     {
         InitializeComponent();
 
-        Loaded += (_, _) => ApplySeverity(useTransitions: false);
+        Loaded += OnLoaded;
     }
 
     public NoticeSeverity Severity
@@ -44,11 +44,19 @@ public sealed partial class UC_StatusPill : UserControl
 
     private static void OnSeverityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs eventArgs)
     {
-        ((UC_StatusPill)sender).ApplySeverity(useTransitions: true);
+        if (sender is UC_StatusPill statusPill)
+        {
+            statusPill.ApplySeverity(useTransitions: true);
+        }
     }
 
     private void ApplySeverity(bool useTransitions)
     {
         VisualStateManager.GoToState(this, Severity.ToString(), useTransitions);
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs eventArgs)
+    {
+        ApplySeverity(useTransitions: false);
     }
 }

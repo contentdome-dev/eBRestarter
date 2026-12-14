@@ -14,7 +14,6 @@ public partial class TurnOffEdgeStartupBoostDialog : ContentDialog
 
         this.InitializeComponent();
 
-
         this.DataContext = ViewModel;
     }
 }

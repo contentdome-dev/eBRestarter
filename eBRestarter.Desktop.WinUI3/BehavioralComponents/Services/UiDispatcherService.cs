@@ -1,6 +1,6 @@
-using System;
-using Microsoft.UI.Dispatching;
 using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
+using Microsoft.UI.Dispatching;
+using System;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
@@ -13,26 +13,35 @@ public sealed class UiDispatcherService : IUiDispatcher
 
     public UiDispatcherService()
     {
-        DispatcherQueue? queue = DispatcherQueue.GetForCurrentThread() ?? App.AppDispatcherQueue;
-        if (queue is null)
+        DispatcherQueue? dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+
+        if (dispatcherQueue is null)
+        {
+            dispatcherQueue = App.AppDispatcherQueue;
+        }
+
+        if (dispatcherQueue is null)
         {
             throw new InvalidOperationException($"{nameof(UiDispatcherService)} must be created on the UI thread.");
         }
 
-        _dispatcherQueue = queue;
+        _dispatcherQueue = dispatcherQueue;
     }
 
     public bool TryEnqueue(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        return _dispatcherQueue.TryEnqueue(() => action());
+
+        return _dispatcherQueue.TryEnqueue(new DispatcherQueueHandler(action));
     }
 
     public IUiTimer CreateTimer(TimeSpan interval)
     {
         DispatcherQueueTimer timer = _dispatcherQueue.CreateTimer();
+
         timer.Interval = interval;
         timer.IsRepeating = true;
+
         return new DispatcherQueueUiTimer(timer);
     }
 
@@ -43,7 +52,7 @@ public sealed class UiDispatcherService : IUiDispatcher
         public DispatcherQueueUiTimer(DispatcherQueueTimer timer)
         {
             _timer = timer;
-            _timer.Tick += (_, _) => Tick?.Invoke(this, EventArgs.Empty);
+            _timer.Tick += OnTimerTick;
         }
 
         public event EventHandler? Tick;
@@ -56,6 +65,11 @@ public sealed class UiDispatcherService : IUiDispatcher
         public void Stop()
         {
             _timer.Stop();
+        }
+
+        private void OnTimerTick(DispatcherQueueTimer sender, object args)
+        {
+            Tick?.Invoke(this, EventArgs.Empty);
         }
     }
 }

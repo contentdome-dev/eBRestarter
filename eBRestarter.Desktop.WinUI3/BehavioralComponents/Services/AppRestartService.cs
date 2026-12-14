@@ -1,8 +1,8 @@
+using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Windows.ApplicationModel.Core;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Extensions;
-using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 

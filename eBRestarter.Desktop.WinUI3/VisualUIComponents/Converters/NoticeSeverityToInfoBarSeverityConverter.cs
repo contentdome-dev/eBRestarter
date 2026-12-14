@@ -1,7 +1,7 @@
-using System;
+using eBRestarter.Presentation.ObjectArchetypes.Enums;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
-using eBRestarter.Presentation.ObjectArchetypes.Enums;
+using System;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters;
 

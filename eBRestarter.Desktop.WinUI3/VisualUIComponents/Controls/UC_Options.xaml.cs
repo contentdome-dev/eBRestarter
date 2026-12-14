@@ -15,6 +15,7 @@ public sealed partial class UC_Options : UserControl
         InitializeComponent();
 
         _sections = [GeneralSection, ApiSection, ExtensionSection];
+
         SectionSelector.SelectedItem = SectionSelector.Items[0];
     }
 

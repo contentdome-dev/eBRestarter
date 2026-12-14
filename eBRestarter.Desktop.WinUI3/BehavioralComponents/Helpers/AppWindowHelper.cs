@@ -13,10 +13,13 @@ public sealed class AppWindowHelper : IAppWindowHelper
         ArgumentNullException.ThrowIfNull(window);
 
         AppWindowTitleBar titleBar = window.AppWindow.TitleBar;
+
         titleBar.ExtendsContentIntoTitleBar = true;
+
         titleBar.BackgroundColor = ColorHelper.FromArgb(255, 32, 37, 54);
 
         window.ExtendsContentIntoTitleBar = true;
+
         window.SetTitleBar(null);
     }
 

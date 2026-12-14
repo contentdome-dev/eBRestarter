@@ -15,9 +15,7 @@ public sealed class ThemeHandler : IThemeHandler
     private readonly IAppWindowHelper _appWindowHelper;
     private readonly IMainWindowProvider _mainWindowProvider;
 
-    public ThemeHandler(
-        IAppWindowHelper appWindowHelper,
-        IMainWindowProvider mainWindowProvider)
+    public ThemeHandler(IAppWindowHelper appWindowHelper, IMainWindowProvider mainWindowProvider)
     {
         _appWindowHelper = appWindowHelper;
         _mainWindowProvider = mainWindowProvider;
@@ -28,11 +26,15 @@ public sealed class ThemeHandler : IThemeHandler
     public void SetTheme(AppTheme theme)
     {
         bool isDark = theme == AppTheme.Dark;
+
         ElementTheme elementTheme = theme switch
         {
             AppTheme.Dark => ElementTheme.Dark,
+
             AppTheme.Light => ElementTheme.Light,
+
             _ => ElementTheme.Default
+
         };
 
         Window? mainWindow = _mainWindowProvider.MainWindow;
@@ -40,6 +42,7 @@ public sealed class ThemeHandler : IThemeHandler
         if (mainWindow?.Content is FrameworkElement rootElement)
         {
             rootElement.RequestedTheme = elementTheme;
+
             _appWindowHelper.UpdateTitleBarTheme(mainWindow, elementTheme);
         }
 

@@ -1,4 +1,3 @@
-using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -6,7 +5,6 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.IO;
-using System.Linq;
 using eBRestarter.Application.Update.UseCases;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Helpers.Interfaces;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Providers.Interfaces;
@@ -21,11 +19,8 @@ public sealed partial class EBRestarter : Window
     private const string CommonOverviewPageTag = "CommonOverview";
     private const int NavigationFrameCacheSize = 10;
 
-    private readonly IAppWindowHelper _appWindowHelper;
-    private readonly IMainWindowProvider _mainWindowProvider;
-    private readonly INavigationHost _navigationService;
-
     private readonly NavigationTransitionInfo _defaultTransition = new DrillInNavigationTransitionInfo();
+    private readonly INavigationHost _navigationService;
 
     public EBRestarter(
         IAppWindowHelper appWindowHelper,
@@ -35,36 +30,13 @@ public sealed partial class EBRestarter : Window
     {
         InitializeComponent();
 
-        _appWindowHelper = appWindowHelper;
-        _mainWindowProvider = mainWindowProvider;
         _navigationService = navigationService;
 
-        _mainWindowProvider.SetMainWindow(this);
+        mainWindowProvider.SetMainWindow(this);
+        appWindowHelper.ConfigureTitleBarColors(this);
 
-        _appWindowHelper.ConfigureTitleBarColors(this);
-
-        NavigationFrame.CacheSize = NavigationFrameCacheSize;
-
-        _navigationService.AttachFrame(NavigationFrame);
-        NavigationFrame.Navigated += NavigationFrame_Navigated;
-
-        _navigationService.NavigateTo(CommonOverviewPageTag, null, new DrillInNavigationTransitionInfo());
-
-        IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        WindowId windowId = Win32Interop.GetWindowIdFromWindow(hWnd);
-        AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
-
-        string iconPath = Path.Combine(AppContext.BaseDirectory, AssetsFolderName, ApplicationIconFileName);
-
-        if (File.Exists(iconPath))
-        {
-            appWindow.SetIcon(iconPath);
-        }
-
-        if (appWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.Maximize();
-        }
+        InitializeNavigation();
+        ConfigureWindowAppearance();
 
         TxbVersion.Text = $"v{manageApplicationUpdatesUseCase.CurrentVersion}";
     }
@@ -81,17 +53,62 @@ public sealed partial class EBRestarter : Window
 
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object eventArgs)
     {
-        NavView.IsPaneOpen = !NavView.IsPaneOpen;
+        NavView.IsPaneOpen = NavView.IsPaneOpen is false;
+    }
+
+    private void ConfigureWindowAppearance()
+    {
+        string iconPath = Path.Combine(AppContext.BaseDirectory, AssetsFolderName, ApplicationIconFileName);
+
+        if (File.Exists(iconPath))
+        {
+            AppWindow.SetIcon(iconPath);
+        }
+
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Maximize();
+        }
+    }
+
+    private NavigationViewItem? FindMenuItemByTag(string? pageTag)
+    {
+        if (string.IsNullOrEmpty(pageTag))
+        {
+            return null;
+        }
+
+        foreach (object menuItem in NavView.MenuItems)
+        {
+            if (menuItem is NavigationViewItem navigationItem
+                && navigationItem.Tag is string itemTag
+                && string.Equals(itemTag, pageTag, StringComparison.Ordinal))
+            {
+                return navigationItem;
+            }
+        }
+
+        return null;
+    }
+
+    private void InitializeNavigation()
+    {
+        NavigationFrame.CacheSize = NavigationFrameCacheSize;
+
+        _navigationService.AttachFrame(NavigationFrame);
+        NavigationFrame.Navigated += NavigationFrame_Navigated;
+
+        _navigationService.NavigateTo(
+            CommonOverviewPageTag,
+            parameter: null,
+            transitionInfo: _defaultTransition);
     }
 
     // Keeps the menu in step with the page, also when the page was opened from code or with the back button.
     private void NavigationFrame_Navigated(object sender, NavigationEventArgs eventArgs)
     {
         string? pageTag = _navigationService.FindRouteKey(eventArgs.SourcePageType);
-
-        NavView.SelectedItem = NavView.MenuItems
-            .OfType<NavigationViewItem>()
-            .FirstOrDefault(navigationItem => navigationItem.Tag is string tag && string.Equals(tag, pageTag, StringComparison.Ordinal));
+        NavView.SelectedItem = FindMenuItemByTag(pageTag);
     }
 
     private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs eventArgs)
@@ -99,15 +116,19 @@ public sealed partial class EBRestarter : Window
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(eventArgs);
 
-        if (eventArgs.InvokedItemContainer is not NavigationViewItem navigationViewItem ||
-            navigationViewItem.Tag is not string pageTag)
+        if (eventArgs.InvokedItemContainer is not NavigationViewItem navigationViewItem)
+        {
+            return;
+        }
+
+        if (navigationViewItem.Tag is not string pageTag)
         {
             return;
         }
 
         _navigationService.NavigateTo(
             pageTag,
-            parameter: null!,
+            parameter: null,
             transitionInfo: _defaultTransition);
     }
 }

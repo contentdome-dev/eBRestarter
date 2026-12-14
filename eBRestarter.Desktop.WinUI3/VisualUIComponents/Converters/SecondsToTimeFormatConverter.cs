@@ -1,7 +1,6 @@
-using System;
-
-using Microsoft.UI.Xaml.Data;
 using eBRestarter.Presentation.BehavioralComponents.Helpers;
+using Microsoft.UI.Xaml.Data;
+using System;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters;
 

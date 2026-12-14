@@ -1,10 +1,10 @@
+using eBRestarter.Presentation.BehavioralComponents.Helpers;
+using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
+using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.UI;
-using eBRestarter.Presentation.BehavioralComponents.Helpers;
-using eBRestarter.Presentation.ObjectArchetypes.DTOs.Presentation;
-using eBRestarter.Presentation.UIStateComponents.ViewModels.Pages;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Controls;
 
@@ -29,38 +29,59 @@ public sealed partial class UC_PointsOutput : UserControl
 
         RangeSelector.SelectedItem = RangeSelector.Items[ViewModelGeneralOverview.SelectedPivotIndex];
 
-        Loaded += (_, _) => ApplyChartPalette();
-        ActualThemeChanged += (_, _) => ApplyChartPalette();
+        Loaded += OnLoaded;
+        ActualThemeChanged += OnActualThemeChanged;
     }
 
     public ViewModelGeneralOverview ViewModelGeneralOverview { get; }
+
+    private static Color ResolveAccentColor(string accentColorKey)
+    {
+        ResourceDictionary applicationResources = Microsoft.UI.Xaml.Application.Current.Resources;
+
+        if (applicationResources.TryGetValue(accentColorKey, out object accentValue) && accentValue is Color themeAccentColor)
+        {
+            return themeAccentColor;
+        }
+
+        return (Color)applicationResources[AccentColorKey];
+    }
+
+    private static uint ToArgb(Color color)
+    {
+        return ArgbColorHelper.ToArgb(color.A, color.R, color.G, color.B);
+    }
 
     /// <summary>
     /// Uses the same accent shade as AccentFillColorDefaultBrush: lighter on dark, darker on light backgrounds.
     /// </summary>
     private void ApplyChartPalette()
     {
-        bool isDark = ActualTheme == ElementTheme.Dark;
+        bool isDarkTheme = ActualTheme == ElementTheme.Dark;
+
         string themeKey = LightThemeKey;
+
         string accentColorKey = LightThemeAccentColorKey;
 
-        if (isDark)
+        if (isDarkTheme)
         {
             themeKey = DarkThemeKey;
+
             accentColorKey = DarkThemeAccentColorKey;
         }
 
         ResourceDictionary themeColors = (ResourceDictionary)Resources.ThemeDictionaries[themeKey];
 
-        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(accentColorKey, out object accent) is false)
-        {
-            accent = Microsoft.UI.Xaml.Application.Current.Resources[AccentColorKey];
-        }
+        Color accentColor = ResolveAccentColor(accentColorKey);
+        Color labelColor = (Color)themeColors[ChartLabelColorKey];
+        Color separatorColor = (Color)themeColors[ChartSeparatorColorKey];
 
-        ViewModelGeneralOverview.ApplyChartPalette(new ChartPalette(
-            ToArgb((Color)accent),
-            ToArgb((Color)themeColors[ChartLabelColorKey]),
-            ToArgb((Color)themeColors[ChartSeparatorColorKey])));
+        ChartPalette palette = new(
+            ToArgb(accentColor),
+            ToArgb(labelColor),
+            ToArgb(separatorColor));
+
+        ViewModelGeneralOverview.ApplyChartPalette(palette);
     }
 
     private void Chart_SizeChanged(object sender, SizeChangedEventArgs eventArgs)
@@ -71,6 +92,16 @@ public sealed partial class UC_PointsOutput : UserControl
         }
     }
 
+    private void OnActualThemeChanged(FrameworkElement sender, object eventArgs)
+    {
+        ApplyChartPalette();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs eventArgs)
+    {
+        ApplyChartPalette();
+    }
+
     private void RangeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs eventArgs)
     {
         int selectedIndex = sender.Items.IndexOf(sender.SelectedItem);
@@ -79,10 +110,5 @@ public sealed partial class UC_PointsOutput : UserControl
         {
             ViewModelGeneralOverview.SelectedPivotIndex = selectedIndex;
         }
-    }
-
-    private static uint ToArgb(Color color)
-    {
-        return ArgbColorHelper.ToArgb(color.A, color.R, color.G, color.B);
     }
 }

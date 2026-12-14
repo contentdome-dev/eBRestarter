@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Extensions.DependencyInjection;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
@@ -10,18 +11,25 @@ public static class NavigationServiceExtensions
 {
     public static IServiceCollection AddNavigationService(this IServiceCollection services)
     {
-        services.AddSingleton<INavigationHost>(_ =>
-        {
-            NavigationService navService = new();
-            navService.RegisterRoute("CommonOverview", typeof(P_CommonOverview));
-            navService.RegisterRoute("RestarterProperties", typeof(P_RestarterProperties));
-            navService.RegisterRoute("Options", typeof(P_Options));
-            navService.RegisterRoute("Infocenter", typeof(P_Infocenter));
-            navService.RegisterRoute("Settings", typeof(P_Settings));
-            return navService;
-        });
-        services.AddSingleton<INavigationService>(provider => provider.GetRequiredService<INavigationHost>());
+        ArgumentNullException.ThrowIfNull(services);
+
+        NavigationService navigationService = CreateNavigationService();
+
+        services.AddSingleton<INavigationHost>(navigationService);
+        services.AddSingleton<INavigationService>(navigationService);
 
         return services;
+    }
+
+    private static NavigationService CreateNavigationService()
+    {
+        NavigationService navigationService = new();
+        navigationService.RegisterRoute("CommonOverview", typeof(P_CommonOverview));
+        navigationService.RegisterRoute("RestarterProperties", typeof(P_RestarterProperties));
+        navigationService.RegisterRoute("Options", typeof(P_Options));
+        navigationService.RegisterRoute("Infocenter", typeof(P_Infocenter));
+        navigationService.RegisterRoute("Settings", typeof(P_Settings));
+
+        return navigationService;
     }
 }

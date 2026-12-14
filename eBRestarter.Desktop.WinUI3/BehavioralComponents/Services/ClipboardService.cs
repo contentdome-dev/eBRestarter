@@ -1,7 +1,7 @@
+using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Windows.ApplicationModel.DataTransfer;
-using eBRestarter.Presentation.BehavioralComponents.Services.Interfaces;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
@@ -14,6 +14,7 @@ public sealed class ClipboardService : IClipboardService
     public bool TrySetText(string text)
     {
         DataPackage dataPackage = new();
+
         dataPackage.SetText(text);
 
         // Another program (a clipboard manager, a remote desktop session) may hold the clipboard for a moment.
@@ -25,6 +26,7 @@ public sealed class ClipboardService : IClipboardService
 
                 // Without Flush the text would disappear from the clipboard when eBRestarter ends.
                 Clipboard.Flush();
+
                 return true;
             }
             catch (COMException exception) when (exception.HResult == ClipboardBusyHResult && attempt < Attempts)

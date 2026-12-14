@@ -1,24 +1,21 @@
 using System;
-
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using eBRestarter.Desktop.WinUI3.BehavioralComponents.Services.Interfaces;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers;
-using eBRestarter.Desktop.WinUI3.BehavioralComponents.Wrappers.Interfaces;
 using eBRestarter.Presentation.BehavioralComponents.Providers;
 
 namespace eBRestarter.Desktop.WinUI3.BehavioralComponents.Services;
 
 public sealed class NavigationService : INavigationHost
 {
-    private INavigationFrame? _frame;
+    private readonly NavigationRouteProvider _routeProvider = new();
 
-    private readonly NavigationRouteProvider _routes = new();
+    private Frame? _frame;
 
     public void AttachFrame(Frame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        _frame = new WinUIFrameWrapper(frame);
+        _frame = frame;
     }
 
     public bool NavigateTo(string key, object? parameter = null)
@@ -30,21 +27,28 @@ public sealed class NavigationService : INavigationHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (_frame is null || _routes.TryResolveTarget(key, _frame.Content?.GetType(), out Type? pageType) is false)
+        if (_frame is null)
         {
             return false;
         }
 
-        return _frame.Navigate(pageType, parameter!, transitionInfo!);
+        Type? currentPageType = _frame.Content?.GetType();
+
+        if (_routeProvider.TryResolveTarget(key, currentPageType, out Type? targetPageType) is false)
+        {
+            return false;
+        }
+
+        return _frame.Navigate(targetPageType, parameter, transitionInfo);
     }
 
     public void RegisterRoute(string key, Type pageType)
     {
-        _routes.RegisterRoute(key, pageType);
+        _routeProvider.RegisterRoute(key, pageType);
     }
 
     public string? FindRouteKey(Type pageType)
     {
-        return _routes.FindKey(pageType);
+        return _routeProvider.FindKey(pageType);
     }
 }

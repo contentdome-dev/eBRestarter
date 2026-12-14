@@ -22,7 +22,10 @@ public sealed partial class DeleteBrowserContentDialog : ContentDialog
 
     private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
     {
-        args.Cancel = !ViewModelDeleteBrowserContent.TryAllowClosing();
+        if (ViewModelDeleteBrowserContent.TryAllowClosing() is false)
+        {
+            args.Cancel = true;
+        }
     }
 
 }

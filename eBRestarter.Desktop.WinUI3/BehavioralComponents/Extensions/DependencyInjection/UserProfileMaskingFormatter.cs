@@ -24,6 +24,7 @@ internal sealed class UserProfileMaskingFormatter : ITextFormatter
     public void Format(LogEvent logEvent, TextWriter output)
     {
         using StringWriter line = new(CultureInfo.InvariantCulture);
+
         _inner.Format(logEvent, line);
 
         output.Write(LogRedaction.MaskUserProfilePath(line.ToString(), _userProfilePath));

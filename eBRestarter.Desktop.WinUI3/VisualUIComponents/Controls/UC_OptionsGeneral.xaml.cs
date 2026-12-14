@@ -13,6 +13,7 @@ public sealed partial class UC_OptionsGeneral : UserControl
     public UC_OptionsGeneral()
     {
         ViewModel = App.AppHost!.Services.GetRequiredService<ViewModelOptionsGeneral>();
+
         UpdateCheck = App.AppHost!.Services.GetRequiredService<ViewModelUpdateCheck>();
 
         InitializeComponent();
