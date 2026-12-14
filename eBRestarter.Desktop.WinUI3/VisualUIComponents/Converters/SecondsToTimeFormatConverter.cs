@@ -4,7 +4,7 @@ using System;
 
 namespace eBRestarter.Desktop.WinUI3.VisualUIComponents.Converters;
 
-public sealed class SecondsToTimeFormatConverter : IValueConverter
+public sealed partial class SecondsToTimeFormatConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {

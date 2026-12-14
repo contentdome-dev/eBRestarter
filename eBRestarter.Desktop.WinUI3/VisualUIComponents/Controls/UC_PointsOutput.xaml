@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="using:Windows.UI"
     mc:Ignorable="d">
 
     <UserControl.Resources>
@@ -16,12 +17,12 @@
             -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <Color x:Key="ChartLabelColor">#9E000000</Color>
-                    <Color x:Key="ChartSeparatorColor">#14000000</Color>
+                    <ui:Color x:Key="ChartLabelColor">#9E000000</ui:Color>
+                    <ui:Color x:Key="ChartSeparatorColor">#14000000</ui:Color>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <Color x:Key="ChartLabelColor">#C5FFFFFF</Color>
-                    <Color x:Key="ChartSeparatorColor">#1AFFFFFF</Color>
+                    <ui:Color x:Key="ChartLabelColor">#C5FFFFFF</ui:Color>
+                    <ui:Color x:Key="ChartSeparatorColor">#1AFFFFFF</ui:Color>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

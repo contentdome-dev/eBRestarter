@@ -31,6 +31,9 @@ dotnet_diagnostic.RCS1173.severity = none
 # RCS1049: Explizite bool-Vergleiche (z. B. 'is false') nicht wieder zu '!' kürzen
 dotnet_diagnostic.RCS1049.severity = none
 
+# RCS1163: Ungenutzte Event-Handler-Parameter (z. B. WinUI sender/eventArgs) nicht melden
+dotnet_diagnostic.RCS1163.severity = none
+
 # IDE0305: Explizite .ToList()/.ToArray()-Aufrufe nicht wieder in Spread-Syntax ([.. ...]) umwandeln
 dotnet_diagnostic.IDE0305.severity = none
 

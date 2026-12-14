@@ -60,11 +60,11 @@ public static class LoggingServiceExtensions
         loggerConfiguration.WriteTo.File(
             formatter,
             path: logFilePath,
-            rollingInterval: RollingInterval.Day,
             fileSizeLimitBytes: DefaultFileSizeLimitBytes,
+            shared: true,
+            rollingInterval: RollingInterval.Day,
             rollOnFileSizeLimit: true,
-            retainedFileCountLimit: DefaultRetainedFileCount,
-            shared: true);
+            retainedFileCountLimit: DefaultRetainedFileCount);
     }
 
     private static Logger CreateSerilogLogger(LogLevel minimumLevel, string logDirectory)
